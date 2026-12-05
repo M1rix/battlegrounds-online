@@ -28,6 +28,8 @@ var _channel: String = "general"
 var _selected: String = ""
 var _js: JavaScriptObject
 var _callback: JavaScriptObject
+var _arena: Node3D
+var _arena_id: String = ""
 
 func _ready() -> void:
 	_build()
@@ -179,6 +181,7 @@ func _build() -> void:
 	_button(actions, "Создать БГ", _create)
 	_button(actions, "В бой!", _join)
 	_button(actions, "Ready", _toggle_ready)
+	_button(actions, "Старт арены", func() -> void: LobbySession.send("start"))
 	_button(actions, "Выйти из БГ", func() -> void: LobbySession.send("leave"))
 	_hero_view = _column(content)
 	_hero_label = _label(_hero_view, "", 17, GOLD)
@@ -299,7 +302,7 @@ func _refresh() -> void:
 		for room: Variant in rooms:
 			var id: String = str(room["id"])
 			_room_list.add_item("%s  |  Alliance %s/%s  •  Horde %s/%s  |  %s" % [
-				id, room["alliance"], room["capacity"], room["horde"], room["capacity"], "READY" if room["ready"] else "WAITING"])
+				id, room["alliance"], room["capacity"], room["horde"], room["capacity"], "IN MATCH" if not str(room.get("match", "")).is_empty() else ("READY" if room["ready"] else "WAITING")])
 			var index: int = _room_list.item_count - 1
 			_room_list.set_item_metadata(index, id)
 			if id == _selected:
@@ -308,7 +311,21 @@ func _refresh() -> void:
 		_update_chat()
 	else:
 		_header.text = "PvP • WotLK 3.3.5a • Technical Lobby"
+	_update_arena(str(state["snapshot"].get("match", "")) if authenticated else "")
 	_publish_test()
+
+func _update_arena(id: String) -> void:
+	if id == _arena_id:
+		return
+	if is_instance_valid(_arena):
+		_arena.queue_free()
+		_arena = null
+	_arena_id = id
+	visible = id.is_empty()
+	if not id.is_empty():
+		var scene: PackedScene = load("res://scenes/maps/PracticeArena.tscn") as PackedScene
+		_arena = scene.instantiate() as Node3D
+		get_parent().add_child(_arena)
 
 func _update_details() -> void:
 	var snapshot: Dictionary = LobbySession.view()["snapshot"]
@@ -324,7 +341,7 @@ func _update_details() -> void:
 func _update_chat() -> void:
 	_chat_input.editable = _channel != "news"
 	if _channel == "news":
-		_chat_view.text = "M02 • Лобби и профиль\nМатчи станут доступны в M03–M04."
+		_chat_view.text = "M03 • Тестовая арена\nCTF и бой: M04–M05."
 		return
 	var snapshot: Dictionary = LobbySession.view()["snapshot"]
 	var channels: Dictionary = snapshot.get("chat", {})
