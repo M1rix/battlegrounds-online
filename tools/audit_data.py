@@ -2,7 +2,11 @@
 import argparse
 import collections
 import json
+import os
+import subprocess
+import tempfile
 from pathlib import Path, PurePosixPath
+from urllib.error import URLError
 from urllib.request import Request, urlopen
 
 REPO = "M1rix/TrinityCore-3.3.5-data-multilang"
@@ -14,9 +18,12 @@ DEPENDENCIES = ("SpellCastTimes", "SpellRange", "SpellRadius", "SpellDuration",
                 "GemProperties", "ItemSet", "ChrClasses", "ChrRaces", "CharStartOutfit")
 
 def request(path):
-    req = Request("https://api.github.com/repos/" + REPO + path,
-                  headers={"Accept": "application/vnd.github+json",
-                           "User-Agent": "battlegrounds-data-audit"})
+    headers = {"Accept": "application/vnd.github+json",
+               "User-Agent": "battlegrounds-data-audit"}
+    token = os.environ.get("GITHUB_TOKEN")
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    req = Request("https://api.github.com/repos/" + REPO + path, headers=headers)
     with urlopen(req, timeout=60) as response:
         return json.load(response)
 
@@ -45,17 +52,44 @@ def inventory(entries):
             "files": [{"path": e["path"], "sha": e["sha"], "size": e.get("size")} for e in blobs],
             "limitations": "Filename candidates only; no format/build/locale/license or SQL contents verified. Missing exact basename does not prove absence."}
 
+def git_inventory():
+    # Filtered fetch retrieves commits/trees, not original DBC or geometry blobs.
+    with tempfile.TemporaryDirectory(prefix="bg-data-audit-") as folder:
+        def git(*args):
+            return subprocess.check_output(["git", "-C", folder, *args], timeout=120)
+        git("init", "--quiet")
+        git("-c", "protocol.version=2", "fetch", "--quiet", "--no-tags",
+            "--depth=1", "--filter=blob:none", "https://github.com/" + REPO + ".git", COMMIT)
+        if git("rev-parse", "FETCH_HEAD").decode().strip() != COMMIT:
+            raise RuntimeError("Unexpected fetched commit")
+        entries = []
+        for line in git("ls-tree", "-r", "-z", "FETCH_HEAD").split(b"\x00"):
+            if not line:
+                continue
+            meta, path = line.split(b"\t", 1)
+            _, kind, sha = meta.decode().split()
+            entries.append({"type": kind, "sha": sha, "path": path.decode("utf-8")})
+        return entries
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", default="artifacts/data-audit.json")
     args = parser.parse_args()
-    commit = request("/git/commits/" + COMMIT)
-    if commit["sha"] != COMMIT:
-        raise RuntimeError("Unexpected commit")
-    tree = request("/git/trees/" + commit["tree"]["sha"] + "?recursive=1")
-    if tree.get("truncated", True):
-        raise RuntimeError("Incomplete tree; cannot claim inventory")
-    report = inventory(tree["tree"])
+    try:
+        commit = request("/git/commits/" + COMMIT)
+        if commit["sha"] != COMMIT:
+            raise RuntimeError("Unexpected commit")
+        tree = request("/git/trees/" + commit["tree"]["sha"] + "?recursive=1")
+        if tree.get("truncated", True):
+            raise RuntimeError("Incomplete API tree")
+        entries = tree["tree"]
+        method = "github_tree_api"
+    except (URLError, TimeoutError, RuntimeError) as exc:
+        print("API inventory unavailable; trying filtered Git:", type(exc).__name__)
+        entries = git_inventory()
+        method = "filtered_git_tree"
+    report = inventory(entries)
+    report["method"] = method
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
