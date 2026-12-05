@@ -127,7 +127,11 @@ def auth(page,mode,name,race,expected="OK",password=PASSWORD):
 def command(page,op,room="",team=0,value=0,message="",expected="OK"):
     seq=state(page)["result_seq"]+1
     invoke(page,"send",op,room,team,value,message)
-    wait(page,"s.result_seq===arg[0] && s.status===arg[1]",[seq,expected])
+    try:
+        wait(page,"s.result_seq===arg[0] && s.status===arg[1]",[seq,expected])
+    except Exception:
+        print("COMMAND_DIAGNOSTIC",op,expected,state(page),flush=True)
+        raise
 
 def main():
     adapter,server=start_stack("a")

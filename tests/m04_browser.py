@@ -73,6 +73,8 @@ def main():
         # Wait on server tick/GCD, not wall clock.
         m03.wait(b,"s.tick>=s.combat.ctf_b.gcd")
         cast(b,4,"COOLDOWN")
+        # Stand at the future drop site before lethal cast; never race the 10s return timer.
+        move_z(b,-12)
         cast(b,2)
         m03.wait(b,"s.combat.ctf_b.cast===133 && s.wow_ui.cast_visible")
         m03.wait(a,"s.combat.ctf_a.hp===0")
@@ -80,7 +82,6 @@ def main():
         assert m03.arena(b)["combat"]["ctf_b"]["kills"]==1
         print("M04_CARRIER_KILL_PASS",flush=True)
         print("WOW_HUD_SNAPSHOT_PASS",flush=True)
-        move_z(b,-12)
         m02.command(b,"interact")
         flag_state(a,2,"AT_BASE")
         m03.wait(a,"s.combat.ctf_a.hp===100",timeout=30000)
