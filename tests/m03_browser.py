@@ -210,6 +210,20 @@ def main():
             a.wait_for_timeout(500)
             assert math.dist(arena(a)["authoritative"],pos)<0.02
             print("M03_FOCUS_STOP_PASS",flush=True)
+            a.bring_to_front()
+            a.locator("canvas").focus()
+            a.keyboard.press("Enter")
+            wait(a,"s.wow_ui.chat_focus")
+            old_slot=arena(a)["slot"]
+            pos=settled(a)["authoritative"]
+            a.keyboard.type("wasd123 ui",delay=40)
+            wait(a,"s.wow_ui.chat_focus && s.axis[0]===0 && s.axis[1]===0 && s.slot===arg",old_slot)
+            a.keyboard.press("Enter")
+            wait(a,"!s.wow_ui.chat_focus")
+            m02.wait(b,"s.snapshot.chat.general.some(x=>x.text===\'wasd123 ui\')")
+            wait(b,"s.wow_ui.chat_text.includes(\'wasd123 ui\')")
+            assert math.dist(settled(a)["authoritative"],pos)<0.02
+            print("WOW_CHAT_FOCUS_PASS",flush=True)
             # Real delayed TCP relay, 75 ms per direction, no invented RTT claim.
             relay.delay=.075
             a.wait_for_timeout(400)

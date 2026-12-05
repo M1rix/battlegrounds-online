@@ -397,7 +397,12 @@ func _update_frames() -> void:
 				"CAST_INTERRUPTED": line = "Произнесение прервано"
 				"CAST_FAILED": line = "Заклинание не достигло цели"
 				"DEAD": line = "Вы погибли"
-				"RESPAWNED": line = "Вы возродились"
+				"RESPAWNED":
+					line = "Вы возродились"
+					_notice.text = ""
+			if event.begins_with("HIT_"):
+				var spell_id: int = int(event.trim_prefix("HIT_"))
+				line = "Попадание: " + str({116:"Frostbolt",133:"Fireball",2136:"Fire Blast"}.get(spell_id, "Заклинание"))
 			_chat_events.append(line)
 			if _chat_events.size() > 20:
 				_chat_events.remove_at(0)
@@ -617,6 +622,11 @@ func _pick(screen: Vector2) -> void:
 			LobbySession.send("target", hero.entity_id)
 
 func _action(slot: int) -> void:
+	if slot < 1 or slot > _actions.size():
+		return
+	if _actions[slot-1].disabled:
+		_notice.text = "Способность недоступна"
+		return
 	_selected_slot = slot
 	for index: int in range(_actions.size()):
 		_actions[index].set_pressed_no_signal(index + 1 == slot)

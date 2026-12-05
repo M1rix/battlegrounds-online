@@ -334,7 +334,9 @@ func _update_actions() -> void:
 	_join_button.disabled = not current.is_empty() or selected_room.is_empty() or not str(selected_room.get("match", "")).is_empty()
 	_ready_button.disabled = current.is_empty()
 	_ready_button.text = "Не готов" if bool(snapshot.get("ready", false)) else "Готов"
-	_start_button.disabled = own_room.is_empty() or not bool(own_room.get("ready", false))
+	var members: Array = own_room.get("members", [])
+	var owner: bool = not members.is_empty() and str(members[0].get("name", "")) == str(PlayerProfile.snapshot().get("username", ""))
+	_start_button.disabled = not owner or not bool(own_room.get("ready", false))
 	_leave_button.disabled = current.is_empty()
 
 func _set_channel(channel: String) -> void:
