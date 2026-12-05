@@ -15,13 +15,10 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m unittest discover -s tests -p 'test_*.py' -v
-      - name: Fetch pinned DBC inputs
-        run: python -m tools.import_data.fetch --out data/raw/dbc
-      - name: Fetch official historical TDB base and extract selected rows
-        run: bash tools/import_data/fetch_world.sh
+      - name: Cross-platform data setup
+        run: python -m tools.import_data.setup
       - name: Normalize and verify deterministic output
         run: |
-          python -m tools.import_data.pipeline --dbc data/raw/dbc --world data/raw/world/selected.json --out data/generated
           python -m tools.import_data.pipeline --dbc data/raw/dbc --world data/raw/world/selected.json --out build/repeat
           diff -r data/generated build/repeat
           python -m tools.import_data.verify --root data/generated
@@ -37,3 +34,33 @@ jobs:
           .tools/godot --headless --path . -- --real-data-smoke 2>&1 | tee artifacts/m01-real.log
           grep -q M01_GODOT_REAL_DATA_PASS artifacts/m01-real.log
           if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' artifacts/m01-{import,real}.log; then exit 1; fi
+
+  windows-data:
+    runs-on: windows-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Ensure 7-Zip
+        shell: pwsh
+        run: |
+          if (-not (Get-Command 7z -ErrorAction SilentlyContinue) -and -not (Test-Path "$env:ProgramFiles\7-Zip\7z.exe")) {
+            choco install 7zip -y --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Unit tests
+        run: python -m unittest discover -s tests -p "test_*.py" -v
+      - name: Native CMD setup (no Bash or WSL)
+        shell: cmd
+        run: call setup-data.bat
+      - name: Verify Windows catalog matches Linux golden hashes
+        shell: pwsh
+        run: |
+          $expected = @{ client = 'd423f72a258aefc650211a75e6b18352c80065e2a1a15008bf2e19f31c8cc6dc'; server = '2b5c383182d8e01e6d464ce3902644a25f88af3435d288fb09bd482a2cecb849' }
+          foreach ($kind in $expected.Keys) {
+            $actual = (Get-FileHash "data/generated/$kind/catalog.json" -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $expected[$kind]) { throw "Catalog hash mismatch: $kind $actual" }
+            Write-Output "M01_WINDOWS_HASH_PASS $kind $actual"
+          }

@@ -9,3 +9,5 @@ Open project.godot with Godot 4.3-stable and install matching official export te
 No original third-party data or assets included.
 
 Data pipeline: [M01 runbook](docs/M01.md). Generate locally from pinned inputs; no GitHub Actions Artifacts. Next M02 lobby/profile.
+
+Windows: run `setup-data.bat` from CMD (Python 3.12 and 7-Zip required). Linux: `python -m tools.import_data.setup`. No Bash needed for data preparation.
