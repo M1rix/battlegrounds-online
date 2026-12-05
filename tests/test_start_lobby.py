@@ -55,8 +55,14 @@ class StartLobbyTest(unittest.TestCase):
                 start_lobby.require_catalog(root)
             rules=root/"data/generated/server/combat.json"
             rules.write_bytes(b"test-rules")
-            with patch.object(start_lobby,"COMBAT_SHA",hashlib.sha256(b"test-rules").hexdigest()):
+            gt=root/"data/generated/server/combat_coefficients.json"
+            gt.write_bytes(b"test-gt")
+            with patch.object(start_lobby,"COMBAT_SHA",hashlib.sha256(b"test-rules").hexdigest()), patch.object(start_lobby,"GT_SHA",hashlib.sha256(b"test-gt").hexdigest()):
                 start_lobby.require_catalog(root)
+                gt.write_bytes(b"tampered-gt")
+                with self.assertRaisesRegex(ValueError,"setup-data.bat"):
+                    start_lobby.require_catalog(root)
+                gt.write_bytes(b"test-gt")
                 rules.write_bytes(b"tampered")
                 with self.assertRaisesRegex(ValueError,"setup-data.bat"):
                     start_lobby.require_catalog(root)

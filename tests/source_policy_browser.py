@@ -24,6 +24,20 @@ def main():
         m02.command(a,"start")
         m03.wait(a,"s.ctf && s.ctf.ruleset==='SOURCE_LOCKED' && s.wow_ui.player_visible && s.wow_ui.hp===187 && s.wow_ui.mana===456 && s.wow_ui.enabled_slots===0")
         m03.wait(b,"s.ctf && s.ctf.ruleset==='SOURCE_LOCKED' && s.wow_ui.player_visible && s.wow_ui.hp===197 && s.wow_ui.mana===426 && s.wow_ui.enabled_slots===0")
+        entries=m02.state(a)["snapshot"]["source_spellbook"]
+        assert len(entries)==9
+        by_id={x["id"]:x for x in entries}
+        assert by_id[122]["required_level"]==10 and by_id[122]["cost"]==13
+        assert by_id[118]["required_level"]==8 and by_id[118]["duration_ms"]==20000
+        assert by_id[2139]["required_level"]==24 and "cost" not in by_id[2139]
+        assert all(not row["available"] for row in entries)
+        a.bring_to_front()
+        a.locator("canvas").focus()
+        a.keyboard.press("p")
+        m03.wait(a,"s.wow_ui.spellbook_visible && s.wow_ui.spellbook_rows===9")
+        a.keyboard.press("Escape")
+        m03.wait(a,"!s.wow_ui.spellbook_visible")
+        print("M05_SOURCE_SPELLBOOK_WEB_PASS",flush=True)
         m02.command(a,"target",room="source_b")
         m03.wait(a,"s.target==='source_b'")
         for slot in (1,2,3,4):

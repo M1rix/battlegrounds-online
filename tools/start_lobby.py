@@ -25,6 +25,7 @@ def configuration():
         raise ValueError("Invalid .env.m02; retain existing DB password for existing volume")
     return values
 
+GT_SHA = '9ea7a60c961ac434fc2b0364d471a51f81f94f277fab7b5f2cac166283e5b4b8'
 COMBAT_SHA = 'f367640cad549ba81348e1776589b74c7af8d55fad894dabcd1e7f19366a32e4'
 
 def require_catalog(root):
@@ -38,8 +39,11 @@ def require_catalog(root):
         rules=(root/"data/generated/server/combat.json").read_bytes()
         if hashlib.sha256(rules).hexdigest()!=COMBAT_SHA:
             raise ValueError("unverified combat rules")
+        gt=(root/"data/generated/server/combat_coefficients.json").read_bytes()
+        if hashlib.sha256(gt).hexdigest()!=GT_SHA:
+            raise ValueError("unverified GT coefficients")
     except (OSError,ValueError,KeyError,TypeError):
-        raise ValueError("Source-only mode requires pinned combat.json and regenerated client/server catalogs. Run setup-data.bat first.") from None
+        raise ValueError("Source-only mode requires pinned combat.json, combat_coefficients.json and regenerated client/server catalogs. Run setup-data.bat first.") from None
 
 def main():
     p=argparse.ArgumentParser()

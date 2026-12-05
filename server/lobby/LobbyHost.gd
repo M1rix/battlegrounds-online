@@ -134,7 +134,7 @@ func _reject(peer: int, code: String) -> void:
 
 func _accept(peer: int, key: String, token: String) -> void:
 	_matches.synchronize(_state.rooms, _state.accounts)
-	LobbySession.send_auth(peer, "OK", token, _state.view(key))
+	LobbySession.send_auth(peer, "OK", token, _view(key))
 	_broadcast()
 
 func command(peer: int, seq: int, op: String, room: String, team: int, value: int, message: String) -> void:
@@ -172,7 +172,7 @@ func command(peer: int, seq: int, op: String, room: String, team: int, value: in
 		if op in ["target", "action", "interact"]:
 			pass # Match snapshot carries selection, not lobby broadcast.
 		elif op == "list":
-			LobbySession.send_snapshot(peer, _state.view(key))
+			LobbySession.send_snapshot(peer, _view(key))
 		else:
 			_broadcast()
 	elif code == "COMMAND_RATE_LIMIT":
@@ -187,7 +187,7 @@ func _broadcast() -> void:
 		var entry: Dictionary = _state.accounts[key]
 		var peer: int = int(entry["peer"])
 		if peer != 0:
-			LobbySession.send_snapshot(peer, _state.view(str(key)))
+			LobbySession.send_snapshot(peer, _view(str(key)))
 
 func input_frame(peer: int, match_id: String, seq: int, x: float, z: float, yaw: float) -> void:
 	var key: String = _state.account_for(peer)
@@ -222,3 +222,8 @@ func _physics_process(_delta: float) -> void:
 		_state.close_room(room_id)
 	if not closed.is_empty():
 		_broadcast()
+
+func _view(key: String) -> Dictionary:
+	var result: Dictionary = _state.view(key)
+	result["source_spellbook"] = _matches.book.catalog_view()
+	return result

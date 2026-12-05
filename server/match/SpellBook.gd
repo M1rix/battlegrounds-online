@@ -74,3 +74,16 @@ func slot_view() -> Dictionary:
 		result[str(slot)] = {"id":id,"name":str(row["name"]),"enabled":can_execute(id),
 			"cost":int(row["cost"]),"cast_ticks":int(row["cast"]),"cooldown_ticks":int(row["cooldown"])}
 	return result
+
+func catalog_view() -> Array[Dictionary]:
+	# Catalog entries are not proof that the character has trained/learned them.
+	var result: Array[Dictionary] = []
+	if not source_preview or source_rules==null:
+		return result
+	for definition: Dictionary in source_rules.audited_catalog:
+		var row: Dictionary = definition.duplicate(true)
+		row["available"]=false
+		row["reason"]="REQUIRES_LEVEL" if int(row["required_level"])>10 else "SOURCE_NOT_VERIFIED"
+		result.append(row)
+	result.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return int(a["required_level"])<int(b["required_level"]) or (a["required_level"]==b["required_level"] and int(a["id"])<int(b["id"])))
+	return result

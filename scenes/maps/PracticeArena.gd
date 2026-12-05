@@ -1,5 +1,6 @@
 extends Node3D
 const WowStyle = preload("res://ui/WowTheme.gd")
+const SpellBookPanel = preload("res://ui/SpellBookPanel.gd")
 const UnitFrame = preload("res://ui/UnitFrame.gd")
 const MiniMap = preload("res://ui/ArenaMinimap.gd")
 const SPELL_ICONS: Array[Texture2D] = [preload("res://ui/icons/frost.svg"), preload("res://ui/icons/fire.svg"), preload("res://ui/icons/armor.svg"), preload("res://ui/icons/blast.svg")]
@@ -67,6 +68,8 @@ var _chat_events: PackedStringArray = []
 var _last_combat_event: String = ""
 var _motion_scale: float = 1.0
 var _was_alive: bool = true
+var _spellbook: SpellBookPanel
+var _spellbook_button: Button
 
 func _ready() -> void:
 	_match_id = str(LobbySession.view()["snapshot"].get("match", ""))
@@ -217,6 +220,12 @@ func _build_hud() -> void:
 	_flag_button.pressed.connect(func() -> void: LobbySession.send("interact"))
 	map_col.add_child(_flag_button)
 	_flag_button.hide()
+	_spellbook_button=Button.new()
+	_spellbook_button.text="P • Заклинания"
+	_spellbook_button.focus_mode=Control.FOCUS_NONE
+	_spellbook_button.pressed.connect(_toggle_spellbook)
+	map_col.add_child(_spellbook_button)
+	_spellbook_button.hide()
 	_notice = _label("", Color("#ffb16e"), 14)
 	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(_notice)
@@ -295,6 +304,14 @@ func _build_hud() -> void:
 	_cast_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_cast_bar.hide()
 	_build_chat(root)
+	_spellbook=SpellBookPanel.new()
+	root.add_child(_spellbook)
+	_spellbook.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_spellbook.offset_left=-244
+	_spellbook.offset_right=244
+	_spellbook.offset_top=-184
+	_spellbook.offset_bottom=184
+	_spellbook.hide()
 	_result_panel = _passive_panel(root, Vector2.ZERO, Vector2(480, 140))
 	_result_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_result_panel.offset_left = -240
@@ -554,6 +571,13 @@ func _render_remote() -> void:
 		actor.rotation.y = lerp_angle(float(previous["yaw"]), float(next["yaw"]), alpha)
 
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(_spellbook) and _spellbook.visible:
+		if event is InputEventKey:
+			if event.pressed and not event.echo and event.keycode in [KEY_P,KEY_ESCAPE]:
+				_spellbook.hide()
+				_clear_input()
+			get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey:
 		var focus: Control = get_viewport().gui_get_focus_owner()
 		if focus is LineEdit or focus is TextEdit:
@@ -567,6 +591,10 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		var key: int = event.physical_keycode if event.physical_keycode != 0 else event.keycode
+		if key==KEY_P and event.pressed and not event.echo:
+			_toggle_spellbook()
+			get_viewport().set_input_as_handled()
+			return
 		if key in [KEY_W, KEY_A, KEY_S, KEY_D]:
 			if event.pressed and not event.echo:
 				_input_suppressed = false
@@ -594,6 +622,8 @@ func _input(event: InputEvent) -> void:
 		_pitch = clampf(_pitch + event.relative.y * 0.004, 0.12, 1.15)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if is_instance_valid(_spellbook) and _spellbook.visible:
+		return
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_LEFT and not _look:
 			_pick_screen = event.position
@@ -666,7 +696,7 @@ func _publish_test() -> void:
 		"authoritative": [_authoritative.x, _authoritative.y], "ack": _prediction.acknowledged,
 		"seq": _prediction.sequence, "pending": _prediction.pending.size(), "corrections": _prediction.corrections,
 		"max_error": _prediction.max_error, "axis": [axis.x, axis.y], "yaw": _yaw,
-		"ctf": _ctf, "combat": _combat_rows, "wow_ui": {"player_visible": _player_frame.is_visible_in_tree(), "target_visible": _enemy_frame.is_visible_in_tree(), "hp": _player_frame._hp.value, "mana": _player_frame._mana.value, "minimap_visible": _minimap.is_visible_in_tree(), "cast_visible": _cast_bar.is_visible_in_tree(), "gcd": _gcd_bar.value, "cooldown4": _cooldown_labels[3].text, "chat_focus": _chat_input.has_focus(), "chat_text": _chat_view.text, "action_count": _actions.size(), "enabled_slots": _enabled_action_slots(), "layout_clear": _layout_clear()}, "result_visible": _result.is_visible_in_tree(), "result_text": _result.text, "drive_remaining": _test_remaining, "drive_end_seq": _test_end_seq, "actors": actors, "last_pick": _last_pick, "looking": _look, "viewport": [get_viewport().get_visible_rect().size.x, get_viewport().get_visible_rect().size.y]})
+		"ctf": _ctf, "combat": _combat_rows, "wow_ui": {"player_visible": _player_frame.is_visible_in_tree(), "target_visible": _enemy_frame.is_visible_in_tree(), "hp": _player_frame._hp.value, "mana": _player_frame._mana.value, "minimap_visible": _minimap.is_visible_in_tree(), "cast_visible": _cast_bar.is_visible_in_tree(), "gcd": _gcd_bar.value, "cooldown4": _cooldown_labels[3].text, "chat_focus": _chat_input.has_focus(), "chat_text": _chat_view.text, "action_count": _actions.size(), "enabled_slots": _enabled_action_slots(), "spellbook_visible": _spellbook.is_visible_in_tree(), "spellbook_rows": _spellbook.row_count(), "layout_clear": _layout_clear()}, "result_visible": _result.is_visible_in_tree(), "result_text": _result.text, "drive_remaining": _test_remaining, "drive_end_seq": _test_end_seq, "actors": actors, "last_pick": _last_pick, "looking": _look, "viewport": [get_viewport().get_visible_rect().size.x, get_viewport().get_visible_rect().size.y]})
 
 func _test_command(args: Array) -> void:
 	if args.is_empty():
@@ -736,6 +766,9 @@ func _update_ctf() -> void:
 	if int(own.get("hp", 1)) == 0:
 		_notice.text = "Возрождение через %d с" % ceili(float(maxi(0, int(own["respawn"]) - _last_tick)) / 30.0)
 	_flag_button.disabled = int(own.get("hp", 0)) == 0 or _ctf["phase"] != "ACTIVE"
+	var entries: Array = LobbySession.view()["snapshot"].get("source_spellbook",[])
+	_spellbook.set_entries(entries)
+	_spellbook_button.visible = not entries.is_empty() and _ctf["phase"]=="ACTIVE"
 	var slots: Dictionary = own.get("action_slots",{})
 	for index: int in range(_actions.size()):
 		var slot: Dictionary = slots.get(str(index+1),{})
@@ -748,6 +781,7 @@ func _update_ctf() -> void:
 				tooltip += "\nБоевые правила ещё не прошли аудит"
 			_actions[index].tooltip_text = tooltip
 	if _ctf["phase"] == "FINISHED":
+		_spellbook.hide()
 		_result_panel.show()
 		_result.show()
 		var winner: int = int(_ctf["winner"])
@@ -780,3 +814,9 @@ func _enabled_action_slots() -> int:
 		if not button.disabled:
 			count += 1
 	return count
+
+func _toggle_spellbook() -> void:
+	if not is_instance_valid(_spellbook) or not _spellbook_button.visible:
+		return
+	_clear_input()
+	_spellbook.visible=not _spellbook.visible

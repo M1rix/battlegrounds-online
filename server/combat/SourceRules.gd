@@ -11,10 +11,12 @@ const Coefficients = preload("res://server/combat/CombatCoefficients.gd")
 var coefficients: Coefficients
 var profiles: Dictionary = {}
 var spells: Dictionary = {}
+var audited_catalog: Array[Dictionary] = []
 
 func load_pinned() -> Error:
 	profiles.clear()
 	spells.clear()
+	audited_catalog.clear()
 	coefficients = null
 	var file: FileAccess = FileAccess.open("res://data/generated/server/combat.json",FileAccess.READ)
 	if file == null or file.get_length() > 128*1024:
@@ -34,8 +36,16 @@ func load_pinned() -> Error:
 	for row: Variant in sql["player_levelstats"]:
 		next_profiles[int(row["race"])] = Stats.base_stats(int(base["basehp"]),int(base["basemana"]),int(row["sta"]),int(row["inte"]),int(row["agi"]))
 	var next_spells: Dictionary = {}
+	var next_catalog: Array[Dictionary] = []
 	for row: Variant in data["spells"]:
 		var id: int = int(row["id"])
+		if id!=6136:
+			var meta: Dictionary = {"id":id,"name":str(row["name"]),"required_level":int(row["level"]),
+				"cast_ms":int(row["cast"]),"cooldown_ms":maxi(int(row["cooldown"]),int(row["category_cooldown"])),
+				"range_yards":float(row["range"][2]),"duration_ms":int(row["duration"][0])}
+			if int(row["level"])<=10:
+				meta["cost"]=Stats.mana_cost(int(base["basemana"]),int(row["cost"]),int(row["pct"]))
+			next_catalog.append(meta)
 		if not SIGNATURES.has(id):
 			continue
 		var signatures: Array = []
@@ -72,6 +82,7 @@ func load_pinned() -> Error:
 	coefficients=gt
 	profiles=next_profiles
 	spells=next_spells
+	audited_catalog=next_catalog
 	return OK
 
 static func ticks(ms: int) -> int:

@@ -68,7 +68,7 @@ jobs:
           python - <<'PY'
           from pathlib import Path
           pck=Path('build/web/index.pck').read_bytes()
-          for marker in (b'server/lobby/LobbyHost',b'server/lobby/LobbyState',b'server/match/ArenaSession',b'server/match/MatchRegistry',b'server/match/CTFSession',b'server/match/SpellBook',b'server/match/FlagState',b'server/combat/CombatEngine',b'server/combat/SpellExecutor',b'server/combat/Combatant',b'server/combat/SourceRules',b'server/combat/SourceAuraState',b'combat.json',b'server/persistence/',b'ci-local-password',b'ci-only-test-adapter-token'):
+          for marker in (b'server/lobby/LobbyHost',b'server/lobby/LobbyState',b'server/match/ArenaSession',b'server/match/MatchRegistry',b'server/match/CTFSession',b'server/match/SpellBook',b'server/match/FlagState',b'server/combat/CombatEngine',b'server/combat/SpellExecutor',b'server/combat/Combatant',b'server/combat/SourceRules',b'server/combat/SourceAuraState',b'combat.json',b'combat_coefficients.json',b'server/combat/CombatCoefficients',b'server/combat/ManaRegeneration',b'server/combat/DiminishingReturns',b'server/persistence/',b'ci-local-password',b'ci-only-test-adapter-token'):
               assert marker not in pck, marker
           print('M02_CLIENT_BOUNDARY_PASS')
           PY
@@ -96,6 +96,8 @@ jobs:
           if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' artifacts/source-export.log; then exit 1; fi
           python tests/source_policy_browser.py | tee artifacts/source-result.log
           grep -q SOURCE_POLICY_WEB_E2E_PASS artifacts/source-result.log
+          grep -q M05_SOURCE_SPELLBOOK_WEB_PASS artifacts/source-result.log
+          python -c 'from pathlib import Path; data=Path("build/web/index.pck").read_bytes(); assert b"combat_coefficients.json" not in data and b"combat.json" not in data and b"server/combat/" not in data'
       - name: Print runner-local logs
         if: always()
         run: |
