@@ -1,9 +1,9 @@
 # Battlegrounds Online
 
-Session-based 3D PvP inspired by WoW WotLK 3.3.5a (12340) and classic Tanki Online lobby. Godot 4.3+, GDScript, browser-first.
+Godot 4.3-stable / GDScript / Compatibility. Browser-first session-based PvP inspired by WotLK 3.3.5a and classic Tanki Online.
 
-**Status:** PRE-M00 — documentation only. No playable build yet.
+**M00 IN_PROGRESS** — transport and rendering spike, not a game. See [SoT](docs/SOT.md), [M00 runbook](docs/M00.md), [data audit](docs/DATA_AUDIT.md).
 
-Canonical project specification: [docs/SOT.md](docs/SOT.md).
+Open project.godot with Godot 4.3-stable and install matching official export templates. F6/F5 displays a placeholder scene. Native server and automated tests: see runbook. Do not expose the unauthenticated spike to the public internet.
 
-Original third-party assets are not included; rights and provenance must be resolved before distribution.
+No original third-party data or assets included.

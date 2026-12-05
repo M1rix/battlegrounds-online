@@ -1,5 +1,5 @@
 # Roadmap & milestones
-All statuses TODO as of 2026-12-05. No implied completion. Each milestone requires code, reproducible evidence, tests and updated SoT/ADR; partial work remains IN_PROGRESS. Dependencies sequential unless noted.
+M00 IN_PROGRESS as of 2026-12-05; M01–M10 TODO. See [M00 evidence checklist](M00.md). No implied completion. Each milestone requires code, reproducible evidence, tests and updated SoT/ADR; partial work remains IN_PROGRESS. Dependencies sequential unless noted.
 
 | ID | Deliverable | Acceptance gate |
 |---|---|---|

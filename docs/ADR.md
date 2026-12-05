@@ -15,3 +15,6 @@ Date: 2026-12-05. Status REQUIRED = owner constraint; PROPOSED = suggested basel
 | ADR-010 | PROPOSED | Initial scope one WSG map and audited subset of class/spells/items, 10v10 target. Narrow scope vs full WoW; no unsupported content advertised. |
 
 New ADR: context, options, decision, status, consequences, validation evidence, supersedes. Mark approved decisions ACCEPTED only after owner confirmation or explicitly delegated technical approval; mark replaced decisions SUPERSEDED and link new ADR. Never rewrite history silently.
+
+## M00 implementation decisions
+ADR-001 implementation pin: 4.3-stable + matching official templates. ADR-002/003: local loopback headless + WebSocketMultiplayerPeer, TLS proxy spike; production acceptance pending measurements. ADR-005: adapter selection deferred to M02; no persistence in M00. See [M00.md](M00.md). No runtime validation claimed.

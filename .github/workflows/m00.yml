@@ -1,0 +1,69 @@
+name: M00 foundation
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  godot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Godot and matching templates
+        run: bash tools/install_godot.sh
+      - name: Import and parse
+        run: |
+          mkdir -p artifacts build/web
+          set -o pipefail
+          .tools/godot --headless --path . --editor --import 2>&1 | tee artifacts/import.log
+          if grep -E 'SCRIPT ERROR|Parse Error' artifacts/import.log; then exit 1; fi
+      - name: Native positive and incompatible-version probes
+        run: bash tests/native_smoke.sh
+      - name: Export single-threaded Web release
+        run: |
+          set -o pipefail
+          .tools/godot --headless --path . --export-release Web build/web/index.html 2>&1 | tee artifacts/export.log
+          test -s build/web/index.wasm
+          test -s build/web/index.pck
+          test -s build/web/index.html
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' artifacts/export.log; then exit 1; fi
+      - name: Install browser and TLS proxy
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nginx
+          python -m pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+      - name: Real HTTPS WASM and WSS RPC smoke
+        run: bash tests/web_smoke.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m00-godot-evidence
+          path: artifacts/
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: m00-web
+          path: build/web/
+  data-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p test_audit.py
+      - run: python tools/audit_data.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m00-data-inventory
+          path: artifacts/data-audit.json
