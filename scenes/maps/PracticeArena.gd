@@ -1,4 +1,9 @@
 extends Node3D
+const Skin = preload("res://ui/WowTheme.gd")
+const UnitFrame = preload("res://ui/UnitFrame.gd")
+const MiniMap = preload("res://ui/ArenaMinimap.gd")
+const SPELL_ICONS: Array[Texture2D] = [preload("res://ui/icons/frost.svg"), preload("res://ui/icons/fire.svg"), preload("res://ui/icons/armor.svg"), preload("res://ui/icons/blast.svg")]
+const SPELL_NAMES: Array[String] = ["Frostbolt", "Fireball", "Frost Armor", "Fire Blast"]
 const FlagRules = preload("res://domain/ctf/FlagRules.gd")
 const Rules = preload("res://domain/movement/ArenaRules.gd")
 const Prediction = preload("res://domain/movement/Prediction.gd")
@@ -43,6 +48,20 @@ var _resources: Label
 var _notice: Label
 var _result: Label
 var _flag_button: Button
+var _player_frame: UnitFrame
+var _enemy_frame: UnitFrame
+var _minimap: MiniMap
+var _cast_bar: ProgressBar
+var _cast_label: Label
+var _gcd_bar: ProgressBar
+var _result_panel: PanelContainer
+var _cooldown_labels: Array[Label] = []
+var _chat_input: LineEdit
+var _chat_view: RichTextLabel
+var _chat_channel: String = "general"
+var _chat_tabs: Dictionary = {}
+var _chat_events: PackedStringArray = []
+var _last_combat_event: String = ""
 var _motion_scale: float = 1.0
 var _was_alive: bool = true
 
@@ -110,77 +129,292 @@ func _build_world() -> void:
 	_camera.position = Vector3(0, 8, 12)
 	_camera.look_at(Vector3.ZERO)
 
+func _passive_panel(parent: Control, at: Vector2, extent: Vector2) -> PanelContainer:
+	var panel: PanelContainer = PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_theme_stylebox_override("panel", Skin.frame(Color("#16130fe6"), Skin.EDGE, 6, 2))
+	parent.add_child(panel)
+	panel.position = at
+	panel.size = extent
+	return panel
+
+func _label(text: String, color: Color = Skin.CREAM, font_size: int = 13) -> Label:
+	var result: Label = Label.new()
+	result.text = text
+	result.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	result.add_theme_color_override("font_color", color)
+	result.add_theme_font_size_override("font_size", font_size)
+	return result
+
 func _build_hud() -> void:
 	var layer: CanvasLayer = CanvasLayer.new()
 	add_child(layer)
 	var root: Control = Control.new()
+	root.name = "WoWHUD"
+	root.theme = Skin.make()
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(root)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var top: VBoxContainer = VBoxContainer.new()
-	top.position = Vector2(12, 10)
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(top)
-	_info = Label.new()
-	_info.text = "PRACTICE ARENA • M03 • ожидание сервера"
-	top.add_child(_info)
-	_target_info = Label.new()
-	_target_info.text = "Цель: —"
-	top.add_child(_target_info)
-	var hints: Label = Label.new()
-	hints.text = "WASD • ПКМ: камера / поворот • Tab / ЛКМ: цель • Esc: освободить мышь"
-	hints.add_theme_font_size_override("font_size", 14)
-	top.add_child(hints)
-	_score = Label.new()
-	_resources = Label.new()
-	_notice = Label.new()
-	top.add_child(_score)
-	top.add_child(_resources)
-	top.add_child(_notice)
-	_flag_button = Button.new()
-	_flag_button.text = "F • Флаг"
-	_flag_button.pressed.connect(func() -> void: LobbySession.send("interact"))
-	top.add_child(_flag_button)
-	_flag_button.hide()
-	_result = Label.new()
-	_result.add_theme_font_size_override("font_size", 28)
-	_result.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_result.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_result.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(_result)
-	_result.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_result.offset_left = -260
-	_result.offset_right = 260
-	_result.offset_top = -55
-	_result.offset_bottom = 55
-	_result.add_theme_color_override("font_shadow_color", Color.BLACK)
-	_result.add_theme_constant_override("shadow_offset_x", 2)
-	_result.add_theme_constant_override("shadow_offset_y", 2)
-	_result.hide()
+	_player_frame = UnitFrame.new()
+	_player_frame.name = "PlayerFrame"
+	root.add_child(_player_frame)
+	_player_frame.position = Vector2(10, 10)
+	_player_frame.hide()
+	_enemy_frame = UnitFrame.new()
+	_enemy_frame.name = "TargetFrame"
+	root.add_child(_enemy_frame)
+	_enemy_frame.position = Vector2(218, 10)
+	_enemy_frame.hide()
+	var objectives: PanelContainer = _passive_panel(root, Vector2.ZERO, Vector2(238, 54))
+	objectives.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	objectives.offset_left = -119
+	objectives.offset_right = 119
+	objectives.offset_top = 8
+	objectives.offset_bottom = 62
+	var objectives_col: VBoxContainer = VBoxContainer.new()
+	objectives_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	objectives_col.add_theme_constant_override("separation", 2)
+	objectives.add_child(objectives_col)
+	_info = _label("ПОЛЕ БОЯ", Skin.GOLD, 14)
+	_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	objectives_col.add_child(_info)
+	_score = _label("", Skin.CREAM, 13)
+	_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	objectives_col.add_child(_score)
+	_resources = _label("", Skin.MUTED, 12)
+	_resources.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	objectives_col.add_child(_resources)
+	var map_frame: PanelContainer = _passive_panel(root, Vector2.ZERO, Vector2(142, 170))
+	map_frame.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	map_frame.offset_left = -150
+	map_frame.offset_right = -8
+	map_frame.offset_top = 8
+	map_frame.offset_bottom = 178
+	var map_col: VBoxContainer = VBoxContainer.new()
+	map_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	map_frame.add_child(map_col)
+	var map_title: Label = _label("Карта поля боя", Skin.GOLD, 12)
+	map_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	map_col.add_child(map_title)
+	_minimap = MiniMap.new()
+	_minimap.name = "Minimap"
+	_minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_minimap.custom_minimum_size = Vector2(124, 124)
+	map_col.add_child(_minimap)
 	var leave: Button = Button.new()
 	leave.text = "В лобби"
+	leave.focus_mode = Control.FOCUS_NONE
 	leave.pressed.connect(func() -> void: _clear_input(); LobbySession.send("leave"))
-	root.add_child(leave)
-	leave.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	leave.offset_left = -112
-	leave.offset_right = -12
-	leave.offset_top = 12
-	leave.offset_bottom = 45
+	map_col.add_child(leave)
+	_flag_button = Button.new()
+	_flag_button.text = "F • Флаг"
+	_flag_button.focus_mode = Control.FOCUS_NONE
+	_flag_button.tooltip_text = "Подобрать вражеский / вернуть свой флаг"
+	_flag_button.pressed.connect(func() -> void: LobbySession.send("interact"))
+	map_col.add_child(_flag_button)
+	_flag_button.hide()
+	_notice = _label("", Color("#ffb16e"), 14)
+	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	root.add_child(_notice)
+	_notice.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_notice.offset_left = -235
+	_notice.offset_right = 235
+	_notice.offset_top = -125
+	_notice.offset_bottom = -101
+	_target_info = _label("", Skin.GOLD, 12)
+	_target_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	root.add_child(_target_info)
+	_target_info.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_target_info.offset_left = -220
+	_target_info.offset_right = 220
+	_target_info.offset_top = -98
+	_target_info.offset_bottom = -78
+	var action_panel: PanelContainer = _passive_panel(root, Vector2.ZERO, Vector2(442, 72))
+	action_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	action_panel.offset_left = -228
+	action_panel.offset_right = 228
+	action_panel.offset_top = -76
+	action_panel.offset_bottom = -7
+	var action_col: VBoxContainer = VBoxContainer.new()
+	action_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	action_col.add_theme_constant_override("separation", 3)
+	action_panel.add_child(action_col)
 	var bar: HBoxContainer = HBoxContainer.new()
-	root.add_child(bar)
-	bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	bar.offset_left = -270
-	bar.offset_right = 270
-	bar.offset_top = -62
-	bar.offset_bottom = -10
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	bar.add_theme_constant_override("separation", 3)
+	action_col.add_child(bar)
 	for slot: int in range(1, 10):
 		var button: Button = Button.new()
-		button.custom_minimum_size = Vector2(54, 48)
-		button.text = "%d\n%s" % [slot, ["Frost", "Fire", "Armor", "Blast", "—", "—", "—", "—", "—"][slot-1]]
+		button.name = "ActionSlot%d" % slot
+		button.custom_minimum_size = Vector2(43, 43)
+		button.focus_mode = Control.FOCUS_NONE
 		button.toggle_mode = true
+		if slot <= SPELL_ICONS.size():
+			button.icon = SPELL_ICONS[slot-1]
+			button.expand_icon = true
+			button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			button.tooltip_text = "%s  [%d]" % [SPELL_NAMES[slot-1], slot]
+		else:
+			button.tooltip_text = "Пустой слот [%d]" % slot
+		button.add_theme_stylebox_override("normal", Skin.frame(Color("#15120f"), Color("#99824c"), 3, 2))
+		button.add_theme_stylebox_override("hover", Skin.frame(Color("#392b16"), Skin.GOLD, 3, 2))
+		button.add_theme_stylebox_override("pressed", Skin.frame(Color("#54411d"), Skin.GOLD, 3, 2))
+		button.add_theme_stylebox_override("disabled", Skin.frame(Color("#1a1815"), Color("#554a33"), 3, 2))
 		button.pressed.connect(_action.bind(slot))
 		bar.add_child(button)
 		_actions.append(button)
+		var hotkey: Label = _label(str(slot), Skin.CREAM, 11)
+		button.add_child(hotkey)
+		hotkey.position = Vector2(3, 1)
+		var cooldown: Label = _label("", Color.WHITE, 17)
+		cooldown.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cooldown.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		button.add_child(cooldown)
+		cooldown.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_cooldown_labels.append(cooldown)
+	_gcd_bar = Skin.meter(Skin.CAST, 5)
+	_gcd_bar.max_value = 45
+	action_col.add_child(_gcd_bar)
+	_cast_bar = Skin.meter(Skin.CAST, 18)
+	root.add_child(_cast_bar)
+	_cast_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_cast_bar.offset_left = -136
+	_cast_bar.offset_right = 136
+	_cast_bar.offset_top = -97
+	_cast_bar.offset_bottom = -79
+	_cast_label = _label("", Color.WHITE, 12)
+	_cast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_cast_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_cast_bar.add_child(_cast_label)
+	_cast_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_cast_bar.hide()
+	_build_chat(root)
+	_result_panel = _passive_panel(root, Vector2.ZERO, Vector2(480, 140))
+	_result_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_result_panel.offset_left = -240
+	_result_panel.offset_right = 240
+	_result_panel.offset_top = -70
+	_result_panel.offset_bottom = 70
+	_result = _label("", Skin.GOLD, 23)
+	_result.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_result.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_result_panel.add_child(_result)
+	_result_panel.hide()
+	_result.hide()
+
+func _build_chat(root: Control) -> void:
+	var chat: PanelContainer = _passive_panel(root, Vector2.ZERO, Vector2(225, 130))
+	chat.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	chat.offset_left = 7
+	chat.offset_right = 232
+	chat.offset_top = -142
+	chat.offset_bottom = -7
+	var col: VBoxContainer = VBoxContainer.new()
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_theme_constant_override("separation", 3)
+	chat.add_child(col)
+	var tabs: HBoxContainer = HBoxContainer.new()
+	tabs.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(tabs)
+	for channel: String in ["general", "lfg", "combat"]:
+		var button: Button = Button.new()
+		button.text = {"general":"Общий", "lfg":"LFG", "combat":"Бой"}[channel]
+		button.focus_mode = Control.FOCUS_NONE
+		button.toggle_mode = true
+		button.add_theme_font_size_override("font_size", 12)
+		button.pressed.connect(_set_chat.bind(channel))
+		tabs.add_child(button)
+		_chat_tabs[channel] = button
+	_chat_view = RichTextLabel.new()
+	_chat_view.bbcode_enabled = false
+	_chat_view.scroll_following = true
+	_chat_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_chat_view.custom_minimum_size.y = 53
+	_chat_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_chat_view.add_theme_font_size_override("normal_font_size", 11)
+	col.add_child(_chat_view)
+	_chat_input = LineEdit.new()
+	_chat_input.placeholder_text = "Enter • сообщение"
+	_chat_input.max_length = 160
+	_chat_input.add_theme_font_size_override("font_size", 12)
+	_chat_input.text_submitted.connect(_send_chat)
+	_chat_input.focus_entered.connect(_clear_input)
+	col.add_child(_chat_input)
+	_set_chat("general")
+
+func _set_chat(channel: String) -> void:
+	_chat_channel = channel
+	for key: Variant in _chat_tabs:
+		(_chat_tabs[key] as Button).set_pressed_no_signal(key == channel)
+	_chat_input.editable = channel != "combat"
+	_refresh_chat()
+
+func _send_chat(message: String) -> void:
+	if _chat_channel != "combat" and not message.strip_edges().is_empty():
+		LobbySession.send("chat", _chat_channel, 0, 0, message)
+	_chat_input.clear()
+	_chat_input.release_focus()
+	_clear_input()
+
+func _refresh_chat() -> void:
+	if _chat_view == null:
+		return
+	if _chat_channel == "combat":
+		_chat_view.text = "\n".join(_chat_events)
+		return
+	var snapshot: Dictionary = LobbySession.view()["snapshot"]
+	var channels: Dictionary = snapshot.get("chat", {})
+	var lines: PackedStringArray = PackedStringArray()
+	for message: Variant in channels.get(_chat_channel, []):
+		lines.append("%s: %s" % [message["sender"], message["text"]])
+	_chat_view.text = "\n".join(lines)
+
+func _update_frames() -> void:
+	var own: Dictionary = _combat_rows.get(_self_id, {})
+	var enemy: Dictionary = _combat_rows.get(_target, {})
+	_player_frame.show_unit(own)
+	_enemy_frame.show_unit(enemy)
+	_minimap.update_map(_authoritative, _yaw, _ctf.get("flags", []))
+	if _ctf.is_empty():
+		_info.text = "ТРЕНИРОВКА"
+		_score.text = "Practice"
+		_resources.text = "WASD • ПКМ • Tab"
+		return
+	var event: String = str(own.get("event", ""))
+	if event != _last_combat_event:
+		_last_combat_event = event
+		if not event.is_empty():
+			var line: String = event
+			match event:
+				"CAST_STARTED": line = "Начато произнесение заклинания"
+				"CAST_INTERRUPTED": line = "Произнесение прервано"
+				"CAST_FAILED": line = "Заклинание не достигло цели"
+				"DEAD": line = "Вы погибли"
+				"RESPAWNED": line = "Вы возродились"
+			_chat_events.append(line)
+			if _chat_events.size() > 20:
+				_chat_events.remove_at(0)
+			_refresh_chat()
+	var cast_id: int = int(own.get("cast", 0))
+	_cast_bar.visible = cast_id != 0 and _ctf.get("phase") == "ACTIVE"
+	if _cast_bar.visible:
+		var cast_start: int = int(own.get("cast_start", _last_tick))
+		var cast_end: int = int(own.get("cast_end", _last_tick))
+		_cast_bar.max_value = maxi(1, cast_end - cast_start)
+		_cast_bar.value = clampi(_last_tick - cast_start, 0, int(_cast_bar.max_value))
+		var names: Dictionary = {116:"Frostbolt",133:"Fireball",2136:"Fire Blast"}
+		_cast_label.text = "%s  %.1fс" % [names.get(cast_id, "Заклинание"), maxf(0.0, float(cast_end-_last_tick)/30.0)]
+		_target_info.hide()
+	else:
+		_target_info.show()
+	var gcd_left: int = maxi(0, int(own.get("gcd", 0)) - _last_tick)
+	_gcd_bar.value = gcd_left
+	var cooldowns: Dictionary = own.get("cooldown_end", {})
+	for index: int in range(_actions.size()):
+		var left: int = maxi(0, int(cooldowns.get(str(index+1), 0)) - _last_tick)
+		_cooldown_labels[index].text = str(ceili(float(left)/30.0)) if left > 0 else ""
+		_actions[index].modulate = Color("#aaa49a") if left > 0 or gcd_left > 0 else Color.WHITE
 
 func _receive(snapshot: Dictionary) -> void:
 	if str(snapshot.get("match", "")) != _match_id or int(snapshot["tick"]) <= _last_tick:
@@ -236,6 +470,7 @@ func _receive(snapshot: Dictionary) -> void:
 		_samples.pop_front()
 	_target_info.text = "Цель: " + (_target if not _target.is_empty() else "—")
 	_update_ctf()
+	_update_frames()
 
 func _physics_process(_delta: float) -> void:
 	if _pick_pending:
@@ -276,7 +511,6 @@ func _process(delta: float) -> void:
 	var offset: Vector3 = Vector3(sin(_yaw) * cos(_pitch), sin(_pitch), cos(_yaw) * cos(_pitch)) * _distance
 	_camera.position = focus + offset
 	_camera.look_at(focus)
-	_info.text = ("PRACTICE ARENA • M03" if _ctf.is_empty() else "WARSONG GULCH • PLACEHOLDER • M04") + "   |   %s   |   x %.1f  z %.1f" % [_self_id, _prediction.position.x, _prediction.position.y]
 	if _test_window != null:
 		_test_elapsed += delta
 		if _test_elapsed >= 0.1:
@@ -310,6 +544,17 @@ func _render_remote() -> void:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey:
+		var focus: Control = get_viewport().gui_get_focus_owner()
+		if focus is LineEdit or focus is TextEdit:
+			if event.pressed and event.keycode == KEY_ESCAPE:
+				focus.release_focus()
+				_clear_input()
+				get_viewport().set_input_as_handled()
+			return
+		if event.pressed and not event.echo and event.keycode == KEY_ENTER and _chat_input.editable:
+			_chat_input.grab_focus()
+			get_viewport().set_input_as_handled()
+			return
 		var key: int = event.physical_keycode if event.physical_keycode != 0 else event.keycode
 		if key in [KEY_W, KEY_A, KEY_S, KEY_D]:
 			if event.pressed and not event.echo:
@@ -373,8 +618,9 @@ func _action(slot: int) -> void:
 
 func _status_changed() -> void:
 	var status: String = str(LobbySession.view()["status"])
+	_refresh_chat()
 	if not _ctf.is_empty():
-		_notice.text = status
+		_notice.text = "" if status == "OK" else Skin.status(status)
 	if status == "ACTION_NOT_IMPLEMENTED":
 		_target_info.text = "Цель: " + _target + " • способность пока не реализована (M04–M05)"
 
@@ -404,7 +650,7 @@ func _publish_test() -> void:
 		"authoritative": [_authoritative.x, _authoritative.y], "ack": _prediction.acknowledged,
 		"seq": _prediction.sequence, "pending": _prediction.pending.size(), "corrections": _prediction.corrections,
 		"max_error": _prediction.max_error, "axis": [axis.x, axis.y], "yaw": _yaw,
-		"ctf": _ctf, "combat": _combat_rows, "result_visible": _result.is_visible_in_tree(), "result_text": _result.text, "drive_remaining": _test_remaining, "drive_end_seq": _test_end_seq, "actors": actors, "last_pick": _last_pick, "looking": _look, "viewport": [get_viewport().get_visible_rect().size.x, get_viewport().get_visible_rect().size.y]})
+		"ctf": _ctf, "combat": _combat_rows, "wow_ui": {"player_visible": _player_frame.is_visible_in_tree(), "target_visible": _enemy_frame.is_visible_in_tree(), "hp": _player_frame._hp.value, "mana": _player_frame._mana.value, "minimap_visible": _minimap.is_visible_in_tree(), "cast_visible": _cast_bar.is_visible_in_tree(), "gcd": _gcd_bar.value, "cooldown4": _cooldown_labels[3].text, "chat_focus": _chat_input.has_focus(), "action_count": _actions.size()}, "result_visible": _result.is_visible_in_tree(), "result_text": _result.text, "drive_remaining": _test_remaining, "drive_end_seq": _test_end_seq, "actors": actors, "last_pick": _last_pick, "looking": _look, "viewport": [get_viewport().get_visible_rect().size.x, get_viewport().get_visible_rect().size.y]})
 
 func _test_command(args: Array) -> void:
 	if args.is_empty():
@@ -463,24 +709,23 @@ func _update_ctf() -> void:
 		node.position = Vector3(float(flag["x"]), 0.0, float(flag["z"]))
 		node.visible = flag["state"] != "RESPAWNING"
 	var remaining: int = ceili(float(_ctf["remaining"]) / 30.0)
-	_score.text = "Alliance %d : %d Horde  •  %02d:%02d  •  A %s / H %s" % [
-		_ctf["score_a"], _ctf["score_h"], remaining / 60, remaining % 60, _ctf["flags"][0]["state"], _ctf["flags"][1]["state"]]
+	_info.text = "УЩЕЛЬЕ ПЕСНИ ВОЙНЫ"
+	_score.text = "Альянс %d : %d Орда  •  %02d:%02d" % [_ctf["score_a"], _ctf["score_h"], remaining / 60, remaining % 60]
+	_resources.text = "A: %s  •  H: %s" % [_flag_status(str(_ctf["flags"][0]["state"])), _flag_status(str(_ctf["flags"][1]["state"]))]
 	var own: Dictionary = _combat_rows.get(_self_id, {})
-	var enemy: Dictionary = _combat_rows.get(_target, {})
-	_resources.text = "HP %s/%s  •  Mana %s/%s  •  Target HP %s  •  K/D %s/%s" % [
-		own.get("hp", 0), own.get("max_hp", 100), own.get("mana", 0), own.get("max_mana", 250),
-		enemy.get("hp", "—"), own.get("kills", 0), own.get("deaths", 0)]
 	if int(own.get("hp", 1)) == 0:
-		_resources.text += " • Respawn %ds" % ceili(float(maxi(0, int(own["respawn"]) - _last_tick)) / 30.0)
-	elif int(own.get("cast", 0)) != 0:
-		_resources.text += " • Cast %d" % int(own["cast"])
+		_notice.text = "Возрождение через %d с" % ceili(float(maxi(0, int(own["respawn"]) - _last_tick)) / 30.0)
 	_flag_button.disabled = int(own.get("hp", 0)) == 0 or _ctf["phase"] != "ACTIVE"
 	for index: int in range(_actions.size()):
 		_actions[index].disabled = index not in [0, 1, 3] or _ctf["phase"] != "ACTIVE" or int(own.get("hp", 0)) <= 0
 	if _ctf["phase"] == "FINISHED":
+		_result_panel.show()
 		_result.show()
 		var winner: int = int(_ctf["winner"])
 		var title: String = "DRAW" if winner == 0 else ("VICTORY" if winner == _team else "DEFEAT")
-		_result.text = "%s  %d : %d\nВозврат в лобби через %d с" % [title, _ctf["score_a"], _ctf["score_h"],
+		_result.text = "%s  %d : %d\nУбийства %d • Смерти %d • Захваты %d\nВозврат в лобби через %d с" % [title, _ctf["score_a"], _ctf["score_h"], int(own.get("kills", 0)), int(own.get("deaths", 0)), int(own.get("captures", 0)),
 			ceili(float(maxi(0, int(_ctf["close_tick"]) - _last_tick)) / 30.0)]
 		_clear_input()
+
+func _flag_status(state: String) -> String:
+	return {"AT_BASE":"На базе", "CARRIED":"У врага", "DROPPED":"Брошен", "RESPAWNING":"Сброс"}.get(state, state)
