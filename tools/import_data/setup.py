@@ -24,6 +24,7 @@ def main():
             "--out", "data/generated")
         print("[4/4] Verify catalog", flush=True)
         run("tools.import_data.verify", "--root", "data/generated")
+        run("tools.import_data.combat_audit", "--out", "data/generated/server/combat.json")
     except (DataError, OSError, subprocess.SubprocessError) as exc:
         print(f"DATA_SETUP_FAILED: {exc}", file=sys.stderr)
         return 1

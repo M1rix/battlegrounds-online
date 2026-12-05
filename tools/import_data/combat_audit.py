@@ -1,5 +1,6 @@
 """Inspect pinned real data without executing SQL or distributing source files."""
 import json
+import argparse
 from pathlib import Path
 import hashlib
 from .wdbc import WDBC, DataError
@@ -77,6 +78,9 @@ def inspect_dbc(root):
     return out
 
 def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--out',type=Path)
+    args=parser.parse_args()
     dbc=inspect_dbc(Path("data/raw/dbc"))
     sql=inspect_sql(Path("data/raw/world")/TDB_SQL)
     for row in dbc:
@@ -97,6 +101,15 @@ def main():
     for table,selected in sql.items():
         print("M05_SQL_AUDIT",table,json.dumps(selected,sort_keys=True))
     print("M05_SOURCE_AUDIT_PASS",CORE_COMMIT,SQL_SHA)
+    # Generated only in ignored server storage; never part of the client pack.
+    if args.out:
+        from .pipeline import canonical, digest
+        data=canonical({"schema":1,"core_commit":CORE_COMMIT,"sql_sha256":SQL_SHA,"spells":dbc,"sql":sql})
+        args.out.parent.mkdir(parents=True,exist_ok=True)
+        temp=args.out.with_suffix(".tmp")
+        temp.write_bytes(data)
+        temp.replace(args.out)
+        print("M05_RULES_SHA",digest(data))
 
 if __name__=="__main__":
     main()

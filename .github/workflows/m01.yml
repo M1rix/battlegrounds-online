@@ -20,11 +20,10 @@ jobs:
       - name: Normalize and verify deterministic output
         run: |
           python -m tools.import_data.pipeline --dbc data/raw/dbc --world data/raw/world/selected.json --out build/repeat
+          python -m tools.import_data.combat_audit --out build/repeat/server/combat.json
           diff -r data/generated build/repeat
           python -m tools.import_data.verify --root data/generated
           echo M01_DETERMINISTIC_PASS
-      - name: Inspect pinned combat data (M05)
-        run: python -m tools.import_data.combat_audit
       - name: Check historical SQL schema
         run: python -m tools.import_data.sql_source
       - name: Godot reads the real normalized catalog
