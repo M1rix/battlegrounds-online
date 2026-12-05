@@ -30,8 +30,11 @@ func _init(state: Dictionary, spellbook: Book, obstacles: Array[Rect2]) -> void:
 			p["base_armor"] = int(stats["armor"])
 			p["armor"] = int(stats["armor"])
 			p["source_auras"] = SourceAura.new()
-		else:
+		elif book.ruleset=="FIXTURE":
 			units[key] = Combatant.new(str(key),p,100,250)
+		else:
+			# No fabricated fallback for unconfigured data.
+			enabled = false
 
 func synchronize() -> void:
 	for key: Variant in units.keys():
@@ -60,7 +63,7 @@ func action(key: String, slot: int, tick: int) -> String:
 	return executor.action(players, key, slot, tick)
 
 func _damage(key: String, amount: int, source: String, tick: int) -> void:
-	if not enabled or not units.has(key):
+	if not enabled or book.ruleset=="SOURCE_LOCKED" or not units.has(key):
 		return
 	var unit: Combatant = units[key]
 	if not unit.alive():
@@ -98,7 +101,7 @@ func step(tick: int) -> void:
 			for event: Dictionary in aura.advance(tick):
 				_damage(str(key),int(event["amount"]),str(event["source"]),tick)
 			p["armor"] = int(p["base_armor"])+int(aura.modifiers(tick)["armor"])
-		else:
+		elif book.ruleset=="FIXTURE":
 			if tick % 30 == 0:
 				p["mana"] = mini(int(p["max_mana"]),int(p["mana"])+5)
 			var event: Dictionary = Auras.advance(p,tick)
@@ -126,7 +129,7 @@ func finish() -> void:
 
 func validated_melee_event(attacker: String,victim: String,event_mask: int,hit_mask: int,tick: int) -> bool:
 	# Internal event boundary only; current client has no melee RPC.
-	if not enabled or not source_preview or not Target.enemy(players,attacker,victim):
+	if not enabled or book.ruleset!="SOURCE_PREVIEW" or not Target.enemy(players,attacker,victim):
 		return false
 	var victim_aura: SourceAura = players[victim]["source_auras"]
 	var proc_id: int = victim_aura.proc_spell(event_mask,hit_mask,tick)

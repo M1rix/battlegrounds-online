@@ -102,6 +102,8 @@ static func status(code: String) -> String:
 		"INVALID_TARGET": return "Недопустимая цель"
 		"FLAG_NOT_IN_RANGE": return "Флаг слишком далеко"
 		"NOT_ALIVE": return "Персонаж мёртв"
+		"SOURCE_NOT_VERIFIED": return "Механика заклинания ещё не прошла аудит"
+		"PROFILE_SCOPE_UNSUPPORTED": return "Профиль вне проверенного набора"
 		"UNSUPPORTED_SPELL", "ACTION_NOT_IMPLEMENTED": return "Способность пока недоступна"
 		"MATCH_FINISHED": return "Матч завершён"
 		_: return code

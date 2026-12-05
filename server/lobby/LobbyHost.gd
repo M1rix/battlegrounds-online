@@ -18,7 +18,10 @@ func configure(content: String, fixture: bool) -> Error:
 	if _adapter_token.length() < 32 or content.length() != 64:
 		return ERR_UNCONFIGURED
 	if fixture:
+		if content != _matches.book.FIXTURE_SHA:
+			return ERR_INVALID_DATA
 		_matches.book.load_fixture()
+		print("M05_TEST_FIXTURE_ONLY")
 	else:
 		var loaded: Error = _matches.book.load_real(content)
 		if loaded != OK:
@@ -115,6 +118,9 @@ func _auth_finished(result: int, status: int, _headers: PackedStringArray, body:
 	var profile: Variant = parsed.get("profile")
 	if not profile is Dictionary or not profile.has_all(["id", "username", "race_id", "class_id", "level", "rating", "honor", "gold", "revision"]):
 		_reject(peer, "PERSISTENCE_UNAVAILABLE")
+		return
+	if int(profile["race_id"]) not in [1,5] or int(profile["class_id"])!=8 or int(profile["level"])!=10:
+		_reject(peer,"PROFILE_SCOPE_UNSUPPORTED")
 		return
 	var token: String = _token()
 	var code: String = _state.attach(profile, peer, token, Time.get_ticks_msec())

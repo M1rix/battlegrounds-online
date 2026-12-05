@@ -26,7 +26,9 @@ func action(players: Dictionary, key: String, slot: int, tick: int) -> String:
 		return "NOT_ALIVE"
 	var p: Dictionary = players[key]
 	var spell_id: int = int(Book.SLOT_IDS[slot])
-	if not book.definitions.has(spell_id):
+	if not book.can_execute(spell_id):
+		if book.ruleset=="SOURCE_LOCKED" and book.definitions.has(spell_id):
+			return "SOURCE_NOT_VERIFIED"
 		return "UNSUPPORTED_SPELL"
 	var spell: Dictionary = book.definitions[spell_id]
 	if not p["cast"].is_empty():
@@ -48,6 +50,8 @@ func action(players: Dictionary, key: String, slot: int, tick: int) -> String:
 	return "OK"
 
 func execute(players: Dictionary, key: String, target: String, spell_id: int, tick: int) -> void:
+	if not book.can_execute(spell_id):
+		return
 	var p: Dictionary = players[key]
 	var spell: Dictionary = book.definitions[spell_id]
 	if validator.validate(players, key, target, spell) != "OK" or int(p["mana"]) < int(spell["cost"]):
@@ -65,12 +69,15 @@ func execute(players: Dictionary, key: String, target: String, spell_id: int, ti
 			p["last_event"]="SPELL_LAUNCHED"
 		else:
 			_apply_source(players,key,target,spell_id,tick)
-	else:
+	elif book.ruleset=="FIXTURE":
 		p["last_event"]="HIT_%d" % spell_id
 		damage.call(target,int(spell["damage"]),key,tick)
 		Auras.apply_legacy(players[target],key,spell_id,tick)
 
 func advance_impacts(players: Dictionary,tick: int) -> void:
+	if book.ruleset!="SOURCE_PREVIEW":
+		impacts.clear()
+		return
 	var pending: Array[Dictionary] = []
 	for impact: Dictionary in impacts:
 		if int(impact["due"])>tick:
@@ -83,6 +90,8 @@ func advance_impacts(players: Dictionary,tick: int) -> void:
 	impacts=pending
 
 func _apply_source(players: Dictionary,source: String,target: String,spell_id: int,tick: int) -> void:
+	if book.ruleset!="SOURCE_PREVIEW" or not book.can_execute(spell_id):
+		return
 	var spell: Dictionary = book.definitions[spell_id]
 	players[source]["last_event"]="HIT_%d" % spell_id
 	for effect: Variant in spell["effects"]:

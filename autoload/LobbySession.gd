@@ -2,7 +2,7 @@ extends Node
 ## Versioned fixed RPC interface. The server implementation is loaded only in native server mode.
 signal changed
 signal match_changed(snapshot: Dictionary)
-const PROTOCOL: int = 4
+const PROTOCOL: int = 5
 const PORT: int = 9081
 const AUTHORITY: int = 1
 var _transport: WebSocketMultiplayerPeer

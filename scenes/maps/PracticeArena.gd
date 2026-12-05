@@ -666,7 +666,7 @@ func _publish_test() -> void:
 		"authoritative": [_authoritative.x, _authoritative.y], "ack": _prediction.acknowledged,
 		"seq": _prediction.sequence, "pending": _prediction.pending.size(), "corrections": _prediction.corrections,
 		"max_error": _prediction.max_error, "axis": [axis.x, axis.y], "yaw": _yaw,
-		"ctf": _ctf, "combat": _combat_rows, "wow_ui": {"player_visible": _player_frame.is_visible_in_tree(), "target_visible": _enemy_frame.is_visible_in_tree(), "hp": _player_frame._hp.value, "mana": _player_frame._mana.value, "minimap_visible": _minimap.is_visible_in_tree(), "cast_visible": _cast_bar.is_visible_in_tree(), "gcd": _gcd_bar.value, "cooldown4": _cooldown_labels[3].text, "chat_focus": _chat_input.has_focus(), "chat_text": _chat_view.text, "action_count": _actions.size(), "layout_clear": _layout_clear()}, "result_visible": _result.is_visible_in_tree(), "result_text": _result.text, "drive_remaining": _test_remaining, "drive_end_seq": _test_end_seq, "actors": actors, "last_pick": _last_pick, "looking": _look, "viewport": [get_viewport().get_visible_rect().size.x, get_viewport().get_visible_rect().size.y]})
+		"ctf": _ctf, "combat": _combat_rows, "wow_ui": {"player_visible": _player_frame.is_visible_in_tree(), "target_visible": _enemy_frame.is_visible_in_tree(), "hp": _player_frame._hp.value, "mana": _player_frame._mana.value, "minimap_visible": _minimap.is_visible_in_tree(), "cast_visible": _cast_bar.is_visible_in_tree(), "gcd": _gcd_bar.value, "cooldown4": _cooldown_labels[3].text, "chat_focus": _chat_input.has_focus(), "chat_text": _chat_view.text, "action_count": _actions.size(), "enabled_slots": _enabled_action_slots(), "layout_clear": _layout_clear()}, "result_visible": _result.is_visible_in_tree(), "result_text": _result.text, "drive_remaining": _test_remaining, "drive_end_seq": _test_end_seq, "actors": actors, "last_pick": _last_pick, "looking": _look, "viewport": [get_viewport().get_visible_rect().size.x, get_viewport().get_visible_rect().size.y]})
 
 func _test_command(args: Array) -> void:
 	if args.is_empty():
@@ -726,14 +726,27 @@ func _update_ctf() -> void:
 		node.visible = flag["state"] != "RESPAWNING"
 	var remaining: int = ceili(float(_ctf["remaining"]) / 30.0)
 	_info.text = "УЩЕЛЬЕ ПЕСНИ ВОЙНЫ"
+	if _ctf.get("ruleset") == "SOURCE_LOCKED":
+		_info.text = "CTF • БОЙ ЗАБЛОКИРОВАН"
+	elif _ctf.get("ruleset") == "FIXTURE":
+		_info.text = "CTF • TEST FIXTURE"
 	_score.text = "Альянс %d : %d Орда  •  %02d:%02d" % [_ctf["score_a"], _ctf["score_h"], remaining / 60, remaining % 60]
 	_resources.text = "A: %s  •  H: %s" % [_flag_status(str(_ctf["flags"][0]["state"])), _flag_status(str(_ctf["flags"][1]["state"]))]
 	var own: Dictionary = _combat_rows.get(_self_id, {})
 	if int(own.get("hp", 1)) == 0:
 		_notice.text = "Возрождение через %d с" % ceili(float(maxi(0, int(own["respawn"]) - _last_tick)) / 30.0)
 	_flag_button.disabled = int(own.get("hp", 0)) == 0 or _ctf["phase"] != "ACTIVE"
+	var slots: Dictionary = own.get("action_slots",{})
 	for index: int in range(_actions.size()):
-		_actions[index].disabled = index not in [0, 1, 3] or _ctf["phase"] != "ACTIVE" or int(own.get("hp", 0)) <= 0
+		var slot: Dictionary = slots.get(str(index+1),{})
+		_actions[index].disabled = not bool(slot.get("enabled",false)) or _ctf["phase"]!="ACTIVE" or int(own.get("hp",0))<=0
+		if slot.is_empty():
+			_actions[index].tooltip_text = "Недоступный слот [%d]" % (index+1)
+		else:
+			var tooltip: String = "%s [%d] • %d маны" % [slot["name"],index+1,int(slot["cost"])]
+			if not bool(slot["enabled"]):
+				tooltip += "\nБоевые правила ещё не прошли аудит"
+			_actions[index].tooltip_text = tooltip
 	if _ctf["phase"] == "FINISHED":
 		_result_panel.show()
 		_result.show()
@@ -760,3 +773,10 @@ func _layout_clear() -> bool:
 			if controls[other].is_visible_in_tree() and rect.intersects(controls[other].get_global_rect()):
 				return false
 	return true
+
+func _enabled_action_slots() -> int:
+	var count: int = 0
+	for button: Button in _actions:
+		if not button.disabled:
+			count += 1
+	return count

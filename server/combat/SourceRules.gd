@@ -45,7 +45,7 @@ func load_pinned() -> Error:
 		if signatures!=SIGNATURES[id] or int(row["level"])>10:
 			return ERR_INVALID_DATA
 		var ranges: Array = row["range"]
-		next_spells[id] = {"cast":ticks(int(row["cast"])),"gcd":ticks(int(row["gcd"])),
+		next_spells[id] = {"name":str(row["name"]),"level":int(row["level"]),"cast":ticks(int(row["cast"])),"gcd":ticks(int(row["gcd"])),
 			"cooldown":ticks(maxi(int(row["cooldown"]),int(row["category_cooldown"]))),
 			"range":float(ranges[2])*0.9144,"min_range":float(ranges[0])*0.9144,
 			"cost":Stats.mana_cost(int(base["basemana"]),int(row["cost"]),int(row["pct"])),
