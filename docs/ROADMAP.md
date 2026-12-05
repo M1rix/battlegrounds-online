@@ -1,5 +1,5 @@
 # Roadmap & milestones
-M00 ACCEPTED (CI + owner 7/7); M01 ACCEPTED (CI + Windows owner smoke; [evidence](M01.md)); M02 ACCEPTED (CI + owner 12/12; [evidence](M02.md)); M03 READY; M04–M10 TODO. See [M00 evidence checklist](M00.md). No implied completion. Each milestone requires code, reproducible evidence, tests and updated SoT/ADR; partial work remains IN_PROGRESS. Dependencies sequential unless noted.
+M00 ACCEPTED (CI + owner 7/7); M01 ACCEPTED (CI + Windows owner smoke; [evidence](M01.md)); M02 ACCEPTED (CI + owner 12/12; [evidence](M02.md)); M03 IN_PROGRESS; M04–M10 TODO. See [M00 evidence checklist](M00.md). No implied completion. Each milestone requires code, reproducible evidence, tests and updated SoT/ADR; partial work remains IN_PROGRESS. Dependencies sequential unless noted.
 
 | ID | Deliverable | Acceptance gate |
 |---|---|---|
