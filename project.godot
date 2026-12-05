@@ -8,6 +8,7 @@ config/features=PackedStringArray("4.3", "GL Compatibility")
 
 [autoload]
 NetworkSession="*res://autoload/NetworkSession.gd"
+DBCManager="*res://autoload/DBCManager.gd"
 
 [display]
 window/size/viewport_width=960

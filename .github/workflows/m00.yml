@@ -1,4 +1,4 @@
-name: M00 foundation
+name: Foundation regression
 on:
   push:
   pull_request:
@@ -24,6 +24,13 @@ jobs:
           set -o pipefail
           .tools/godot --headless --path . --editor --import 2>&1 | tee artifacts/import.log
           if grep -E 'SCRIPT ERROR|Parse Error' artifacts/import.log; then exit 1; fi
+      - name: Synthetic data loader smoke
+        run: |
+          python -m tools.import_data.fixture --out data/generated/client
+          set -o pipefail
+          .tools/godot --headless --path . -- --data-smoke 2>&1 | tee artifacts/data-godot.log
+          grep -q M01_GODOT_DATA_PASS artifacts/data-godot.log
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' artifacts/data-godot.log; then exit 1; fi
       - name: Native positive and incompatible-version probes
         run: bash tests/native_smoke.sh
       - name: Export single-threaded Web release

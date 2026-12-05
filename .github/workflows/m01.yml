@@ -26,3 +26,12 @@ jobs:
           echo M01_DETERMINISTIC_PASS
       - name: Check historical SQL schema
         run: python -m tools.import_data.sql_source
+      - name: Godot reads the real normalized catalog
+        run: |
+          bash tools/install_godot.sh
+          mkdir -p artifacts
+          set -o pipefail
+          .tools/godot --headless --path . --editor --import 2>&1 | tee artifacts/m01-import.log
+          .tools/godot --headless --path . -- --real-data-smoke 2>&1 | tee artifacts/m01-real.log
+          grep -q M01_GODOT_REAL_DATA_PASS artifacts/m01-real.log
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' artifacts/m01-{import,real}.log; then exit 1; fi

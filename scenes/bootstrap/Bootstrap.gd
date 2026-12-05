@@ -9,6 +9,14 @@ var _expect_rejection: bool = false
 
 func _ready() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
+	if args.has("--data-smoke") or args.has("--real-data-smoke"):
+		_run_data_smoke(args.has("--real-data-smoke"))
+		return
+	if OS.has_feature("web") and FileAccess.file_exists("res://data/generated/client/manifest.json"):
+		if DBCManager.load_catalog() != OK:
+			printerr("M01_WEB_DATA_ERROR")
+			return
+		print("M01_WEB_DATA_PASS")
 	if DisplayServer.get_name() != "headless":
 		var visual: PackedScene = load("res://scenes/bootstrap/PlaceholderWorld.tscn") as PackedScene
 		var world: Node3D = visual.instantiate() as Node3D
@@ -55,3 +63,26 @@ func _on_status(message: String) -> void:
 func _on_probe(accepted: bool) -> void:
 	if _native_test:
 		get_tree().quit(0 if accepted != _expect_rejection else 1)
+
+func _run_data_smoke(real_data: bool) -> void:
+	var result: Error = DBCManager.load_catalog()
+	if result != OK:
+		printerr("M01_DATA_LOAD_FAILED: " + error_string(result))
+		get_tree().quit(1)
+		return
+	var map_id: int = 489 if real_data else 900001
+	var row: Dictionary = DBCManager.get_definition("maps", map_id)
+	var expected: String = "PVPZone03" if real_data else "Synthetic test map"
+	var field: String = "directory" if real_data else "name"
+	if row.get(field) != expected or not DBCManager.get_definition("maps", 999999).is_empty():
+		get_tree().quit(1)
+		return
+	row[field] = "tampered"
+	if DBCManager.get_definition("maps", map_id).get(field) != expected:
+		get_tree().quit(1)
+		return
+	if real_data and DBCManager.get_definition("spells", 133).is_empty():
+		get_tree().quit(1)
+		return
+	print("M01_GODOT_REAL_DATA_PASS" if real_data else "M01_GODOT_DATA_PASS")
+	get_tree().quit(0)

@@ -29,6 +29,7 @@ with sync_playwright() as playwright:
             page.wait_for_timeout(500)
         assert any("M00_PROBE_PASS" in line for line in messages), messages[-30:]
         assert "wss://127.0.0.1:8443/ws" in sockets, sockets
+        assert any("M01_WEB_DATA_PASS" in line for line in messages), messages[-30:]
         assert not errors, errors
         assert not any("SCRIPT ERROR" in line or "M00_PROBE_ERROR" in line for line in messages)
         page.screenshot(path=str(out / "web-smoke.png"))

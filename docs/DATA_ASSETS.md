@@ -4,7 +4,7 @@
 |---|---|---|
 | WoW client 3.3.5a build 12340 | DBC, ADT/WMO/M2, textures/animations | user-described; not supplied/inspected yet |
 | https://github.com/M1rix/TrinityCore-3.3.5-data-multilang | candidate DBC/localization datasets | repo accessible; HEAD observed b21c94991a28d3fde14f2e73b993fa74492063b7 on 2026-12-05; inventory verified; see [DATA_AUDIT.md](DATA_AUDIT.md); source readme.MD found; binary DBC, no SQL/GLB; schema validation pending |
-| https://github.com/TrinityCore/TrinityCore/tree/3.3.5 | reference server rules and SQL | pin exact commit and database version at M01; not a runtime dependency |
+| https://github.com/TrinityCore/TrinityCore/tree/3.3.5 | reference server rules and SQL | core pinned to 0a2fca1aed4f2926c73f906769ff92918f7e2dbd; exact populated DB/update revision pending; not a runtime dependency |
 | WDBX Editor / WoW Blender Studio / WoW Model Viewer | extraction/conversion | versions, settings, rights and reproducibility TBD |
 
 Do not copy entire source data repository to browser or git; its reported size is about 1.1 GB, not a client budget. Original data read-only; local import inputs excluded from git until reviewed. Data may have third-party rights even when repository is public. No original Blizzard assets, icons, sounds or exported client data committed by this documentation task. Before public release obtain appropriate rights or use independently created alternatives. Review TrinityCore license obligations before copying any implementation; references and independent rules implementation preferred.
@@ -25,3 +25,5 @@ raw (local) → extract schema/locale → validate build, keys and types → nor
 4. Asset manifest: source_id, source_path, generated_path, type, bounds/scale, hash, license/provenance, LOD/material info. Import errors actionable.
 
 Use placeholder assets before rights/data availability. Compatibility renderer; baked/simple lighting, compressed textures with supported browser formats, shared materials, limited particles/transparent overdraw, no expensive per-hero SubViewport in match. Lobby preview only renders when visible. Measure GLB download size and draw calls; split map/resources only after verifying loading behavior. Data audit output must list present, missing, unsupported and exact user requests.
+
+See [M01.md](M01.md) for binary importer, pack separation and acceptance.
