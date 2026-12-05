@@ -2,7 +2,7 @@ extends RefCounted
 ## Explicit supported aura subset; no unknown aura may mutate state.
 var instances: Dictionary = {}
 
-func apply(source: String, spell_id: int, spell: Dictionary, tick: int, rng: RandomNumberGenerator) -> bool:
+func apply(source: String, spell_id: int, spell: Dictionary, tick: int, rng: RandomNumberGenerator, periodic_context: Callable = Callable()) -> bool:
 	if int(spell["duration"])<=0:
 		return false
 	var effects: Array[Dictionary] = []
@@ -12,9 +12,15 @@ func apply(source: String, spell_id: int, spell: Dictionary, tick: int, rng: Ran
 		var kind: int = int(effect["aura"])
 		if int(effect["kind"])!=6 or kind not in [3,22,33,42,118,138]:
 			return false
-		effects.append({"kind":kind,"amount":rng.randi_range(int(effect["min"]),int(effect["max"])),
-			"misc":int(effect["misc"]),"trigger":int(effect["trigger"]),"period":int(effect["period"]),
-			"next":tick+int(effect["period"])})
+		var raw: int = rng.randi_range(int(effect["min"]),int(effect["max"]))
+		var instance: Dictionary = {"kind":kind,"amount":raw,"misc":int(effect["misc"]),"trigger":int(effect["trigger"]),
+			"period":int(effect["period"]),"next":tick+int(effect["period"])}
+		if kind==3 and periodic_context.is_valid():
+			var snapshot: Dictionary = periodic_context.call(raw)
+			if snapshot.is_empty():
+				return false
+			instance["periodic_snapshot"]=snapshot.duplicate(true)
+		effects.append(instance)
 	if effects.is_empty():
 		return false
 	instances["%d:%s" % [spell_id,source]]={"spell":spell_id,"source":source,"end":tick+int(spell["duration"]),
@@ -47,7 +53,8 @@ func advance(tick: int) -> Array[Dictionary]:
 			if int(effect["kind"])!=3 or int(effect["period"])<=0:
 				continue
 			while int(effect["next"])<=mini(tick,int(aura["end"])):
-				events.append({"source":aura["source"],"amount":int(effect["amount"])})
+				events.append({"source":aura["source"],"amount":int(effect["amount"]),"spell":int(aura["spell"]),
+					"periodic_snapshot":effect.get("periodic_snapshot",{}).duplicate(true)})
 				effect["next"]=int(effect["next"])+int(effect["period"])
 		if int(aura["end"])<=tick:
 			instances.erase(key)

@@ -101,11 +101,11 @@ func _initialize() -> void:
 		"b":{"position":Vector2(-4,3),"peer":3,"team":2,"target":"a","received":0,"queue":[]}}
 	var resolved: CombatCore = CombatCore.new(resolved_players,resolved_book,[])
 	var zero: Dictionary = {"spell_power":0,"integer_hit_mod":0,"hit_pct":0.0,"crit_mod_pct":0.0,
-		"mechanic_resist_bp":0,"deflect_bp":0,"effective_resistance":0.0,"ignored_resistance_pct":0}
+		"mechanic_resist_bp":0,"deflect_bp":0,"effective_resistance":0.0,"ignored_resistance_pct":0,"periodic_crit_pct":0.0}
 	var modifiers: Dictionary = {"a":zero.duplicate(true),"b":zero.duplicate(true)}
 	check(not resolved.executor.configure_resolved_preview(resolved_players,{}),"missing context rejected")
 	check(resolved.executor.configure_resolved_preview(resolved_players,modifiers,func() -> Dictionary: return {"hit":399,"crit":0.0,"resist":0.5}),"resolved context")
-	check(resolved.action("a",2,1)=="UNVERIFIED_CONTEXT" and resolved_players["a"]["mana"]==456,"unsupported periodic pipeline rejected before spend")
+	check(resolved_players["a"]["mana"]==456,"configure does not spend mana")
 	check(resolved.action("a",1,1)=="OK","resolved Frostbolt launch")
 	resolved.step(46)
 	resolved.step(52)
@@ -157,6 +157,25 @@ func _initialize() -> void:
 	regen_players["a"]["mana"]=440
 	regen_core.step(285)
 	check(regen_players["a"]["mana"]==440,"finished match no regen")
+	var dot_players: Dictionary = {"a":{"position":Vector2(-4,0),"peer":2,"team":1,"target":"b","received":0,"queue":[]},
+		"b":{"position":Vector2(-4,3),"peer":3,"team":2,"target":"a","received":0,"queue":[]}}
+	var dot_core: CombatCore = CombatCore.new(dot_players,resolved_book,[])
+	var dot_mods: Dictionary = {"a":zero.duplicate(true),"b":zero.duplicate(true)}
+	check(dot_core.executor.configure_resolved_preview(dot_players,dot_mods,func() -> Dictionary: return {"hit":400,"crit":0.9,"resist":0.5}),"periodic context")
+	check(dot_core.action("a",2,1)=="OK","resolved Fireball cast")
+	dot_core.step(46)
+	dot_core.step(53)
+	var direct_hp: int = int(dot_players["b"]["hp"])
+	check(direct_hp>=173 and direct_hp<=181 and dot_players["a"]["mana"]==441,"Fireball direct damage")
+	check(not dot_players["b"]["source_auras"].instances.is_empty(),"periodic applied after hit")
+	# A later hit roll would miss, but ordinary periodic ticks do not roll hit.
+	check(dot_core.executor.configure_resolved_preview(dot_players,dot_mods,func() -> Dictionary: return {"hit":0,"crit":0.9,"resist":0.5}),"periodic tick context")
+	dot_core.step(112)
+	check(dot_players["b"]["hp"]==direct_hp,"periodic not early")
+	dot_core.step(113)
+	check(dot_players["b"]["hp"]==direct_hp-1 and dot_core.executor.last_resolution.get("periodic",false),"periodic first tick no new hit roll")
+	dot_core.step(173)
+	check(dot_players["b"]["hp"]==direct_hp-2 and dot_players["b"]["source_auras"].instances.is_empty(),"periodic second tick and expiry")
 	print("M05_SOURCE_RUNTIME_CHECKS ",checks," failures=",failures)
 	if failures==0:
 		print("M05_SOURCE_RUNTIME_PASS")

@@ -115,7 +115,7 @@ func step(tick: int) -> void:
 			# The separate explicit source-preview scheduler advances mana above.
 			var aura: SourceAura = p["source_auras"]
 			for event: Dictionary in aura.advance(tick):
-				_damage(str(key),int(event["amount"]),str(event["source"]),tick)
+				executor.apply_periodic_event(players,str(key),event,tick)
 			p["armor"] = int(p["base_armor"])+int(aura.modifiers(tick)["armor"])
 		elif book.ruleset=="FIXTURE":
 			if tick % 30 == 0:

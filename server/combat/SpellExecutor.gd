@@ -137,5 +137,22 @@ func _apply_source(players: Dictionary,source: String,target: String,spell_id: i
 				damage.call(target,raw,source,tick)
 	if int(players[target]["hp"])>0:
 		var aura: SourceAura = players[target]["source_auras"]
-		aura.apply(source,spell_id,spell,tick,rng)
+		if _resolution!=null and spell_id==133:
+			aura.apply(source,spell_id,spell,tick,rng,func(raw: int) -> Dictionary: return _resolution.periodic_snapshot(source,target,spell_id,spell,raw))
+		else:
+			aura.apply(source,spell_id,spell,tick,rng)
 		players[target]["armor"]=int(players[target]["base_armor"])+int(aura.modifiers(tick)["armor"])
+
+func apply_periodic_event(players: Dictionary,target: String,event: Dictionary,tick: int) -> void:
+	if book.ruleset!="SOURCE_PREVIEW" or not players.has(target) or int(players[target]["hp"])<=0:
+		return
+	var source: String = str(event["source"])
+	if _resolution==null:
+		damage.call(target,int(event["amount"]),source,tick)
+		return
+	# Never fall back to raw damage once explicit resolved context is selected.
+	var result: Dictionary = _resolution.resolve_periodic(target,event.get("periodic_snapshot",{}),_rolls())
+	last_resolution=result.duplicate(true)
+	last_resolution.merge({"spell":int(event["spell"]),"source":source,"target":target,"tick":tick,"periodic":true})
+	if result.get("status")=="HIT":
+		damage.call(target,int(result["damage"]),source,tick)

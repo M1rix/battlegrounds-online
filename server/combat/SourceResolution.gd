@@ -4,7 +4,7 @@ extends RefCounted
 ## absence is not interpreted as zero. No live character context is certified here.
 const Damage = preload("res://server/combat/DamageResolver.gd")
 const REQUIRED: Array[String] = ["spell_power","integer_hit_mod","hit_pct","crit_mod_pct",
-	"mechanic_resist_bp","deflect_bp","effective_resistance","ignored_resistance_pct"]
+	"mechanic_resist_bp","deflect_bp","effective_resistance","ignored_resistance_pct","periodic_crit_pct"]
 var _inputs: Dictionary = {}
 var _profiles: Dictionary = {}
 
@@ -21,7 +21,7 @@ func configure(players: Dictionary, profiles: Dictionary, inputs: Dictionary) ->
 		for field: String in REQUIRED:
 			if typeof(row[field]) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(float(row[field])):
 				return false
-		if int(row["spell_power"])<0 or float(row["effective_resistance"])<0.0:
+		if int(row["spell_power"])<0 or float(row["effective_resistance"])<0.0 or float(row["periodic_crit_pct"])<0.0 or float(row["periodic_crit_pct"])>100.0:
 			return false
 		if int(row["mechanic_resist_bp"])<0 or int(row["mechanic_resist_bp"])>10000 or int(row["deflect_bp"])<0 or int(row["deflect_bp"])>10000:
 			return false
@@ -39,9 +39,7 @@ func configure(players: Dictionary, profiles: Dictionary, inputs: Dictionary) ->
 	return true
 
 func supported(spell_id: int,spell: Dictionary) -> bool:
-	# Fireball periodic modifier pipeline is not audited; reject the entire spell
-	# rather than mixing resolved direct damage with raw periodic damage.
-	return spell_id in [116,2136] and spell.has_all(["max_level","direct_coefficient","direct_can_crit","direct_binary"])
+	return spell_id in [116,133,2136] and spell.has_all(["max_level","direct_coefficient","direct_can_crit","direct_binary"]) and (spell_id!=133 or spell.has("periodic_coefficient"))
 
 func ready_for(source: String,target: String,spell_id: int,spell: Dictionary) -> bool:
 	return _inputs.has(source) and _inputs.has(target) and supported(spell_id,spell)
@@ -59,3 +57,28 @@ func resolve(source: String,target: String,spell_id: int,spell: Dictionary,raw: 
 		"can_crit":bool(spell["direct_can_crit"]),"crit_pct":float(_profiles[source]["base_spell_crit_pct"])+float(attacker["crit_mod_pct"]),
 		"ignored_resistance_pct":int(attacker["ignored_resistance_pct"])}
 	return Damage.resolve_direct_magic(context,rolls)
+
+# AuraEffect::CalculateAmount snapshots caster done bonus; periodic damage
+# does not reroll ordinary single-target magic hit. Explicit periodic crit
+# input represents the caller's audited periodic eligibility/modifiers.
+func periodic_snapshot(source: String,target: String,spell_id: int,spell: Dictionary,raw: int) -> Dictionary:
+	if spell_id!=133 or not ready_for(source,target,spell_id,spell):
+		return {}
+	var attacker: Dictionary = _inputs[source]
+	return {"damage":Damage.spellpower_damage(raw,int(attacker["spell_power"]),float(spell["periodic_coefficient"]),10,int(spell["max_level"]),1),
+		"crit_pct":float(attacker["periodic_crit_pct"]),"ignored_resistance_pct":int(attacker["ignored_resistance_pct"])}
+
+func resolve_periodic(target: String,snapshot: Dictionary,rolls: Dictionary) -> Dictionary:
+	if not _inputs.has(target) or not snapshot.has_all(["damage","crit_pct","ignored_resistance_pct"]) or not rolls.has_all(["crit","resist"]):
+		return {"status":"UNVERIFIED_CONTEXT"}
+	var crit_roll: float = float(rolls["crit"])
+	var resist_roll: float = float(rolls["resist"])
+	if not is_finite(crit_roll) or not is_finite(resist_roll) or crit_roll<0.0 or crit_roll>=1.0 or resist_roll<0.0 or resist_roll>=1.0:
+		return {"status":"INVALID_ROLL"}
+	var amount: int = int(snapshot["damage"])
+	var crit: bool = crit_roll<float(snapshot["crit_pct"])/100.0
+	if crit:
+		amount=Damage.unmodified_magic_crit(amount)
+	var average: float = Damage.average_resist(float(_inputs[target]["effective_resistance"]),10,10,false)
+	var resisted: int = Damage.resisted_damage(amount,average,resist_roll,int(snapshot["ignored_resistance_pct"]))
+	return {"status":"HIT","damage":amount-resisted,"critical":crit,"resisted":resisted}

@@ -64,12 +64,15 @@ func load_pinned() -> Error:
 		var signatures: Array = []
 		var effects: Array[Dictionary] = []
 		var direct_coefficient: float = -1.0
+		var periodic_coefficient: float = -1.0
 		for effect: Variant in row["effects"]:
 			var kind: int = int(effect["id"])
 			var aura: int = int(effect["aura"])
 			signatures.append([kind,aura])
 			if kind==2:
 				direct_coefficient=float(effect["coefficient"])
+			elif kind==6 and aura==3:
+				periodic_coefficient=float(effect["coefficient"])
 			var bounds: Vector2i = Damage.effect_bounds(effect,10,int(row["base_level"]),int(row["level"]),int(row["max_level"]))
 			effects.append({"kind":kind,"aura":aura,"min":bounds.x,"max":bounds.y,"misc":int(effect["misc"]),
 				"trigger":int(effect["trigger"]),"period":ticks(int(effect["period"]))})
@@ -93,6 +96,10 @@ func load_pinned() -> Error:
 			next_spells[id]["direct_coefficient"]=direct_coefficient
 			next_spells[id]["direct_can_crit"]=true
 			next_spells[id]["direct_binary"]=false
+			if id==133:
+				if periodic_coefficient<0.0:
+					return ERR_INVALID_DATA
+				next_spells[id]["periodic_coefficient"]=periodic_coefficient
 	if next_profiles.size()!=2 or next_spells.size()!=SIGNATURES.size() or next_cc.size()!=2:
 		return ERR_INVALID_DATA
 	var gt: Coefficients = Coefficients.new()
