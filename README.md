@@ -1,13 +1,18 @@
 # Battlegrounds Online
 
-Godot 4.3-stable / GDScript / Compatibility. Browser-first session-based PvP inspired by WotLK 3.3.5a and classic Tanki Online.
+Godot 4.3-stable / typed GDScript / Compatibility / Web-first session-based PvP inspired by WotLK 3.3.5a and classic Tanki Online.
 
-**M00 ACCEPTED; M01 ACCEPTED; M02 IN_PROGRESS** — transport and rendering spike, not a game. See [SoT](docs/SOT.md), [M00 runbook](docs/M00.md), [data audit](docs/DATA_AUDIT.md).
+M00 and M01 accepted. M02 DONE (CI verified; owner acceptance pending); see [M02 evidence and status](docs/M02.md). No playable battle yet.
 
-Open project.godot with Godot 4.3-stable and install matching official export templates. F6/F5 displays a placeholder scene. Native server and automated tests: see runbook. Do not expose the unauthenticated spike to the public internet.
+## Local Windows development (CMD)
 
-No original third-party data or assets included.
+Install pinned [Godot 4.3-stable](https://github.com/godotengine/godot-builds/releases/tag/4.3-stable), Python 3.12, 7-Zip and Docker Desktop with Compose. Start Docker Desktop.
 
-Data pipeline: [M01 runbook](docs/M01.md). Generate locally from pinned inputs; no GitHub Actions Artifacts. Next M02 lobby/profile.
+```cmd
+setup-data.bat
+start-lobby.bat
+```
 
-Windows: run `setup-data.bat` from CMD (Python 3.12 and 7-Zip required). Linux: `python -m tools.import_data.setup`. No Bash needed for data preparation.
+Skip setup-data if a valid real catalog already exists. Wait for M02_SERVER_READY, then open project.godot and press F5. Login/register; for two clients run `godot --path .` in separate CMD windows. If Godot is not in PATH use `start-lobby.bat --godot "D:\Godot\Godot_v4.3-stable_win64_console.exe"`. Ctrl+C stops the native server; `stop-lobby.bat` stops containers without deleting the PostgreSQL volume. Retain .env.m02 (ignored, generated locally); do not share it.
+
+See [M02 runbook](docs/M02.md), [M01 data pipeline](docs/M01.md), [SoT](docs/SOT.md) and [roadmap](docs/ROADMAP.md). No Bash or WSL commands required for local Windows setup. No GitHub Actions Artifacts, no original third-party assets in Git, no public deployment. For the legacy M00 probe use --server and --probe explicitly.

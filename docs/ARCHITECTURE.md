@@ -3,13 +3,15 @@
 
 ## Runtime topology
 Browser/desktop Godot client → HTTPS/WSS reverse proxy → native Godot Linux headless authoritative server → persistence adapter.
-MVP: один deployable server, логически отдельные LobbyService, MatchRegistry, MatchSession, ProfileService, ChatService; один процесс может обслуживать несколько изолированных матчей по результатам нагрузочного теста. Не вводить микросервисы, Redis, Kafka без измеренной причины. Сервер Godot, не подключение к WoW realm и не эмуляция оригинального сетевого протокола. WebSocket transport общий для платформ. Выбор persistence: PostgreSQL для публичного/закрытого сетевого MVP с транзакциями; memory repository только для тестов/spike. Конкретный драйвер или локальный HTTP persistence adapter выбирается в M00/M02; серверные зависимости не входят в WASM.
+MVP: один deployable server, логически отдельные LobbyService, MatchRegistry, MatchSession, ProfileService, ChatService; один процесс может обслуживать несколько изолированных матчей по результатам нагрузочного теста. Не вводить микросервисы, Redis, Kafka без измеренной причины. Сервер Godot, не подключение к WoW realm и не эмуляция оригинального сетевого протокола. WebSocket transport общий для платформ. Выбор persistence: PostgreSQL для публичного/закрытого сетевого MVP с транзакциями; memory repository только для тестов/spike. M02: private HTTP adapter Python/psycopg 3.2.3 + PostgreSQL 16. Godot остаётся авторитетным процессом; адаптер не решает gameplay. Серверные зависимости не входят в WASM.
 
-## Целевая структура (пути ещё не созданы)
+## Структура (реализованные и целевые пути)
 - project.godot, export_presets.cfg
 - autoload/DBCManager.gd — read-only facade нормализованных таблиц, индекс по ID, manifest compatibility; без gameplay side effects.
 - autoload/PlayerProfile.gd — клиентский read model и сигналы; не источник истины для денег, экипировки, stats.
-- autoload/NetworkSession.gd — transport/session lifecycle.
+- autoload/NetworkSession.gd — legacy M00 probe v1; autoload/LobbySession.gd — fixed M02 RPC v2, transport/session lifecycle.
+- server/lobby/LobbyState.gd — bounded domain state, injected clock; LobbyHost.gd — native server application adapter and private async HTTP auth orchestration.
+- server/persistence/adapter.py, schema.sql — account/profile transactions and password validation; deploy/compose.m02.yml + tools/start_lobby.py — local composition root.
 - scenes/lobby/MainLobby.tscn + LobbyController.gd — только presentation и отправка intent.
 - scenes/maps/WarsongGulch.tscn + WSGGameMode.gd — server state machine отдельно от visual map.
 - scenes/hero/Hero.tscn + WoWHero.gd — CharacterBody3D, ввод/камера/visual adapter; server movement отдельно.
@@ -24,7 +26,11 @@ MVP: один deployable server, логически отдельные LobbyServ
 Direction: presentation → application → domain; infrastructure реализует ports, composition root wires dependencies. Domain не зависит от scene tree, frame delta, HTTP, persistence; время и RNG передаются явно. Shared rules могут использоваться для client preview/prediction, но server resolves final state. GDScript: typed params/return/member, enum states, typed arrays; JSON Dictionary проверять на границе; без динамического RPC по произвольному имени, глобального mutable state в autoload, циклических зависимостей и node-path spaghetti.
 
 ## Persistence and ownership
+M02 stores accounts and one base profile (race, class, level, rating, honor, gold, revision); account + profile created in one DB transaction; balances read-only at M02. Later model:
 Account, Character, InventoryItem(instance_id, item_id), EquippedSlot, Socket, Enchant, TalentBuild, Wallet ledger, MatchResult, RewardGrant. Unique constraints: character+slot, item instance+socket, match_id+character_id+reward_kind. Purchase/equip/enchant/reward — транзакции, ownership, revision, idempotency key; negative balance невозможен; ledger append-only, balance reconciled. Match state живёт в памяти; result и reward фиксируются идемпотентно до уведомления. Crash active match: abort без награды за незавершённую игру (PROPOSED), audit reason. Reconnect в рамках процесса восстанавливает authoritative snapshot. Не сохранять пароль/секрет/DB credentials в client.
 
 ## Deployment
 TLS proxy (HTTPS/WSS same origin предпочтительно), versioned web artifacts, server artifact headless, health/readiness, migration before startup, logs/metrics without tokens. Graceful drain: запрет новых матчей, завершить активные либо abort по documented timeout. Backup/restore test before MVP. Browser single-thread build — platform gate; сервер может работать native, concurrency строго измерять.
+
+## M02 audit
+Native authority + private persistence preserves separation of responsibilities without introducing an independent gameplay service. Server state uses bounded typed GDScript methods and dictionaries at DTO boundaries; further split into match/character domain types as rules grow. M02 full snapshots are bounded, not bandwidth-optimized. Exact current risks, acceptance and follow-ups: [M02.md](M02.md). Production endpoint/real TLS certs, role separation, versioned migrations and public abuse controls are not complete.
