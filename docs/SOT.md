@@ -1,6 +1,6 @@
 # Source of Truth — Battlegrounds Online
 
-Версия: 0.1.6 | Дата: 2026-12-05 | Статус: M00 ACCEPTED; M01 ACCEPTED; M02 DONE (CI; owner manual acceptance pending).
+Версия: 0.1.7 | Дата: 2026-12-05 | Статус: M00 ACCEPTED; M01 ACCEPTED; M02 ACCEPTED (CI + Windows manual 12/12 PASS).
 
 ## 1. Цель
 Самостоятельная session-based 3D PvP-игра: лобби в духе классического Tanki Online, таргетная боевая система WoW WotLK 3.3.5a (build 12340), без открытого мира, PvE и танковой физики. Не FPS: основа боя — выбор цели, позиционирование, способности, контроль и экипировка. Web-first; позднее Windows/macOS/Linux.
@@ -37,7 +37,7 @@ PROPOSED: M00–M04 — технический vertical slice с оригина�
 | [ADR.md](ADR.md) | журнал предлагаемых технических решений |
 
 ## 6. Текущий статус
-M00 ACCEPTED: CI и ручная приёмка 7/7 PASS; см. [M00.md](M00.md) и [DATA_AUDIT.md](DATA_AUDIT.md). M01 ACCEPTED (Windows manual smoke PASS): [проверка каталога, SQL и WDBC](M01.md). M02 DONE (CI; owner manual acceptance pending). Публичный релиз, production authentication, точная цепочка SQL-обновлений и asset rights остаются отдельными gates.
+M00 ACCEPTED: CI и ручная приёмка 7/7 PASS; см. [M00.md](M00.md) и [DATA_AUDIT.md](DATA_AUDIT.md). M01 ACCEPTED (Windows manual smoke PASS): [проверка каталога, SQL и WDBC](M01.md). M02 ACCEPTED (CI + Windows manual 12/12 PASS). Публичный релиз, production authentication, точная цепочка SQL-обновлений и asset rights остаются отдельными gates.
 
 ## CI policy (REQUIRED)
 Запрещены GitHub Actions Artifacts: upload/download. Только локальные файлы runner, CI logs, exit codes, результаты в Git docs. Не коммитить raw/generated third-party data.
