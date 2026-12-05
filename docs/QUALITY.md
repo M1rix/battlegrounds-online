@@ -11,3 +11,6 @@ Definition of done: review, automated reproducible green tests and actual platfo
 
 ## M02 verification
 CI: actual Chromium exported WASM, HTTPS/WSS, UI mouse/keyboard registration, multiple isolated browser contexts, authoritative state checks, PostgreSQL process restart and password-hash check, native Windows Godot and CMD launcher checks. Test-only bridge is gated by original synthetic catalog and explicit query. No Actions Artifacts. Full Docker Desktop setup and owner visual acceptance remain local checks. See M02.md for evidence and limitations.
+
+## M03
+Shared motor/arena/prediction tests (60 checks on Windows/Linux). Actual browser WASM test uses authenticated sessions, physical keyboard/mouse for controls and synthetic fixture-gated bridge for reproducible motor/abuse/latency scenarios. TCP delay relay 75ms each direction, not network bandwidth/loss or production RTT benchmark. Test results and incomplete gates documented in M03.md. No Actions Artifacts.
