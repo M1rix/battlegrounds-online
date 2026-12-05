@@ -28,6 +28,8 @@ var _test_callback: JavaScriptObject
 var _test_axis: Vector2 = Vector2.ZERO
 var _test_override: bool = false
 var _test_elapsed: float = 0.0
+var _test_remaining: int = 0
+var _test_end_seq: int = 0
 var _input_suppressed: bool = false
 var _pick_pending: bool = false
 var _pick_screen: Vector2 = Vector2.ZERO
@@ -195,6 +197,11 @@ func _physics_process(_delta: float) -> void:
 	var frame: Dictionary = _prediction.issue(axis, _yaw)
 	if not frame.is_empty():
 		LobbySession.submit_input(_match_id, int(frame["seq"]), axis, _yaw)
+		if _test_remaining > 0:
+			_test_remaining -= 1
+			if _test_remaining == 0:
+				_test_end_seq = int(frame["seq"])
+				_test_axis = Vector2.ZERO
 
 func _axis() -> Vector2:
 	if _input_suppressed:
@@ -320,6 +327,7 @@ func _clear_input() -> void:
 	_keys.clear()
 	_pick_pending = false
 	_test_axis = Vector2.ZERO
+	_test_remaining = 0
 	_test_override = false
 	_input_suppressed = true
 	_look = false
@@ -341,13 +349,20 @@ func _publish_test() -> void:
 		"authoritative": [_authoritative.x, _authoritative.y], "ack": _prediction.acknowledged,
 		"seq": _prediction.sequence, "pending": _prediction.pending.size(), "corrections": _prediction.corrections,
 		"max_error": _prediction.max_error, "axis": [axis.x, axis.y], "yaw": _yaw,
-		"actors": actors, "last_pick": _last_pick, "looking": _look, "viewport": [get_viewport().get_visible_rect().size.x, get_viewport().get_visible_rect().size.y]})
+		"drive_remaining": _test_remaining, "drive_end_seq": _test_end_seq, "actors": actors, "last_pick": _last_pick, "looking": _look, "viewport": [get_viewport().get_visible_rect().size.x, get_viewport().get_visible_rect().size.y]})
 
 func _test_command(args: Array) -> void:
 	if args.is_empty():
 		return
 	match str(args[0]):
+		"drive":
+			_input_suppressed = false
+			_test_override = true
+			_test_axis = Vector2(float(args[1]), float(args[2]))
+			_test_remaining = clampi(int(args[3]), 1, 180)
+			_test_end_seq = 0
 		"axis":
+			_test_remaining = 0
 			_input_suppressed = false
 			_test_override = true
 			_test_axis = Vector2(float(args[1]), float(args[2]))

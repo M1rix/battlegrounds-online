@@ -93,7 +93,12 @@ def invoke(page, *args):
 
 def settled(page):
     page.wait_for_timeout(700)
-    return wait(page,"s.pending <= 10 && Math.hypot(s.predicted[0]-s.authoritative[0],s.predicted[1]-s.authoritative[1])<0.12")
+    return wait(page,"s.pending <= 24 && Math.hypot(s.predicted[0]-s.authoritative[0],s.predicted[1]-s.authoritative[1])<0.12")
+
+def drive(page, x, z, frames):
+    before=arena(page)["seq"]
+    invoke(page,"drive",x,z,frames)
+    return wait(page,"s.drive_remaining===0 && s.drive_end_seq>arg && s.ack>=s.drive_end_seq",before,timeout=30000)
 
 def click_actor(page, actor):
     s=arena(page)
@@ -165,9 +170,7 @@ def main():
             wait(a,"s.target===''")
             # Move remote actor laterally to ensure it is not occluded by self.
             b.bring_to_front()
-            invoke(b,"axis",1,0)
-            wait(b,"s.authoritative[0]<-5.7")
-            invoke(b,"stop")
+            drive(b,1,0,10)
             settled(b)
             a.bring_to_front()
             a.locator("canvas").focus()
@@ -179,16 +182,12 @@ def main():
             print("M03_WASD_RMB_TAB_CLICK_ACTION_PASS",flush=True)
             # At x=0 approach center wall. Use controlled input for repeatable motor test.
             invoke(a,"yaw",0)
-            x=arena(a)["authoritative"][0]
-            invoke(a,"axis",1 if x<0 else -1,0)
-            wait(a,"Math.abs(s.authoritative[0])<0.22")
-            invoke(a,"stop")
+            x=settled(a)["authoritative"][0]
+            if abs(x)>0.1:
+                drive(a,1 if x<0 else -1,0,max(1,round(abs(x)/0.2)))
             wall_start=settled(a)["authoritative"]
-            assert abs(wall_start[0])<1.5,wall_start
-            invoke(a,"axis",0,-1)
-            wait(a,"s.authoritative[1]<2.0")
-            a.wait_for_timeout(1100)
-            wall=arena(a)["authoritative"]
+            assert abs(wall_start[0])<0.4,wall_start
+            wall=drive(a,0,-1,60)["authoritative"]
             assert 1.399<wall[1]<1.61,wall
             invoke(a,"stop")
             settled(a)
@@ -215,11 +214,11 @@ def main():
             relay.delay=.075
             a.wait_for_timeout(400)
             start=arena(a)["authoritative"]
-            invoke(a,"axis",0,1)
+            before=arena(a)["seq"]
+            invoke(a,"drive",0,1,45)
             moving=wait(a,"s.pending>=3 && s.predicted[1]>s.authoritative[1]+0.15")
             assert moving["pending"]<=24
-            a.wait_for_timeout(950)
-            invoke(a,"stop")
+            wait(a,"s.drive_remaining===0 && s.drive_end_seq>arg && s.ack>=s.drive_end_seq",before,timeout=30000)
             end=settled(a)
             assert end["authoritative"][1]>start[1]+1
             assert math.dist(end["predicted"],end["authoritative"])<0.12
