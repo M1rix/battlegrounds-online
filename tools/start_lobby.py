@@ -1,5 +1,6 @@
 """Windows/native development composition root. No secrets printed or committed."""
 import argparse
+import json
 import os
 from pathlib import Path
 import secrets
@@ -23,6 +24,17 @@ def configuration():
         raise ValueError("Invalid .env.m02; retain existing DB password for existing volume")
     return values
 
+def require_catalog(root):
+    try:
+        server = json.loads((root/"data/generated/server/manifest.json").read_text(encoding="utf-8"))
+        client = json.loads((root/"data/generated/client/manifest.json").read_text(encoding="utf-8"))
+        if server["source"]["importer_version"] != "1.2.0" or client["source"]["importer_version"] != "1.2.0":
+            raise ValueError("stale data")
+        if not (root/"data/generated/server/catalog.json").is_file() or not (root/"data/generated/client/catalog.json").is_file():
+            raise ValueError("missing data")
+    except (OSError,ValueError,KeyError,TypeError):
+        raise ValueError("M04 requires regenerated server/client catalogs (importer 1.2.0). Run setup-data.bat first.") from None
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--godot",default=os.environ.get("GODOT","godot"))
@@ -39,8 +51,7 @@ def main():
         version=subprocess.check_output([godot,"--version"],text=True,timeout=15).strip()
         if not version.startswith("4.3.stable"):
             raise ValueError("Use pinned Godot 4.3-stable, not a different multiplayer engine version.")
-        if not (ROOT/"data/generated/client/manifest.json").is_file():
-            raise ValueError("Run setup-data.bat first.")
+        require_catalog(ROOT)
         env={**os.environ,**configuration()}
         subprocess.run(COMPOSE+["up","-d","--build","--wait"],cwd=ROOT,env=env,check=True)
         print("Starting local lobby server at 127.0.0.1:9081. Open project in Godot and press F5.",flush=True)

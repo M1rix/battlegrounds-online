@@ -12,7 +12,7 @@ def flag(page, team):
 def flag_state(page,team,status):
     return m03.wait(page,"s.ctf.flags[arg[0]-1].state===arg[1]",[team,status],timeout=40000)
 
-def move_z(page,z):
+def move_z(page,z,finish_allowed=False):
     # Keep x=-4, a free corridor. Use finite ordinary input frames with ACK.
     page.bring_to_front()
     state=m03.settled(page)
@@ -20,8 +20,13 @@ def move_z(page,z):
     if abs(delta)>0.12:
         m03.invoke(page,"yaw",0 if delta<0 else math.pi)
         m03.drive(page,0,-1,max(1,round(abs(delta)/0.2)))
-    pos=m03.settled(page)["authoritative"]
-    assert abs(pos[0]+4)<0.4 and abs(pos[1]-z)<0.5,(pos,z)
+    final=m03.settled(page)
+    pos=final["authoritative"]
+    if finish_allowed and final["ctf"]["phase"]=="FINISHED":
+        assert final["ctf"]["winner"]==1 and final["ctf"]["score_a"]==3
+        assert math.dist(pos,[-4,z])<=1.5001,(pos,z)
+    else:
+        assert abs(pos[0]+4)<0.4 and abs(pos[1]-z)<0.5,(pos,z)
 
 def cast(page,slot,expected="OK"):
     m02.command(page,"action",value=slot,expected=expected)
@@ -101,12 +106,14 @@ def main():
             move_z(a,-12)
             m02.command(a,"interact")
             flag_state(b,2,"CARRIED")
-            move_z(a,12)
+            move_z(a,12,finish_allowed=(score==3))
             m03.wait(a,"s.ctf.score_a===arg",score)
             m03.wait(b,"s.ctf.score_a===arg",score)
         s=m03.wait(a,"s.ctf.phase==='FINISHED'")
         assert s["ctf"]["winner"]==1 and s["ctf"]["score_a"]==3 and s["ctf"]["score_h"]==0
         m03.wait(b,"s.ctf.phase==='FINISHED' && s.ctf.winner===1")
+        m03.wait(a,"s.result_visible && s.result_text.startsWith(\'VICTORY\')")
+        m03.wait(b,"s.result_visible && s.result_text.startsWith(\'DEFEAT\')")
         cast(a,4,"MATCH_FINISHED")
         print("M04_THREE_CAPTURES_RESULT_PASS",flush=True)
         m02.wait(a,"s.snapshot.match==='' && s.snapshot.rooms.length===0")

@@ -404,7 +404,7 @@ func _publish_test() -> void:
 		"authoritative": [_authoritative.x, _authoritative.y], "ack": _prediction.acknowledged,
 		"seq": _prediction.sequence, "pending": _prediction.pending.size(), "corrections": _prediction.corrections,
 		"max_error": _prediction.max_error, "axis": [axis.x, axis.y], "yaw": _yaw,
-		"ctf": _ctf, "combat": _combat_rows, "drive_remaining": _test_remaining, "drive_end_seq": _test_end_seq, "actors": actors, "last_pick": _last_pick, "looking": _look, "viewport": [get_viewport().get_visible_rect().size.x, get_viewport().get_visible_rect().size.y]})
+		"ctf": _ctf, "combat": _combat_rows, "result_visible": _result.is_visible_in_tree(), "result_text": _result.text, "drive_remaining": _test_remaining, "drive_end_seq": _test_end_seq, "actors": actors, "last_pick": _last_pick, "looking": _look, "viewport": [get_viewport().get_visible_rect().size.x, get_viewport().get_visible_rect().size.y]})
 
 func _test_command(args: Array) -> void:
 	if args.is_empty():

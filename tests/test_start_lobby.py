@@ -36,3 +36,18 @@ class StartLobbyTest(unittest.TestCase):
                 self.assertEqual(start_lobby.main(),0)
                 self.assertEqual(run.call_args.args[0][-1],"stop")
                 self.assertNotIn("-v",run.call_args.args[0])
+
+    def test_m04_requires_regenerated_catalogs(self):
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for kind in ("server","client"):
+                pack=root/"data/generated"/kind
+                pack.mkdir(parents=True)
+                (pack/"catalog.json").write_text("{}",encoding="utf-8")
+                (pack/"manifest.json").write_text(json.dumps({"source":{"importer_version":"1.1.0"}}),encoding="utf-8")
+            with self.assertRaisesRegex(ValueError,"setup-data.bat"):
+                start_lobby.require_catalog(root)
+            for kind in ("server","client"):
+                (root/"data/generated"/kind/"manifest.json").write_text(json.dumps({"source":{"importer_version":"1.2.0"}}),encoding="utf-8")
+            start_lobby.require_catalog(root)
