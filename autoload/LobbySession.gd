@@ -177,6 +177,8 @@ func send(op: String, room: String = "", team: int = 0, value: int = 0, message:
 		return
 	_seq += 1
 	command.rpc_id(AUTHORITY, _seq, op, room, team, value, message)
+	if op == "logout":
+		_token = ""
 
 @rpc("any_peer", "call_remote", "reliable")
 func command(seq: int, op: String, room: String, team: int, value: int, message: String) -> void:

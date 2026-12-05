@@ -274,7 +274,7 @@ func _show_tab(tab: String) -> void:
 func _refresh() -> void:
 	var state: Dictionary = LobbySession.view()
 	var authenticated: bool = bool(state["authenticated"])
-	_login.get_parent().visible = not authenticated
+	(_login.get_parent() as Control).visible = not authenticated
 	_main.visible = authenticated
 	_status.text = str(state["status"])
 	_resume.disabled = not bool(state["can_resume"])

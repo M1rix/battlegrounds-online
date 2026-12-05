@@ -1,0 +1,69 @@
+name: M02 lobby and profile
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lobby:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: battlegrounds
+          POSTGRES_USER: lobby
+          POSTGRES_PASSWORD: ci-local-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U lobby -d battlegrounds"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://lobby:ci-local-password@127.0.0.1:5432/battlegrounds
+      LOBBY_ADAPTER_TOKEN: ci-only-test-adapter-token-not-a-production-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: |
+          python -m pip install -r server/persistence/requirements.txt playwright==1.51.0
+          bash tools/install_godot.sh
+          sudo apt-get update
+          sudo apt-get install -y nginx
+          python -m playwright install --with-deps chromium
+      - name: Godot import and state tests
+        run: |
+          mkdir -p artifacts build/web
+          set -o pipefail
+          .tools/godot --headless --path . --editor --import 2>&1 | tee artifacts/m02-import.log
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' artifacts/m02-import.log; then exit 1; fi
+          .tools/godot --headless --path . --script res://tests/m02_state.gd 2>&1 | tee artifacts/m02-state.log
+          grep -q M02_STATE_PASS artifacts/m02-state.log
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' artifacts/m02-state.log; then exit 1; fi
+      - name: Export synthetic test build (no third-party data)
+        run: |
+          python -m tools.import_data.fixture --out data/generated/client
+          set -o pipefail
+          .tools/godot --headless --path . --export-release Web build/web/index.html 2>&1 | tee artifacts/m02-export.log
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' artifacts/m02-export.log; then exit 1; fi
+          python - <<'PY'
+          from pathlib import Path
+          pck=Path('build/web/index.pck').read_bytes()
+          for marker in (b'server/lobby/LobbyHost',b'server/lobby/LobbyState',b'server/persistence/',b'ci-local-password',b'ci-only-test-adapter-token'):
+              assert marker not in pck, marker
+          print('M02_CLIENT_BOUNDARY_PASS')
+          PY
+      - name: Real browser lobby and persistent profile
+        run: bash tests/m02_web.sh
+      - name: Print runner-local logs
+        if: always()
+        run: |
+          for f in artifacts/m02-*.log; do [ -f "$f" ] && { echo "--- $f"; tail -n 50 "$f"; }; done
+          true

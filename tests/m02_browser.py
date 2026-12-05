@@ -1,0 +1,191 @@
+"""Real exported Godot WASM, TLS/WSS, independent browser clients and PostgreSQL."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+from urllib.request import urlopen, Request
+from urllib.error import HTTPError
+import psycopg
+from playwright.sync_api import sync_playwright
+
+ROOT=Path.cwd()
+LOGS=ROOT/"artifacts"
+LOGS.mkdir(exist_ok=True)
+GODOT=os.environ.get("GODOT",str(ROOT/".tools/godot"))
+URL="https://127.0.0.1:8443/?m02test=1"
+PASSWORD="CI-test-password-123"
+PROCESSES=[]
+FILES=[]
+errors=[]
+
+def start(name,args):
+    output=(LOGS/f"{name}.log").open("wb")
+    FILES.append(output)
+    proc=subprocess.Popen(args,stdout=output,stderr=subprocess.STDOUT,env=os.environ.copy())
+    PROCESSES.append(proc)
+    return proc
+
+def stop(proc):
+    if proc.poll() is None:
+        proc.terminate()
+        try:
+            proc.wait(timeout=8)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+
+def wait_log(proc,name,marker):
+    deadline=time.monotonic()+45
+    while time.monotonic()<deadline:
+        if proc.poll() is not None:
+            raise RuntimeError(f"{name} exited {proc.returncode}")
+        if marker in (LOGS/f"{name}.log").read_text(errors="replace"):
+            return
+        time.sleep(.2)
+    raise RuntimeError(f"{name}: missing {marker}")
+
+def start_stack(suffix):
+    adapter=start("m02-adapter-"+suffix,[sys.executable,"-u","server/persistence/adapter.py"])
+    wait_log(adapter,"m02-adapter-"+suffix,"M02_ADAPTER_READY")
+    deadline=time.monotonic()+20
+    while True:
+        try:
+            with urlopen("http://127.0.0.1:9082/health",timeout=2) as response:
+                assert response.status==200
+            break
+        except OSError:
+            if time.monotonic()>deadline:
+                raise
+            time.sleep(.2)
+    server=start("m02-server-"+suffix,[GODOT,"--headless","--path",".","--","--lobby-server","--dev-fixture"])
+    wait_log(server,"m02-server-"+suffix,"M02_SERVER_READY")
+    return adapter,server
+
+def state(page):
+    return json.loads(page.evaluate("window.m02State"))
+
+def wait(page,expression,arg=None):
+    page.wait_for_function("(arg) => { const s=JSON.parse(window.m02State || '{}'); return ("+expression+"); }",
+                           arg=arg,timeout=20000)
+    return state(page)
+
+def invoke(page,*args):
+    page.evaluate("args => window.m02Command(...args)",list(args))
+
+def page_for(browser):
+    context=browser.new_context(ignore_https_errors=True,viewport={"width":1200,"height":700})
+    page=context.new_page()
+    page.on("pageerror",lambda error:errors.append(str(error)))
+    page.on("console",lambda msg:errors.append(msg.text) if "SCRIPT ERROR" in msg.text or "M02_SERVER_ERROR" in msg.text else None)
+    sockets=[]
+    page.on("websocket",lambda ws:sockets.append(ws.url))
+    response=page.goto(URL,wait_until="load",timeout=60000)
+    assert response and response.ok
+    assert page.evaluate("window.isSecureContext")
+    assert not page.evaluate("window.crossOriginIsolated")
+    page.wait_for_function("typeof window.m02Command === 'function'",timeout=60000)
+    return context,page,sockets
+
+def auth(page,mode,name,race,expected="OK",password=PASSWORD):
+    invoke(page,mode,name,password,race)
+    wait(page,"s.status===arg",expected)
+    if expected=="OK":
+        assert state(page)["authenticated"]
+
+def command(page,op,room="",team=0,value=0,message="",expected="OK"):
+    seq=state(page)["result_seq"]+1
+    invoke(page,"send",op,room,team,value,message)
+    wait(page,"s.result_seq===arg[0] && s.status===arg[1]",[seq,expected])
+
+def main():
+    adapter,server=start_stack("a")
+    try:
+        urlopen(Request("http://127.0.0.1:9082/auth",data=b"{}"),timeout=3)
+        raise AssertionError("Private adapter allowed unauthenticated HTTP")
+    except HTTPError as exc:
+        assert exc.code==403
+    proxy=start("m02-nginx",["nginx","-c",str(ROOT/"deploy/nginx-smoke.conf"),"-g","daemon off;"])
+    time.sleep(.5)
+    with sync_playwright() as p:
+        browser=p.chromium.launch(args=["--ignore-certificate-errors","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"])
+        ca,a,sa=page_for(browser)
+        cb,b,sb=page_for(browser)
+        auth(a,"register","alice",1)
+        auth(b,"register","bob",5)
+        alice_id=state(a)["snapshot"]["profile"]["id"]
+        assert state(a)["snapshot"]["profile"]["class_id"]==8
+        assert "wss://127.0.0.1:8443/lobby" in sa and "wss://127.0.0.1:8443/lobby" in sb
+        command(a,"create",team=1,value=1)
+        wait(b,"s.snapshot.rooms.length===1")
+        room=state(b)["snapshot"]["rooms"][0]["id"]
+        command(b,"join",room="bogus",team=2,expected="ROOM_NOT_FOUND")
+        command(b,"join",room=room,team=1,expected="INVALID_TEAM")
+        command(b,"join",room=room,team=2)
+        wait(a,"s.snapshot.rooms[0].horde===1")
+        command(a,"ready",value=1)
+        command(b,"ready",value=1)
+        wait(a,"s.snapshot.rooms[0].ready===true")
+        wait(b,"s.snapshot.rooms[0].ready===true")
+        print("M02_TWO_BROWSERS_ROOM_PASS",flush=True)
+        command(a,"chat",room="general",message="hello lobby")
+        wait(b,"s.snapshot.chat.general.some(x=>x.text==='hello lobby')")
+        command(a,"chat",room="lfg",message="group")
+        wait(b,"s.snapshot.chat.lfg.some(x=>x.text==='group')")
+        command(a,"chat",room="general",message="third")
+        command(a,"chat",room="general",message="flood",expected="CHAT_RATE_LIMIT")
+        command(a,"chat",room="news",message="blocked",expected="CHANNEL_READ_ONLY")
+        print("M02_CHAT_GATES_PASS",flush=True)
+        cc,c,_=page_for(browser)
+        invoke(c,"bad_version","alice",PASSWORD)
+        wait(c,"s.status==='VERSION_MISMATCH'")
+        assert not state(c)["authenticated"]
+        auth(c,"login","alice",1,"INVALID_CREDENTIALS",password="wrong-password-123")
+        auth(c,"login","alice",1,"ACCOUNT_CONNECTED")
+        auth(c,"register","charlie",1)
+        command(c,"join",room=room,team=1,expected="TEAM_FULL")
+        print("M02_AUTH_VERSION_CAPACITY_PASS",flush=True)
+        invoke(b,"disconnect")
+        wait(a,"s.snapshot.rooms[0].members.some(x=>x.name==='bob' && !x.online)")
+        invoke(b,"resume")
+        wait(b,"s.authenticated && s.snapshot.room===arg",room)
+        wait(a,"s.snapshot.rooms[0].members.some(x=>x.name==='bob' && x.online)")
+        assert not state(b)["snapshot"]["ready"]
+        print("M02_RECONNECT_PASS",flush=True)
+        command(b,"leave")
+        wait(a,"s.snapshot.rooms[0].horde===0")
+        ca.close(); cb.close(); cc.close()
+        stop(server); stop(adapter)
+        adapter,server=start_stack("b")
+        cd,d,_=page_for(browser)
+        auth(d,"login","alice",1)
+        persisted=state(d)["snapshot"]["profile"]
+        assert persisted["id"]==alice_id and persisted["race_id"]==1 and persisted["level"]==10
+        assert persisted["rating"]==0 and persisted["honor"]==0 and persisted["gold"]==0
+        assert state(d)["snapshot"]["rooms"]==[]
+        with psycopg.connect(os.environ["DATABASE_URL"]) as db:
+            record=db.execute("SELECT password_hash,password_salt FROM accounts WHERE username='alice'").fetchone()
+            assert len(record[0])==32 and len(record[1])==16 and PASSWORD.encode() not in bytes(record[0])
+            assert db.execute("SELECT count(*) FROM profiles").fetchone()[0]==3
+        print("M02_POSTGRES_RESTART_PASS",flush=True)
+        cd.close()
+        browser.close()
+    assert not errors,errors
+    print("M02_WEB_E2E_PASS",flush=True)
+
+if __name__=="__main__":
+    try:
+        main()
+    finally:
+        for proc in reversed(PROCESSES):
+            stop(proc)
+        for file in FILES:
+            file.close()
+        for path in LOGS.glob("m02-*.log"):
+            data=path.read_text(errors="replace")
+            print(f"--- {path.name}\n"+data[-4000:])
+            if "SCRIPT ERROR" in data or "Parse Error" in data or "M02_SERVER_ERROR" in data:
+                errors.append(path.name)
+        if errors:
+            raise SystemExit(1)
