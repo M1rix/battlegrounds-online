@@ -20,3 +20,6 @@ SpellBook verifies M01 source catalog/effect signatures. Three prototype variant
 
 ## M05 partial implementation
 See [M05.md](M05.md). CTF uses decomposed independent CombatEngine; existing M04 rules remain explicit compatibility baseline. New pinned SourceRules/SourceAuraState preview computes naked Human/Undead Mage 10 stats, truncating base-mana percentage, actual raw effect bounds, projectile delay and source aura metadata; not a final damage result. Frost Armor and Chilled executable in isolated source preview only. Frost Nova/Polymorph blocked pending DR/break, actual interrupt/dispel not available at level ten. Source preview is NOT live CTF; no unsupported spell activation. Full M05 fidelity/network gates open.
+
+## REQUIRED source-only override (2026-12-05)
+[Source data policy](SOURCE_DATA_POLICY.md) supersedes the M04 prototype balance for real play. Real server SOURCE_LOCKED with pinned source stats/metadata, blocks unaudited spells without side effects; no fallback. M04 fixture values only explicit synthetic test. Raw preview only internal tests, no actual full combat accepted. Item, aura, stat, profession and talent activation requires source proof and full relevant rule implementation.

@@ -22,3 +22,6 @@ MVP is M09, not M04. M04 is playable technical slice. No invented deadlines, no 
 
 ## Cross-cutting REQUIRED UX gate (owner 2026-12-05)
 All implemented/future screens follow WoW WotLK 3.3.5a UI/UX. Retrofit login/lobby/match HUD/results before M05; future equipment, talents, shop etc must implement same interaction/visual contract. See [UI_UX.md](UI_UX.md). Historical M00–M04 acceptance is functional, not proof of visual fidelity.
+
+## Cross-cutting REQUIRED source-data gate
+[Source data policy](SOURCE_DATA_POLICY.md) applies to all milestones; no invented gameplay fields/IDs/formulas/effects. Real source-only CTF objective test can proceed with unaudited combat disabled. M05 remains IN_PROGRESS, M06 blocked until proper combat/data acceptance. Historical synthetic tests are regressions, not real-game fidelity.

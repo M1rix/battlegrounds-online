@@ -19,4 +19,6 @@ See [M02 runbook](docs/M02.md), [M01 data pipeline](docs/M01.md), [SoT](docs/SOT
 
 M04: use two accounts (Human/Undead), choose CTF or Practice, create 1v1, join, Ready both, owner clicks Старт арены. WASD, RMB, wheel, Tab/LMB, F flag interaction, 1/2/4 prototype spells, Esc; В лобби exits. CTF ends at 3 captures or timeout, results then automatic return. Use the same pinned Godot 4.3-stable executable for server and both clients; no engine upgrade.
 
-M05 IN_PROGRESS: see [combat audit and preview](docs/M05.md). Normal lobby still uses accepted M04 compatibility combat. For the new source preview tests rerun setup-data.bat and use the pinned Godot console commands in M05.md; no Bash required.
+M05 IN_PROGRESS: see [combat audit and preview](docs/M05.md). Normal lobby now uses SOURCE_LOCKED (source-only stats/metadata; unverified combat disabled), not prototype M04 damage. For the new source preview tests rerun setup-data.bat and use the pinned Godot console commands in M05.md; no Bash required.
+
+REQUIRED source-only policy: [SOURCE_DATA_POLICY.md](docs/SOURCE_DATA_POLICY.md). Rerun setup-data.bat once after updating; old client protocol v4 rejected, update both clients. Real CTF objective-only until verified combat enabled; synthetic M04 regression fixtures not real gameplay.

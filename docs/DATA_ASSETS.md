@@ -29,3 +29,6 @@ Use placeholder assets before rights/data availability. Compatibility renderer; 
 See [M01.md](M01.md) for binary importer, pack separation and acceptance.
 
 M01 verified source and output hashes, actual SQL joins, selected golden spell fields and read-only Godot loader. See [M01.md](M01.md). Source-generated packs are local only until distribution rights cleared.
+
+## REQUIRED source activation gate
+See [SOURCE_DATA_POLICY.md](SOURCE_DATA_POLICY.md). DBC is primary but incomplete for server-side rules. Join pinned TDB/TrinityCore and audit relevant SQL updates; no invented field/default/formula; missing/unverified data means disabled. Server-only combat.json hash pinned alongside client/server packs. Every future importer output must record per-definition provenance and explicit supported/blocked status; new rules require golden and multiplayer evidence. No runtime fixture fallback.

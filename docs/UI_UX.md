@@ -25,3 +25,6 @@ Tested code commit 963809b9f09c2718ea408a8e3ae8bb524a42d500. [M02 lobby, M03 are
 
 ## Regression follow-up (M05)
 UI E2E failure in 47527608454 was a drop auto-return race in test timing; returner now positioned before death. Actual two-browser CTF and WoW HUD/chat checks passed in 47546769228 and 47547336198. Owner visual acceptance remains pending. Source combat preview not yet exposed to UI; M05 requires dedicated source-derived buff/debuff and ability feedback tests before switching default.
+
+## Source-only HUD
+Real CTF uses server slot metadata for names, cost and enabled state. SOURCE_LOCKED banner indicates combat not yet verified; unavailable spells disabled with explicit reason, no fake tooltip stats. Fixture shows TEST FIXTURE. Unverified rank label removed. See SOURCE_DATA_POLICY.md.

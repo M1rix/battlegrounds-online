@@ -23,3 +23,6 @@ Every new screen follows WoW WotLK composition and interactions (UI_UX.md); veri
 
 ## M05 partial gates
 48 independent combat/golden checks; 35 real-source preview checks in native Godot; pinned source data generated on Windows/Linux; old CTF real WASM multiplayer regression and WoW HUD/chat tests preserved. Full M05 live profile, end-to-end combat/auras/CC/interrupt/dispel and visual acceptance remain unverified. No Artifacts. See M05.md.
+
+## Source-only acceptance
+Every gameplay rule or definition requires pinned DBC/TDB/core provenance, joins and verified handlers, explicit blocked status for unsupported, golden tests and authoritative multiplayer checks. No production fallback to fixtures. Separate real-catalog source lock test and synthetic regressions; fail if unverified skill changes HP/mana/GCD/cooldown. Check export boundary excludes server combat rules and no Actions Artifacts. See SOURCE_DATA_POLICY.md.

@@ -1,6 +1,6 @@
 # Source of Truth — Battlegrounds Online
 
-Версия: 0.1.16 | Дата: 2026-12-05 | Статус: M00 ACCEPTED; M01 ACCEPTED; M02 ACCEPTED (CI + Windows manual 12/12 PASS); M03 ACCEPTED (CI + Windows manual 13/13 PASS); M04 ACCEPTED (CI + Windows manual 18/18 PASS); M05 IN_PROGRESS (combat decomposition and verified raw-effect preview; fidelity/network gates open).
+Версия: 0.1.17 | Дата: 2026-12-05 | Статус: M00 ACCEPTED; M01 ACCEPTED; M02 ACCEPTED (CI + Windows manual 12/12 PASS); M03 ACCEPTED (CI + Windows manual 13/13 PASS); M04 ACCEPTED (CI + Windows manual 18/18 PASS); M05 IN_PROGRESS (source-only runtime; unaudited combat disabled; fidelity/network gates open).
 
 ## 1. Цель
 Самостоятельная session-based 3D PvP-игра: единый UI/UX и таргетная боевая система по референсу WoW WotLK 3.3.5a (build 12340), без открытого мира, PvE и танковой физики. Не FPS: основа боя — выбор цели, позиционирование, способности, контроль и экипировка. Web-first; позднее Windows/macOS/Linux.
@@ -27,6 +27,16 @@
 - UI отражает server read model; неизвестные значения не имитируются. Нереализованные подсистемы явно disabled/marked. Каждый будущий milestone обязан пройти UX acceptance на соответствующих экранах; отсутствие ассетов/механик отмечать как gap, не как визуальную идентичность.
 - Минимум 960×540 logical viewport; тестировать Web и Windows, отсутствие пересечений с игровым вводом, чат блокирует hotkeys, не ухудшать доступность/читабельность. Подробный контракт [UI_UX.md](UI_UX.md).
 
+## 3.2. REQUIRED: только исходные игровые данные WoW 3.3.5a
+Решение владельца 2026-12-05: все spells/skills, ranks, items/equipment, talents, professions, recipes, gems, enchants, sockets, sets, классы/расы, характеристики, ресурсы, ауры, CC, proc, cooldown, GCD, cast, damage/heal, requirements, цены/награды и правила боя должны происходить из закреплённых источников WoW 3.3.5a build 12340. Запрещены выдуманные ID, игровые цифры, формулы, эффекты, баланс и silent fallback.
+- Первичный источник DBC из M1rix/TrinityCore-3.3.5-data-multilang, commit b21c94991a28d3fde14f2e73b993fa74492063b7. Для полей и серверных правил, отсутствующих в DBC (item stats, base class/race/level stats, acquisition, proc, spell scripts, coefficients, prices/rewards, mitigation/DR etc.), использовать pinned TrinityCore 0a2fca1aed4f2926c73f906769ff92918f7e2dbd + официальный TDB335.21081 и проверенные применимые SQL updates. Не считать отсутствующее поле нулём без доказательства.
+- Каждый доступный элемент должен иметь проверенный исходный ID/таблицы/поля и цепочку joins, совместимость build, hash/version, реализованные эффекты/правила, golden-тесты и проверку server authority. Данные ≠ исполнимая механика. Unknown/unsupported/неаудированный effect, aura, rank, stat, recipe или formula => disabled/rejected до проверки; никакой замены похожим эффектом.
+- REAL runtime читает только pinned validated data; синтетические значения допускаются исключительно в отдельной явной тестовой фикстуре (--dev-fixture + synthetic catalog hash, loopback) и не являются игровыми данными. Изолированный raw-effect preview допускается только в тестах; не объявлять его полной боевой системой.
+- До полной проверки M05 обычный CTF использует SOURCE_LOCKED: реальные базовые характеристики и метаданные, spell actions отклоняются без side effects. Прежний M04 fixture combat не является доступным обычным режимом. Нет фиктивного урона или регенерации. Предметы/таланты/магазин/профессии не активировать до подтверждения правил.
+- Технические параметры приложения (разрешение, сетевые лимиты, tickrate, оригинальная placeholder-геометрия, локальный тестовый формат 1v1, длительность result UI, авторизация) отделены от WoW gameplay rules; не выдавать их за оригинальную механику. Скорость движения, реальный радиус взаимодействия, respawn/WSG подготовка и правила наград требуют отдельного аудита перед релизом. Новая gameplay-цифра без источника запрещена.
+- Ограничение scope (пока Human/Undead Mage 10) — выбор поддерживаемого подмножества, а не кастомный баланс. Новые игровые сущности расширять только из данных и проверенных правил. UI отображает actual server/catalog read model, не генерирует фиктивные статы.
+Подробный контракт [SOURCE_DATA_POLICY.md](SOURCE_DATA_POLICY.md). Обязательный gate для каждого milestone.
+
 ## 4. Scope / release gates
 PROPOSED: M00–M04 — технический vertical slice с оригинальными placeholder-ассетами, двумя живыми игроками, минимумом проверенных способностей; затем M05–M09 — MVP с полной петлёй lobby → match → reward → equip → match. Целевая вместимость WSG — до 10v10 (проверить по reference); закрытый тест возможен 1v1/2v2, не выдавать за полноценный WSG. Не обещать все 10 классов, все таланты, предметы и формулы на первом релизе. Конкретный class/race/spec, набор spell/item ID, reward rules, стартовые валюты и правила рейтинга TBD после аудита, не выдумывать. Публичный релиз блокируется правами на ассеты/данные.
 
@@ -39,6 +49,7 @@ PROPOSED: M00–M04 — технический vertical slice с оригина�
 | [NETWORK.md](NETWORK.md) | multiplayer, команды, репликация и reconnect |
 | [COMBAT.md](COMBAT.md) | бой, stats, способности, экипировка |
 | [WSG.md](WSG.md) | правила и state machine CTF |
+| [SOURCE_DATA_POLICY.md](SOURCE_DATA_POLICY.md) | обязательное происхождение данных, запрет фиктивной игровой механики |
 | [DATA_ASSETS.md](DATA_ASSETS.md) | источники, схемы, импорт, права, список файлов |
 | [ROADMAP.md](ROADMAP.md) | M00–M10, зависимость и acceptance |
 | [QUALITY.md](QUALITY.md) | тесты, performance, security и release gates |
@@ -49,7 +60,7 @@ PROPOSED: M00–M04 — технический vertical slice с оригина�
 | [ADR.md](ADR.md) | журнал предлагаемых технических решений |
 
 ## 6. Текущий статус
-M00 ACCEPTED: CI и ручная приёмка 7/7 PASS; см. [M00.md](M00.md) и [DATA_AUDIT.md](DATA_AUDIT.md). M01 ACCEPTED (Windows manual smoke PASS): [проверка каталога, SQL и WDBC](M01.md). M02 ACCEPTED (CI + Windows manual 12/12 PASS); M03 ACCEPTED (CI + Windows manual 13/13 PASS); M04 ACCEPTED (CI + Windows manual 18/18 PASS); M05 IN_PROGRESS (combat decomposition and verified raw-effect preview; fidelity/network gates open). Публичный релиз, production authentication, точная цепочка SQL-обновлений и asset rights остаются отдельными gates.
+M00 ACCEPTED: CI и ручная приёмка 7/7 PASS; см. [M00.md](M00.md) и [DATA_AUDIT.md](DATA_AUDIT.md). M01 ACCEPTED (Windows manual smoke PASS): [проверка каталога, SQL и WDBC](M01.md). M02 ACCEPTED (CI + Windows manual 12/12 PASS); M03 ACCEPTED (CI + Windows manual 13/13 PASS); M04 ACCEPTED (CI + Windows manual 18/18 PASS); M05 IN_PROGRESS (source-only runtime; unaudited combat disabled; fidelity/network gates open). Публичный релиз, production authentication, точная цепочка SQL-обновлений и asset rights остаются отдельными gates.
 
 ## CI policy (REQUIRED)
 Запрещены GitHub Actions Artifacts: upload/download. Только локальные файлы runner, CI logs, exit codes, результаты в Git docs. Не коммитить raw/generated third-party data.

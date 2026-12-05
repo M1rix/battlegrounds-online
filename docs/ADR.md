@@ -41,3 +41,6 @@ Supersedes Tanki Online visual lobby reference in SoT/PRODUCT; room/session flow
 
 ## M05 decisions (partial)
 Preserve existing Mage level 10 and M04 compatibility CTF; source-derived raw-effect preview remains opt-in internal test, not advertised as live gameplay. Use pinned combat.json generated locally, no client hash changes. Actual source formulas only where proven; unsupported level/effect families remain disabled. Do not conflate raw base effect with final damage. Final level/spec selection, full formula validation and network acceptance pending.
+
+## REQUIRED owner decision — source-only gameplay
+2026-12-05: supersedes prior M04 compatibility decision for real runtime. Real SpellBook validates three pinned packs and sets SOURCE_LOCKED; only synthetic fixture with explicit startup flag and exact hash can run M04 synthetic effects. Internal raw preview test only. RPC v5 adds authoritative slot metadata and rule status. Missing/unverified mechanics disabled, no fake defaults. See SOURCE_DATA_POLICY.md.
