@@ -24,6 +24,10 @@ def verify_golden(data,kind):
             raise DataError(f"Unsupported/changed effect sequence {key}")
     if len(data["talent_tabs"])!=3 or len(data["talents"])!=86 or len(data["gems"])!=3 or len(data["enchants"])!=3:
         raise DataError("Unexpected catalog scope")
+    if kind=="server":
+        for key,pct in {116:6,133:8,168:24,2136:21}.items():
+            if spells[key]["mana_cost_pct"]!=pct or spells[key]["cost_raw"]!=0 or spells[key]["cost_per_level_raw"]!=0:
+                raise DataError(f"Golden mana cost mismatch {key}")
     item=data["items"][0]
     if len(data["items"])!=1 or item["id"]!=35 or item["name"]!="Bent Staff" or item["stats_status"]!="tdb_base_snapshot" or item["equippable"]:
         raise DataError("Unexpected SQL item golden")

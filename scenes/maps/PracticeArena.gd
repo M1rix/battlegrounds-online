@@ -44,6 +44,7 @@ var _notice: Label
 var _result: Label
 var _flag_button: Button
 var _motion_scale: float = 1.0
+var _was_alive: bool = true
 
 func _ready() -> void:
 	_match_id = str(LobbySession.view()["snapshot"].get("match", ""))
@@ -148,6 +149,13 @@ func _build_hud() -> void:
 	_result.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_result)
 	_result.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_result.offset_left = -260
+	_result.offset_right = 260
+	_result.offset_top = -55
+	_result.offset_bottom = 55
+	_result.add_theme_color_override("font_shadow_color", Color.BLACK)
+	_result.add_theme_constant_override("shadow_offset_x", 2)
+	_result.add_theme_constant_override("shadow_offset_y", 2)
 	_result.hide()
 	var leave: Button = Button.new()
 	leave.text = "В лобби"
@@ -203,10 +211,17 @@ func _receive(snapshot: Dictionary) -> void:
 		actor.set_selected(id == _target, id == _self_id)
 		actor.set_online(bool(row["online"]))
 		actor.visible = int(row.get("hp", 1)) > 0
+		actor.collision_layer = 2 if actor.visible else 0
 		if id == _self_id:
 			_team = int(row["team"])
 			_authoritative = pos
-			_motion_scale = 0.0 if int(row.get("hp", 1)) <= 0 or _ctf.get("phase", "ACTIVE") != "ACTIVE" else (0.6 if _last_tick < int(row.get("slow", 0)) else 1.0)
+			var alive: bool = int(row.get("hp", 1)) > 0
+			if alive != _was_alive:
+				_clear_input()
+				for pending: Dictionary in _prediction.pending:
+					pending["axis"] = Vector2.ZERO
+				_was_alive = alive
+			_motion_scale = 0.0 if not alive or _ctf.get("phase", "ACTIVE") != "ACTIVE" else (0.6 if _last_tick < int(row.get("slow", 0)) else 1.0)
 			var first: bool = not _prediction.initialized
 			_prediction.reconcile(pos, angle, int(snapshot["ack"]))
 			if first:
@@ -228,7 +243,7 @@ func _physics_process(_delta: float) -> void:
 		_pick(_pick_screen)
 	if not _prediction.initialized:
 		return
-	var axis: Vector2 = _axis()
+	var axis: Vector2 = _axis() if _motion_scale > 0.0 else Vector2.ZERO
 	var frame: Dictionary = _prediction.issue(axis.limit_length(1.0) * _motion_scale, _yaw)
 	if not frame.is_empty():
 		LobbySession.submit_input(_match_id, int(frame["seq"]), axis, _yaw)

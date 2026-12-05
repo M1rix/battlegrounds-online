@@ -80,12 +80,26 @@ func _drop(key: String) -> void:
 		flag.reset()
 
 func _line_clear(a: Vector2, b: Vector2) -> bool:
-	var count: int = maxi(1, ceili(a.distance_to(b) / 0.2))
-	for i: int in range(1, count):
-		var point: Vector2 = a.lerp(b, float(i) / float(count))
-		for wall: Rect2 in Rules.WALLS:
-			if wall.has_point(point):
-				return false
+	var delta: Vector2 = b - a
+	for wall: Rect2 in Rules.WALLS:
+		var near: float = 0.0
+		var far: float = 1.0
+		var intersects: bool = true
+		for axis: int in range(2):
+			if absf(delta[axis]) < 0.000001:
+				if a[axis] < wall.position[axis] or a[axis] > wall.end[axis]:
+					intersects = false
+					break
+			else:
+				var first: float = (wall.position[axis] - a[axis]) / delta[axis]
+				var last: float = (wall.end[axis] - a[axis]) / delta[axis]
+				near = maxf(near, minf(first, last))
+				far = minf(far, maxf(first, last))
+				if near > far:
+					intersects = false
+					break
+		if intersects:
+			return false
 	return true
 
 func _validate_target(key: String, target: String, spell: Dictionary) -> String:

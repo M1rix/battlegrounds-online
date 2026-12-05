@@ -1,7 +1,7 @@
 extends RefCounted
 ## Server-only catalog boundary. DBC metadata is pinned; damage balance is explicitly a prototype.
 const CLIENT_SHA: String = "d423f72a258aefc650211a75e6b18352c80065e2a1a15008bf2e19f31c8cc6dc"
-const LEGACY_SERVER_SHA: String = "2b5c383182d8e01e6d464ce3902644a25f88af3435d288fb09bd482a2cecb849"
+const SERVER_SHA: String = "1ed4b103d3ef000102a19f1c5c2bc248cada4528b1027ca250ccc089105f9582"
 const BASE_MANA: int = 250
 const SLOT_IDS: Dictionary = {1: 116, 2: 133, 4: 2136}
 const EFFECTS: Dictionary = {116: [6, 2, 6], 133: [2, 6], 2136: [2]}
@@ -20,9 +20,8 @@ func load_real(client_hash: String) -> Error:
 	context.start(HashingContext.HASH_SHA256)
 	context.update(raw)
 	var digest: String = context.finish().hex_encode()
-	if digest == LEGACY_SERVER_SHA:
-		return ERR_INVALID_DATA
-	# New catalog digest is emitted and pinned after the cross-platform import gate.
+	if digest != SERVER_SHA:
+		return ERR_FILE_CORRUPT
 	var manifest: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/generated/server/manifest.json"))
 	if not manifest is Dictionary or manifest.get("kind") != "server" or manifest.get("content_version") != digest:
 		return ERR_FILE_CORRUPT

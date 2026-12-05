@@ -137,6 +137,32 @@ func _initialize() -> void:
 	m.tick = Rules.MATCH_TICKS - 1
 	m.step()
 	check(m.winner == 2, "tie last capture")
+	m = match_new()
+	a = m.players["a"]
+	b = m.players["b"]
+	m.select_target("a","bob",false)
+	check(m.action("a",2) == "OK", "fireball starts")
+	advance(m,45)
+	check(b["hp"] == 40 and not b["burn"].is_empty(), "fireball burn applied")
+	advance(m,90)
+	check(b["hp"] == 25 and b["burn"].is_empty(), "three periodic ticks")
+	m = match_new()
+	a = m.players["a"]
+	b = m.players["b"]
+	m.select_target("a","bob",false)
+	check(m.action("a",1) == "OK", "cast before invalid completion")
+	b["position"] = Vector2(16,-16)
+	advance(m,45)
+	check(b["hp"] == 100 and a["mana"] == 250 and a["last_event"] == "CAST_FAILED", "completion revalidation")
+	m = match_new()
+	a = m.players["a"]
+	b = m.players["b"]
+	m.select_target("a","bob",false)
+	m.action("a",1)
+	advance(m,45)
+	var before: Vector2 = b["position"]
+	m._move_player(b, {"axis":Vector2(1,0),"yaw":0.0})
+	check(is_equal_approx(before.distance_to(b["position"]),0.12), "slow movement")
 	print("M04_CTF_CHECKS ", checks, " failures=", failures)
 	if failures == 0:
 		print("M04_CTF_PASS")
