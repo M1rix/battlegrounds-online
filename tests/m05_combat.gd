@@ -1,7 +1,7 @@
 extends SceneTree
 const Stats = preload("res://server/combat/StatCalculator.gd")
 const Damage = preload("res://server/combat/DamageResolver.gd")
-const Engine = preload("res://server/combat/CombatEngine.gd")
+const CombatCore = preload("res://server/combat/CombatEngine.gd")
 const Book = preload("res://server/match/SpellBook.gd")
 const Target = preload("res://server/combat/TargetValidator.gd")
 var checks: int = 0
@@ -46,7 +46,7 @@ func _initialize() -> void:
 	var players: Dictionary = {
 		"a":{"position":Vector2(-4,0),"peer":2,"team":1,"target":"b","received":0,"queue":[]},
 		"b":{"position":Vector2(-4,2),"peer":3,"team":2,"target":"a","received":0,"queue":[]}}
-	var engine: Engine = Engine.new(players,book,[])
+	var engine: CombatCore = CombatCore.new(players,book,[])
 	engine.died.connect(func(_key: String) -> void: deaths += 1)
 	check(engine.action("a",4,1)=="OK" and players["b"]["hp"]==45,"independent combat action")
 	check(engine.action("a",2,2)=="GCD","independent GCD")

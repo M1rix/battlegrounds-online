@@ -81,6 +81,19 @@ def main():
     sql=inspect_sql(Path("data/raw/world")/TDB_SQL)
     for row in dbc:
         print("M05_DBC_AUDIT",json.dumps(row,sort_keys=True))
+    by_id={row["id"]:row for row in dbc}
+    if [by_id[k]["level"] for k in (116,133,168,2136,122,118,2139,475,30449)] != [4,1,1,6,10,8,24,18,70]:
+        raise DataError("Unexpected required levels")
+    if [by_id[k]["pct"] for k in (116,133,168,2136,122,118)] != [6,8,24,21,7,7]:
+        raise DataError("Unexpected mana costs")
+    if [(e["id"],e["aura"]) for e in by_id[168]["effects"]] != [(6,22),(6,42)] or by_id[168]["effects"][1]["trigger"]!=6136:
+        raise DataError("Unexpected Frost Armor effect signature")
+    if sql["player_classlevelstats"][0]["basehp"]!=137 or sql["player_classlevelstats"][0]["basemana"]!=196:
+        raise DataError("Unexpected class base stats")
+    by_race={r["race"]:r for r in sql["player_levelstats"]}
+    if [tuple(by_race[r][k] for k in ("sta","inte","agi")) for r in (1,5)] != [(23,36,21),(24,34,19)]:
+        raise DataError("Unexpected player base stats")
+    print("M05_SOURCE_GOLDEN_PASS")
     for table,selected in sql.items():
         print("M05_SQL_AUDIT",table,json.dumps(selected,sort_keys=True))
     print("M05_SOURCE_AUDIT_PASS",CORE_COMMIT,SQL_SHA)
