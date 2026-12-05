@@ -1,5 +1,5 @@
 extends Node3D
-const Skin = preload("res://ui/WowTheme.gd")
+const WowStyle = preload("res://ui/WowTheme.gd")
 const UnitFrame = preload("res://ui/UnitFrame.gd")
 const MiniMap = preload("res://ui/ArenaMinimap.gd")
 const SPELL_ICONS: Array[Texture2D] = [preload("res://ui/icons/frost.svg"), preload("res://ui/icons/fire.svg"), preload("res://ui/icons/armor.svg"), preload("res://ui/icons/blast.svg")]
@@ -50,6 +50,9 @@ var _result: Label
 var _flag_button: Button
 var _player_frame: UnitFrame
 var _enemy_frame: UnitFrame
+var _objectives: PanelContainer
+var _action_panel: PanelContainer
+var _chat_panel: PanelContainer
 var _minimap: MiniMap
 var _cast_bar: ProgressBar
 var _cast_label: Label
@@ -132,13 +135,13 @@ func _build_world() -> void:
 func _passive_panel(parent: Control, at: Vector2, extent: Vector2) -> PanelContainer:
 	var panel: PanelContainer = PanelContainer.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_theme_stylebox_override("panel", Skin.frame(Color("#16130fe6"), Skin.EDGE, 6, 2))
+	panel.add_theme_stylebox_override("panel", WowStyle.frame(Color("#16130fe6"), WowStyle.EDGE, 6, 2))
 	parent.add_child(panel)
 	panel.position = at
 	panel.size = extent
 	return panel
 
-func _label(text: String, color: Color = Skin.CREAM, font_size: int = 13) -> Label:
+func _label(text: String, color: Color = WowStyle.CREAM, font_size: int = 13) -> Label:
 	var result: Label = Label.new()
 	result.text = text
 	result.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -151,7 +154,7 @@ func _build_hud() -> void:
 	add_child(layer)
 	var root: Control = Control.new()
 	root.name = "WoWHUD"
-	root.theme = Skin.make()
+	root.theme = WowStyle.make()
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(root)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -163,25 +166,26 @@ func _build_hud() -> void:
 	_enemy_frame = UnitFrame.new()
 	_enemy_frame.name = "TargetFrame"
 	root.add_child(_enemy_frame)
-	_enemy_frame.position = Vector2(218, 10)
+	_enemy_frame.position = Vector2(188, 10)
 	_enemy_frame.hide()
-	var objectives: PanelContainer = _passive_panel(root, Vector2.ZERO, Vector2(238, 54))
+	var objectives: PanelContainer = _passive_panel(root, Vector2.ZERO, Vector2(230, 54))
+	_objectives = objectives
 	objectives.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	objectives.offset_left = -119
-	objectives.offset_right = 119
+	objectives.offset_left = -114
+	objectives.offset_right = 114
 	objectives.offset_top = 8
 	objectives.offset_bottom = 62
 	var objectives_col: VBoxContainer = VBoxContainer.new()
 	objectives_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	objectives_col.add_theme_constant_override("separation", 2)
 	objectives.add_child(objectives_col)
-	_info = _label("ПОЛЕ БОЯ", Skin.GOLD, 14)
+	_info = _label("ПОЛЕ БОЯ", WowStyle.GOLD, 14)
 	_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	objectives_col.add_child(_info)
-	_score = _label("", Skin.CREAM, 13)
+	_score = _label("", WowStyle.CREAM, 13)
 	_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	objectives_col.add_child(_score)
-	_resources = _label("", Skin.MUTED, 12)
+	_resources = _label("", WowStyle.MUTED, 12)
 	_resources.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	objectives_col.add_child(_resources)
 	var map_frame: PanelContainer = _passive_panel(root, Vector2.ZERO, Vector2(142, 170))
@@ -193,7 +197,7 @@ func _build_hud() -> void:
 	var map_col: VBoxContainer = VBoxContainer.new()
 	map_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	map_frame.add_child(map_col)
-	var map_title: Label = _label("Карта поля боя", Skin.GOLD, 12)
+	var map_title: Label = _label("Карта поля боя", WowStyle.GOLD, 12)
 	map_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	map_col.add_child(map_title)
 	_minimap = MiniMap.new()
@@ -221,7 +225,7 @@ func _build_hud() -> void:
 	_notice.offset_right = 235
 	_notice.offset_top = -125
 	_notice.offset_bottom = -101
-	_target_info = _label("", Skin.GOLD, 12)
+	_target_info = _label("", WowStyle.GOLD, 12)
 	_target_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(_target_info)
 	_target_info.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
@@ -230,6 +234,7 @@ func _build_hud() -> void:
 	_target_info.offset_top = -98
 	_target_info.offset_bottom = -78
 	var action_panel: PanelContainer = _passive_panel(root, Vector2.ZERO, Vector2(442, 72))
+	_action_panel = action_panel
 	action_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	action_panel.offset_left = -228
 	action_panel.offset_right = 228
@@ -257,14 +262,14 @@ func _build_hud() -> void:
 			button.tooltip_text = "%s  [%d]" % [SPELL_NAMES[slot-1], slot]
 		else:
 			button.tooltip_text = "Пустой слот [%d]" % slot
-		button.add_theme_stylebox_override("normal", Skin.frame(Color("#15120f"), Color("#99824c"), 3, 2))
-		button.add_theme_stylebox_override("hover", Skin.frame(Color("#392b16"), Skin.GOLD, 3, 2))
-		button.add_theme_stylebox_override("pressed", Skin.frame(Color("#54411d"), Skin.GOLD, 3, 2))
-		button.add_theme_stylebox_override("disabled", Skin.frame(Color("#1a1815"), Color("#554a33"), 3, 2))
+		button.add_theme_stylebox_override("normal", WowStyle.frame(Color("#15120f"), Color("#99824c"), 3, 2))
+		button.add_theme_stylebox_override("hover", WowStyle.frame(Color("#392b16"), WowStyle.GOLD, 3, 2))
+		button.add_theme_stylebox_override("pressed", WowStyle.frame(Color("#54411d"), WowStyle.GOLD, 3, 2))
+		button.add_theme_stylebox_override("disabled", WowStyle.frame(Color("#1a1815"), Color("#554a33"), 3, 2))
 		button.pressed.connect(_action.bind(slot))
 		bar.add_child(button)
 		_actions.append(button)
-		var hotkey: Label = _label(str(slot), Skin.CREAM, 11)
+		var hotkey: Label = _label(str(slot), WowStyle.CREAM, 11)
 		button.add_child(hotkey)
 		hotkey.position = Vector2(3, 1)
 		var cooldown: Label = _label("", Color.WHITE, 17)
@@ -273,10 +278,10 @@ func _build_hud() -> void:
 		button.add_child(cooldown)
 		cooldown.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		_cooldown_labels.append(cooldown)
-	_gcd_bar = Skin.meter(Skin.CAST, 5)
+	_gcd_bar = WowStyle.meter(WowStyle.CAST, 5)
 	_gcd_bar.max_value = 45
 	action_col.add_child(_gcd_bar)
-	_cast_bar = Skin.meter(Skin.CAST, 18)
+	_cast_bar = WowStyle.meter(WowStyle.CAST, 18)
 	root.add_child(_cast_bar)
 	_cast_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_cast_bar.offset_left = -136
@@ -296,7 +301,7 @@ func _build_hud() -> void:
 	_result_panel.offset_right = 240
 	_result_panel.offset_top = -70
 	_result_panel.offset_bottom = 70
-	_result = _label("", Skin.GOLD, 23)
+	_result = _label("", WowStyle.GOLD, 23)
 	_result.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_result.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_result_panel.add_child(_result)
@@ -305,6 +310,7 @@ func _build_hud() -> void:
 
 func _build_chat(root: Control) -> void:
 	var chat: PanelContainer = _passive_panel(root, Vector2.ZERO, Vector2(225, 130))
+	_chat_panel = chat
 	chat.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	chat.offset_left = 7
 	chat.offset_right = 232
@@ -620,7 +626,7 @@ func _status_changed() -> void:
 	var status: String = str(LobbySession.view()["status"])
 	_refresh_chat()
 	if not _ctf.is_empty():
-		_notice.text = "" if status == "OK" else Skin.status(status)
+		_notice.text = "" if status == "OK" else WowStyle.status(status)
 	if status == "ACTION_NOT_IMPLEMENTED":
 		_target_info.text = "Цель: " + _target + " • способность пока не реализована (M04–M05)"
 
@@ -650,7 +656,7 @@ func _publish_test() -> void:
 		"authoritative": [_authoritative.x, _authoritative.y], "ack": _prediction.acknowledged,
 		"seq": _prediction.sequence, "pending": _prediction.pending.size(), "corrections": _prediction.corrections,
 		"max_error": _prediction.max_error, "axis": [axis.x, axis.y], "yaw": _yaw,
-		"ctf": _ctf, "combat": _combat_rows, "wow_ui": {"player_visible": _player_frame.is_visible_in_tree(), "target_visible": _enemy_frame.is_visible_in_tree(), "hp": _player_frame._hp.value, "mana": _player_frame._mana.value, "minimap_visible": _minimap.is_visible_in_tree(), "cast_visible": _cast_bar.is_visible_in_tree(), "gcd": _gcd_bar.value, "cooldown4": _cooldown_labels[3].text, "chat_focus": _chat_input.has_focus(), "action_count": _actions.size()}, "result_visible": _result.is_visible_in_tree(), "result_text": _result.text, "drive_remaining": _test_remaining, "drive_end_seq": _test_end_seq, "actors": actors, "last_pick": _last_pick, "looking": _look, "viewport": [get_viewport().get_visible_rect().size.x, get_viewport().get_visible_rect().size.y]})
+		"ctf": _ctf, "combat": _combat_rows, "wow_ui": {"player_visible": _player_frame.is_visible_in_tree(), "target_visible": _enemy_frame.is_visible_in_tree(), "hp": _player_frame._hp.value, "mana": _player_frame._mana.value, "minimap_visible": _minimap.is_visible_in_tree(), "cast_visible": _cast_bar.is_visible_in_tree(), "gcd": _gcd_bar.value, "cooldown4": _cooldown_labels[3].text, "chat_focus": _chat_input.has_focus(), "chat_text": _chat_view.text, "action_count": _actions.size(), "layout_clear": _layout_clear()}, "result_visible": _result.is_visible_in_tree(), "result_text": _result.text, "drive_remaining": _test_remaining, "drive_end_seq": _test_end_seq, "actors": actors, "last_pick": _last_pick, "looking": _look, "viewport": [get_viewport().get_visible_rect().size.x, get_viewport().get_visible_rect().size.y]})
 
 func _test_command(args: Array) -> void:
 	if args.is_empty():
@@ -729,3 +735,18 @@ func _update_ctf() -> void:
 
 func _flag_status(state: String) -> String:
 	return {"AT_BASE":"На базе", "CARRIED":"У врага", "DROPPED":"Брошен", "RESPAWNING":"Сброс"}.get(state, state)
+
+func _layout_clear() -> bool:
+	var viewport: Rect2 = get_viewport().get_visible_rect()
+	var controls: Array[Control] = [_player_frame, _enemy_frame, _objectives, _action_panel, _chat_panel, _minimap]
+	for index: int in range(controls.size()):
+		var item: Control = controls[index]
+		if not item.is_visible_in_tree():
+			continue
+		var rect: Rect2 = item.get_global_rect()
+		if not viewport.encloses(rect):
+			return false
+		for other: int in range(index + 1, controls.size()):
+			if controls[other].is_visible_in_tree() and rect.intersects(controls[other].get_global_rect()):
+				return false
+	return true

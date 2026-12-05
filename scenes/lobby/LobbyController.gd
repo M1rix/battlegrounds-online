@@ -1,10 +1,10 @@
 extends Control
 ## Presentation only: server snapshots drive all room/profile/chat state.
-const Skin = preload("res://ui/WowTheme.gd")
+const WowStyle = preload("res://ui/WowTheme.gd")
 const BG: Color = Color("#100d0a")
-const PANEL: Color = Skin.DARK
-const GOLD: Color = Skin.GOLD
-const MUTED: Color = Skin.MUTED
+const PANEL: Color = WowStyle.DARK
+const GOLD: Color = WowStyle.GOLD
+const MUTED: Color = WowStyle.MUTED
 var _layout: VBoxContainer
 var _footer: HBoxContainer
 var _tabs: Dictionary = {}
@@ -44,7 +44,7 @@ var _arena: Node3D
 var _arena_id: String = ""
 
 func _ready() -> void:
-	theme = Skin.make()
+	theme = WowStyle.make()
 	_build()
 	LobbySession.changed.connect(_refresh)
 	if DBCManager.load_catalog() != OK:
@@ -63,7 +63,7 @@ func _ready() -> void:
 			_publish_test()
 
 func _style(color: Color) -> StyleBoxFlat:
-	return Skin.frame(color)
+	return WowStyle.frame(color)
 
 func _label(parent: Node, text: String, size: int = 15, color: Color = Color.WHITE) -> Label:
 	var label: Label = Label.new()
@@ -360,7 +360,7 @@ func _refresh() -> void:
 	var authenticated: bool = bool(state["authenticated"])
 	(_login.get_parent() as Control).visible = not authenticated
 	_main.visible = authenticated
-	_status.text = Skin.status(str(state["status"]))
+	_status.text = WowStyle.status(str(state["status"]))
 	_footer.visible = authenticated
 	_layout.alignment = BoxContainer.ALIGNMENT_BEGIN if authenticated else BoxContainer.ALIGNMENT_CENTER
 	var busy: bool = str(state["status"]) in ["CONNECTING", "AUTHENTICATING"]

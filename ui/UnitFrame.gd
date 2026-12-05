@@ -1,5 +1,5 @@
 extends PanelContainer
-const Skin = preload("res://ui/WowTheme.gd")
+const WowStyle = preload("res://ui/WowTheme.gd")
 var _name: Label
 var _portrait: Label
 var _hp: ProgressBar
@@ -10,20 +10,20 @@ var _state: Label
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_theme_stylebox_override("panel", Skin.frame(Color("#181613e8"), Skin.EDGE, 5, 2))
-	custom_minimum_size = Vector2(202, 74)
+	add_theme_stylebox_override("panel", WowStyle.frame(Color("#181613e8"), WowStyle.EDGE, 5, 2))
+	custom_minimum_size = Vector2(174, 74)
 	var row: HBoxContainer = HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(row)
 	var portrait: PanelContainer = PanelContainer.new()
-	portrait.custom_minimum_size = Vector2(47, 60)
+	portrait.custom_minimum_size = Vector2(38, 60)
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	portrait.add_theme_stylebox_override("panel", Skin.frame(Color("#303d54"), Skin.GOLD, 3, 2))
+	portrait.add_theme_stylebox_override("panel", WowStyle.frame(Color("#303d54"), WowStyle.GOLD, 3, 2))
 	row.add_child(portrait)
 	_portrait = Label.new()
 	_portrait.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_portrait.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_portrait.add_theme_color_override("font_color", Skin.GOLD)
+	_portrait.add_theme_color_override("font_color", WowStyle.GOLD)
 	_portrait.add_theme_font_size_override("font_size", 22)
 	_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	portrait.add_child(_portrait)
@@ -34,11 +34,11 @@ func _ready() -> void:
 	row.add_child(col)
 	_name = Label.new()
 	_name.clip_text = true
-	_name.add_theme_color_override("font_color", Skin.GOLD)
+	_name.add_theme_color_override("font_color", WowStyle.GOLD)
 	_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(_name)
-	_hp = Skin.meter(Skin.HP, 18)
-	_mana = Skin.meter(Skin.MANA, 16)
+	_hp = WowStyle.meter(WowStyle.HP, 18)
+	_mana = WowStyle.meter(WowStyle.MANA, 16)
 	col.add_child(_hp)
 	col.add_child(_mana)
 	_hp_text = _bar_label(_hp)

@@ -54,7 +54,7 @@ def main():
         m02.command(a,"start")
         m03.wait(a,"s.ctf && s.ctf.phase==='ACTIVE'")
         m03.wait(b,"s.ctf && s.ctf.phase==='ACTIVE'")
-        m03.wait(a,"s.wow_ui.player_visible && s.wow_ui.minimap_visible && s.wow_ui.action_count===9 && s.wow_ui.hp===100 && s.wow_ui.mana===250")
+        m03.wait(a,"s.wow_ui.player_visible && s.wow_ui.minimap_visible && s.wow_ui.action_count===9 && s.wow_ui.layout_clear && s.wow_ui.hp===100 && s.wow_ui.mana===250")
         m02.command(a,"interact",expected="FLAG_NOT_IN_RANGE")
         move_z(a,-12)
         # Actual F key on the canvas for the initial pickup.
@@ -65,7 +65,7 @@ def main():
         flag_state(b,2,"CARRIED")
         b.bring_to_front()
         target(b,"ctf_a")
-        m03.wait(b,"s.wow_ui.target_visible")
+        m03.wait(b,"s.wow_ui.target_visible && s.wow_ui.layout_clear")
         cast(b,3,"UNSUPPORTED_SPELL")
         cast(b,4)
         m03.wait(a,"s.combat.ctf_a.hp===45 && s.wow_ui.hp===45")
