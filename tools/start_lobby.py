@@ -1,0 +1,54 @@
+"""Windows/native development composition root. No secrets printed or committed."""
+import argparse
+import os
+from pathlib import Path
+import secrets
+import shutil
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+ENV_FILE = ROOT / ".env.m02"
+COMPOSE = ["docker", "compose", "--env-file", str(ENV_FILE), "-f", str(ROOT/"deploy/compose.m02.yml")]
+
+def configuration():
+    if not ENV_FILE.exists():
+        values = {"M02_DB_PASSWORD":secrets.token_hex(24),"LOBBY_ADAPTER_TOKEN":secrets.token_hex(32)}
+        with ENV_FILE.open("x",encoding="ascii") as file:
+            for key,value in values.items():
+                file.write(f"{key}={value}\n")
+    values = dict(line.strip().split("=",1) for line in ENV_FILE.read_text(encoding="ascii").splitlines() if line.strip())
+    if not all(len(values.get(k,""))>=32 and values[k].isalnum() for k in ("M02_DB_PASSWORD","LOBBY_ADAPTER_TOKEN")):
+        raise ValueError("Invalid .env.m02; retain existing DB password for existing volume")
+    return values
+
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument("--godot",default=os.environ.get("GODOT","godot"))
+    p.add_argument("--stop",action="store_true")
+    args=p.parse_args()
+    try:
+        if not shutil.which("docker"):
+            raise ValueError("Docker Desktop with Compose is required for PostgreSQL; install and start it.")
+        if args.stop:
+            if ENV_FILE.exists():
+                subprocess.run(COMPOSE+["stop"],cwd=ROOT,check=True)
+            return 0
+        godot=shutil.which(args.godot) or args.godot
+        version=subprocess.check_output([godot,"--version"],text=True,timeout=15).strip()
+        if not version.startswith("4.3.stable"):
+            raise ValueError("Use pinned Godot 4.3-stable, not a different multiplayer engine version.")
+        if not (ROOT/"data/generated/client/manifest.json").is_file():
+            raise ValueError("Run setup-data.bat first.")
+        env={**os.environ,**configuration()}
+        subprocess.run(COMPOSE+["up","-d","--build","--wait"],cwd=ROOT,env=env,check=True)
+        print("Starting local lobby server at 127.0.0.1:9081. Open project in Godot and press F5.",flush=True)
+        return subprocess.call([godot,"--headless","--path",str(ROOT),"--","--lobby-server"],cwd=ROOT,env=env)
+    except KeyboardInterrupt:
+        return 0
+    except (OSError,ValueError,subprocess.SubprocessError) as exc:
+        print("M02_START_FAILED:",exc,file=sys.stderr)
+        return 1
+
+if __name__=="__main__":
+    raise SystemExit(main())

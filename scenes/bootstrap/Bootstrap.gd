@@ -12,6 +12,20 @@ func _ready() -> void:
 	if args.has("--data-smoke") or args.has("--real-data-smoke"):
 		_run_data_smoke(args.has("--real-data-smoke"))
 		return
+	if args.has("--lobby-server"):
+		var lobby_error: Error = LobbySession.start_server(args.has("--dev-fixture"))
+		if lobby_error != OK:
+			printerr("M02_SERVER_ERROR: " + error_string(lobby_error))
+			get_tree().quit(1)
+		return
+	var probe_mode: bool = args.has("--server") or args.has("--smoke-client") or args.has("--smoke-reject") or args.has("--probe")
+	if OS.has_feature("web"):
+		probe_mode = str(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('probe')")) == "1"
+	if not probe_mode:
+		var lobby: PackedScene = load("res://scenes/lobby/MainLobby.tscn") as PackedScene
+		$UI.hide()
+		add_child(lobby.instantiate())
+		return
 	if OS.has_feature("web") and FileAccess.file_exists("res://data/generated/client/manifest.json"):
 		if DBCManager.load_catalog() != OK:
 			printerr("M01_WEB_DATA_ERROR")

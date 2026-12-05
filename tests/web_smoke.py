@@ -18,7 +18,7 @@ with sync_playwright() as playwright:
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on("websocket", lambda ws: sockets.append(ws.url))
     try:
-        response = page.goto("https://127.0.0.1:8443/", wait_until="load", timeout=60000)
+        response = page.goto("https://127.0.0.1:8443/?probe=1", wait_until="load", timeout=60000)
         assert response and response.ok
         assert page.evaluate("window.isSecureContext")
         assert not page.evaluate("window.crossOriginIsolated")
