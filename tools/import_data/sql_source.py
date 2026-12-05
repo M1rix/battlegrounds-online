@@ -20,7 +20,7 @@ def main():
         if f"`{col}`" not in match.group(1):
             raise ValueError(f"Missing column {col}")
     print("M01_SQL_SCHEMA_PASS",CORE_COMMIT,hashlib.sha256(data).hexdigest(),",".join(tables))
-    print("M01_SQL_ROWS_BLOCKED: populated world DB and exact applied update revision not verified")
+    print("M01_SQL_SCHEMA_NOTE: base snapshot rows checked separately; subsequent updates not applied")
 
 if __name__=="__main__":
     main()

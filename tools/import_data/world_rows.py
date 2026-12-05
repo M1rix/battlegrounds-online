@@ -117,6 +117,14 @@ def extract(path):
         raise DataError("Unexpected Warsong template")
     if {r["race"] for r in result["playercreateinfo"]}!=set(RACE_IDS):
         raise DataError("Missing race/class pairs")
+    ranks=result["spell_ranks"]
+    if {r["spell_id"] for r in ranks}!=set(SPELL_IDS) or len(ranks)!=len(SPELL_IDS) or any(r["rank"]!=1 or r["first_spell_id"]!=r["spell_id"] for r in ranks):
+        raise DataError("Unexpected initial spell ranks")
+    mage_trainers={r["Id"] for r in result["trainer"]}
+    eligible={r["SpellId"] for r in result["trainer_spell"] if r["TrainerId"] in mage_trainers and r["ReqLevel"]<=10}
+    if eligible!=set(SPELL_IDS):
+        raise DataError(f"Missing Mage level-10 trainer spells: {set(SPELL_IDS)-eligible}")
+    print("M01_MAGE_SCOPE_PASS",len(eligible),"rank-one spells")
     return {"release":TDB_RELEASE,"release_commit":TDB_COMMIT,"sql_sha256":sha.hexdigest(),
             "updates_applied":False,"tables":result}
 
