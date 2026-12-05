@@ -4,7 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 from .schema import (FIELDS, CLASS_ID, RACE_IDS, SPELL_IDS, ITEM_IDS, SCHEMA_VERSION,
-                     DBC_COMMIT, CORE_COMMIT, BUILD, LOCALE)
+                     DBC_COMMIT, CORE_COMMIT, BUILD, LOCALE, BUILD_SENTINELS)
 from .wdbc import WDBC, DataError
 
 def canonical(value):
@@ -22,7 +22,7 @@ def write_pack(root, catalog, source, kind):
     (root / "manifest.json").write_bytes(canonical(manifest))
     return manifest
 
-def normalize(t):
+def normalize(t, world=None):
     def ref(table, key):
         return t[table].optional(key)
     def spell(key):
@@ -58,8 +58,33 @@ def normalize(t):
     def item(key):
         r = t["Item"].require(key)
         ref("ItemDisplayInfo",r.u(5))
-        return {"id":key,"class_id":r.u(1),"subclass_id":r.u(2),"display_id":r.u(5),
+        result={"id":key,"class_id":r.u(1),"subclass_id":r.u(2),"display_id":r.u(5),
                 "inventory_type":r.u(6),"stats_status":"requires_world_sql","equippable":False}
+        if world:
+            matches=[x for x in world["tables"]["item_template"] if x["entry"]==key]
+            if len(matches)!=1:
+                raise DataError("Missing/duplicate SQL item")
+            sql=matches[0]
+            for field,col in (("class",1),("subclass",2),("displayid",5),("InventoryType",6)):
+                if sql[field]!=r.u(col):
+                    raise DataError(f"Item {key} SQL/DBC mismatch: {field}")
+            count=sql["StatsCount"]
+            if not isinstance(count,int) or not 0<=count<=10:
+                raise DataError("Bad item stat count")
+            for i in range(1,6):
+                if sql[f"spellid_{i}"]>0:
+                    t["Spell"].require(sql[f"spellid_{i}"])
+            ref("SpellItemEnchantment",sql["socketBonus"])
+            ref("GemProperties",sql["GemProperties"])
+            result.update(name=sql["name"],required_level=sql["RequiredLevel"],
+                          stats_status="tdb_base_snapshot",
+                          stats=[{"type":sql[f"stat_type{i}"],"value":sql[f"stat_value{i}"]} for i in range(1,count+1)],
+                          armor=sql["armor"],damage_min=sql["dmg_min1"],damage_max=sql["dmg_max1"],
+                          delay_ms=sql["delay"],socket_colors=[sql[f"socketColor_{i}"] for i in range(1,4)],
+                          socket_bonus_id=sql["socketBonus"],gem_properties_id=sql["GemProperties"],
+                          allowable_class_mask=sql["AllowableClass"],allowable_race_mask=sql["AllowableRace"],
+                          verified_build_raw=sql["VerifiedBuild"])
+        return result
     m = t["Map"].require(489)
     if m.s(1)!="PVPZone03" or m.u(2)!=3:
         raise DataError("Unexpected map 489")
@@ -102,6 +127,7 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument("--dbc",type=Path,required=True)
     p.add_argument("--out",type=Path,required=True)
+    p.add_argument("--world",type=Path)
     args=p.parse_args()
     tables,hashes={},{}
     for name,fields in sorted(FIELDS.items()):
@@ -109,17 +135,25 @@ def main():
         tables[name]=WDBC.load(path,fields)
         hashes[name]=digest(path.read_bytes())
         print("M01_SCHEMA",name,tables[name].fields,len(tables[name].rows),hashes[name],flush=True)
-    catalog=normalize(tables)
+    for table,key in BUILD_SENTINELS.items():
+        tables[table].require(key)
+    print("M01_BUILD_SENTINELS_PASS",len(BUILD_SENTINELS))
+    world=json.loads(args.world.read_text(encoding="utf-8")) if args.world else None
+    catalog=normalize(tables,world)
     source={"dbc_commit":DBC_COMMIT,"core_commit":CORE_COMMIT,"target_build":BUILD,
-            "build_verified":False,"locale":LOCALE,"inputs_sha256":hashes,
-            "importer_version":"1.0.0","rights_cleared":False}
+            "build_sentinels_pass":True,"exact_client_provenance_verified":False,"locale":LOCALE,"inputs_sha256":hashes,
+            "importer_version":"1.1.0","rights_cleared":False,
+            "world":{k:v for k,v in world.items() if k!="tables"} if world else None}
     server=write_pack(args.out/"server",catalog,source,"server")
     client=dict(catalog)
     client["spells"]=[{k:v for k,v in s.items() if k not in ("effects","cost_raw","power_type")} for s in catalog["spells"]]
+    client["items"]=[{k:v for k,v in item.items() if k in ("id","name","class_id","subclass_id","display_id","inventory_type","required_level","stats_status","equippable")} for item in catalog["items"]]
     client["enchants"]=[{k:v for k,v in e.items() if k!="effects"} for e in catalog["enchants"]]
     public=write_pack(args.out/"client",client,source,"client")
     for s in catalog["spells"]:
         print("M01_SPELL",s["id"],s["name"],"cast",s["cast_ms_base"],"gcd",s["gcd_ms_base"],"effects",[x["effect_id"] for x in s["effects"]])
+    for item in catalog["items"]:
+        print("M01_ITEM",item["id"],item.get("name"),item["stats_status"])
     print("M01_COUNTS",{k:len(v) for k,v in catalog.items()})
     print("M01_MANIFEST",server["content_version"],public["content_version"])
 

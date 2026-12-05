@@ -8,7 +8,7 @@ permissions:
 jobs:
   data:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -17,10 +17,12 @@ jobs:
       - run: python -m unittest discover -s tests -p 'test_*.py' -v
       - name: Fetch pinned DBC inputs
         run: python -m tools.import_data.fetch --out data/raw/dbc
+      - name: Fetch official historical TDB base and extract selected rows
+        run: bash tools/import_data/fetch_world.sh
       - name: Normalize and verify deterministic output
         run: |
-          python -m tools.import_data.pipeline --dbc data/raw/dbc --out data/generated
-          python -m tools.import_data.pipeline --dbc data/raw/dbc --out build/repeat
+          python -m tools.import_data.pipeline --dbc data/raw/dbc --world data/raw/world/selected.json --out data/generated
+          python -m tools.import_data.pipeline --dbc data/raw/dbc --world data/raw/world/selected.json --out build/repeat
           diff -r data/generated build/repeat
           python -m tools.import_data.verify --root data/generated
           echo M01_DETERMINISTIC_PASS
