@@ -45,7 +45,7 @@ def normalize(t, world=None):
                             "radius_yards":radius.f(1) if radius else 0,
                             "trigger_spell_id":r.u(116+i)})
         return {"id":key,"name":r.s(136),"rank":r.s(153),"spell_level":r.u(39),
-                "power_type":r.i(41),"cost_raw":r.u(42),"cast_ms_base":cast.i(1) if cast else 0,
+                "power_type":r.i(41),"cost_raw":r.u(42),"mana_cost_pct":r.u(204),"cost_per_level_raw":r.u(43),"cast_ms_base":cast.i(1) if cast else 0,
                 "cooldown_ms":r.u(29),"category_cooldown_ms":r.u(30),
                 "gcd_ms_base":r.u(206),"gcd_category":r.u(205),
                 "range_min_hostile_yards":ran.f(1) if ran else 0,
@@ -158,16 +158,16 @@ def main():
     catalog=normalize(tables,world)
     source={"dbc_commit":DBC_COMMIT,"core_commit":CORE_COMMIT,"target_build":BUILD,
             "build_sentinels_pass":True,"exact_client_provenance_verified":False,"locale":LOCALE,"inputs_sha256":hashes,
-            "importer_version":"1.1.0","rights_cleared":False,
+            "importer_version":"1.2.0","rights_cleared":False,
             "world":{k:v for k,v in world.items() if k!="tables"} if world else None}
     server=write_pack(args.out/"server",catalog,source,"server")
     client=dict(catalog)
-    client["spells"]=[{k:v for k,v in s.items() if k not in ("effects","cost_raw","power_type")} for s in catalog["spells"]]
+    client["spells"]=[{k:v for k,v in s.items() if k not in ("effects","cost_raw","power_type","mana_cost_pct","cost_per_level_raw")} for s in catalog["spells"]]
     client["items"]=[{k:v for k,v in item.items() if k in ("id","name","class_id","subclass_id","display_id","inventory_type","required_level","stats_status","equippable")} for item in catalog["items"]]
     client["enchants"]=[{k:v for k,v in e.items() if k!="effects"} for e in catalog["enchants"]]
     public=write_pack(args.out/"client",client,source,"client")
     for s in catalog["spells"]:
-        print("M01_SPELL",s["id"],s["name"],"cast",s["cast_ms_base"],"gcd",s["gcd_ms_base"],"effects",[x["effect_id"] for x in s["effects"]])
+        print("M01_SPELL",s["id"],s["name"],"cast",s["cast_ms_base"],"gcd",s["gcd_ms_base"],"effects",[x["effect_id"] for x in s["effects"]],"mana_pct",s["mana_cost_pct"],"mana_per_level",s["cost_per_level_raw"])
     for item in catalog["items"]:
         print("M01_ITEM",item["id"],item.get("name"),item["stats_status"])
     print("M01_COUNTS",{k:len(v) for k,v in catalog.items()})

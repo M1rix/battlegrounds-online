@@ -42,7 +42,7 @@ def verify(root):
             ids=[r["id"] for r in rows]
             if len(ids)!=len(set(ids)):
                 raise DataError(f"Duplicate {name}")
-        if kind=="client" and any("effects" in s for s in data["spells"]+data["enchants"]):
+        if kind=="client" and any(any(k in s for k in ("effects","cost_raw","mana_cost_pct","cost_per_level_raw")) for s in data["spells"]+data["enchants"]):
             raise DataError("Server effect leaked")
         if data["maps"][0]["id"]!=489 or any(s["executable"] for s in data["spells"]):
             raise DataError("Invalid scope")
