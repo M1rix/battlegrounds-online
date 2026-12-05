@@ -33,6 +33,9 @@ jobs:
           .tools/godot --headless --path . --editor --import 2>&1 | tee artifacts/m01-import.log
           .tools/godot --headless --path . -- --real-data-smoke 2>&1 | tee artifacts/m01-real.log
           grep -q M01_GODOT_REAL_DATA_PASS artifacts/m01-real.log
+          .tools/godot --headless --path . --script res://tests/m04_real.gd 2>&1 | tee artifacts/m04-real.log
+          grep -q M04_REAL_CATALOG_PASS artifacts/m04-real.log
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' artifacts/m04-real.log; then exit 1; fi
           if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' artifacts/m01-{import,real}.log; then exit 1; fi
 
   windows-data:

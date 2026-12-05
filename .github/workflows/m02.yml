@@ -1,4 +1,4 @@
-name: M02 lobby and M03 arena
+name: M02 lobby, M03 arena and M04 CTF
 on:
   push:
   pull_request:
@@ -8,7 +8,7 @@ permissions:
 jobs:
   lobby:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:16
@@ -50,6 +50,9 @@ jobs:
           .tools/godot --headless --path . --script res://tests/m03_motor.gd 2>&1 | tee artifacts/m03-motor.log
           grep -q M03_MOTOR_PASS artifacts/m03-motor.log
           if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' artifacts/m03-motor.log; then exit 1; fi
+          .tools/godot --headless --path . --script res://tests/m04_ctf.gd 2>&1 | tee artifacts/m04-ctf.log
+          grep -q M04_CTF_PASS artifacts/m04-ctf.log
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' artifacts/m04-ctf.log; then exit 1; fi
       - name: Export synthetic test build (no third-party data)
         run: |
           python -m tools.import_data.fixture --out data/generated/client
@@ -59,7 +62,7 @@ jobs:
           python - <<'PY'
           from pathlib import Path
           pck=Path('build/web/index.pck').read_bytes()
-          for marker in (b'server/lobby/LobbyHost',b'server/lobby/LobbyState',b'server/match/ArenaSession',b'server/match/MatchRegistry',b'server/persistence/',b'ci-local-password',b'ci-only-test-adapter-token'):
+          for marker in (b'server/lobby/LobbyHost',b'server/lobby/LobbyState',b'server/match/ArenaSession',b'server/match/MatchRegistry',b'server/match/CTFSession',b'server/match/SpellBook',b'server/match/FlagState',b'server/persistence/',b'ci-local-password',b'ci-only-test-adapter-token'):
               assert marker not in pck, marker
           print('M02_CLIENT_BOUNDARY_PASS')
           PY
@@ -73,7 +76,7 @@ jobs:
       - name: Print runner-local logs
         if: always()
         run: |
-          for f in artifacts/m02-*.log artifacts/m03-*.log; do [ -f "$f" ] && { echo "--- $f"; tail -n 50 "$f"; }; done
+          for f in artifacts/m02-*.log artifacts/m03-*.log artifacts/m04-*.log; do [ -f "$f" ] && { echo "--- $f"; tail -n 50 "$f"; }; done
           true
 
   windows-lobby:
@@ -114,3 +117,7 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or (Select-String -Path windows-motor.log -Pattern 'SCRIPT ERROR|Parse Error|ERROR:')) { throw 'Motor test failed' }
           if (-not (Select-String -Path windows-motor.log -Pattern 'M03_MOTOR_PASS')) { throw 'Motor marker missing' }
           Write-Output 'M03_WINDOWS_MOTOR_PASS'
+          & $env:GODOT_WIN --headless --path . --script res://tests/m04_ctf.gd 2>&1 | Tee-Object -FilePath windows-ctf.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path windows-ctf.log -Pattern 'SCRIPT ERROR|Parse Error|ERROR:')) { throw 'CTF test failed' }
+          if (-not (Select-String -Path windows-ctf.log -Pattern 'M04_CTF_PASS')) { throw 'CTF marker missing' }
+          Write-Output 'M04_WINDOWS_PASS'
