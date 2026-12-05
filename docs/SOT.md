@@ -1,6 +1,6 @@
 # Source of Truth — Battlegrounds Online
 
-Версия: 0.1.18 | Дата: 2026-12-05 | Статус: M00 ACCEPTED; M01 ACCEPTED; M02 ACCEPTED (CI + Windows manual 12/12 PASS); M03 ACCEPTED (CI + Windows manual 13/13 PASS); M04 ACCEPTED (CI + Windows manual 18/18 PASS); M05 IN_PROGRESS (source-only runtime locked; historical SQL scope review, formula/CC primitives and read-only spellbook implemented; live combat acceptance open).
+Версия: 0.1.19 | Дата: 2026-12-06 | Статус: M00 ACCEPTED; M01 ACCEPTED; M02 ACCEPTED (CI + Windows manual 12/12 PASS); M03 ACCEPTED (CI + Windows manual 13/13 PASS); M04 ACCEPTED (CI + Windows manual 18/18 PASS); M05 IN_PROGRESS (source-only runtime locked; historical SQL scope review, formula/CC primitives, read-only spellbook and restricted direct resolver integration; live combat acceptance open).
 
 ## 1. Цель
 Самостоятельная session-based 3D PvP-игра: единый UI/UX и таргетная боевая система по референсу WoW WotLK 3.3.5a (build 12340), без открытого мира, PvE и танковой физики. Не FPS: основа боя — выбор цели, позиционирование, способности, контроль и экипировка. Web-first; позднее Windows/macOS/Linux.

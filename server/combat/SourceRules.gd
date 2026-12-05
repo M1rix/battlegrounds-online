@@ -63,10 +63,13 @@ func load_pinned() -> Error:
 			continue
 		var signatures: Array = []
 		var effects: Array[Dictionary] = []
+		var direct_coefficient: float = -1.0
 		for effect: Variant in row["effects"]:
 			var kind: int = int(effect["id"])
 			var aura: int = int(effect["aura"])
 			signatures.append([kind,aura])
+			if kind==2:
+				direct_coefficient=float(effect["coefficient"])
 			var bounds: Vector2i = Damage.effect_bounds(effect,10,int(row["base_level"]),int(row["level"]),int(row["max_level"]))
 			effects.append({"kind":kind,"aura":aura,"min":bounds.x,"max":bounds.y,"misc":int(effect["misc"]),
 				"trigger":int(effect["trigger"]),"period":ticks(int(effect["period"]))})
@@ -80,6 +83,16 @@ func load_pinned() -> Error:
 			"mana_pct":int(row["pct"]),"effects":effects,"duration":ticks(int(row["duration"][0])),
 			"school":int(row["school"]),"dispel":int(row["dispel"]),"speed":float(row["speed"]),
 			"self":id==168,"interrupt_flags":int(row["interrupt"])}
+		if id in [116,133,2136]:
+			# Pinned DBC signatures and SpellMgr.cpp:2670ff,2760ff,2914ff.
+			# Frostbolt exception; Fireball periodic-damage aura is excluded from
+			# binary classification; Fire Blast has only school damage.
+			if direct_coefficient<0.0:
+				return ERR_INVALID_DATA
+			next_spells[id]["max_level"]=int(row["max_level"])
+			next_spells[id]["direct_coefficient"]=direct_coefficient
+			next_spells[id]["direct_can_crit"]=true
+			next_spells[id]["direct_binary"]=false
 	if next_profiles.size()!=2 or next_spells.size()!=SIGNATURES.size() or next_cc.size()!=2:
 		return ERR_INVALID_DATA
 	var gt: Coefficients = Coefficients.new()

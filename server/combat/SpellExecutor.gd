@@ -12,12 +12,33 @@ var validator: Target
 var damage: Callable
 var impacts: Array[Dictionary] = []
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+const SourceResolution = preload("res://server/combat/SourceResolution.gd")
+var _resolution: SourceResolution
+var _test_rolls: Callable
+var last_resolution: Dictionary = {}
 
 func _init(spellbook: Book, target_validator: Target, damage_callback: Callable) -> void:
 	book = spellbook
 	validator = target_validator
 	damage = damage_callback
 	rng.randomize()
+
+# Test-only setup; no LobbyHost call or RPC. Never enable for SOURCE_LOCKED.
+func configure_resolved_preview(players: Dictionary,inputs: Dictionary,rolls: Callable = Callable()) -> bool:
+	if book.ruleset!="SOURCE_PREVIEW":
+		return false
+	var context: SourceResolution = SourceResolution.new()
+	if not context.configure(players,book.source_rules.profiles,inputs):
+		return false
+	_resolution=context
+	_test_rolls=rolls
+	return true
+
+func _rolls() -> Dictionary:
+	if _test_rolls.is_valid():
+		return _test_rolls.call()
+	# Integer hit roll, independent unit interval crit/resistance samples.
+	return {"hit":rng.randi_range(0,9999),"crit":minf(rng.randf(),0.999999999),"resist":minf(rng.randf(),0.999999999)}
 
 func action(players: Dictionary, key: String, slot: int, tick: int) -> String:
 	if not Book.SLOT_IDS.has(slot):
@@ -39,6 +60,8 @@ func action(players: Dictionary, key: String, slot: int, tick: int) -> String:
 	if int(p["mana"]) < int(spell["cost"]):
 		return "NO_MANA"
 	var target: String = key if bool(spell.get("self",false)) else str(p["target"])
+	if _resolution!=null and key!=target and not _resolution.ready_for(key,target,spell_id,spell):
+		return "UNVERIFIED_CONTEXT"
 	var valid: String = validator.validate(players, key, target, spell)
 	if valid != "OK":
 		return valid
@@ -54,6 +77,9 @@ func execute(players: Dictionary, key: String, target: String, spell_id: int, ti
 		return
 	var p: Dictionary = players[key]
 	var spell: Dictionary = book.definitions[spell_id]
+	if _resolution!=null and key!=target and not _resolution.ready_for(key,target,spell_id,spell):
+		p["last_event"]="CAST_FAILED"
+		return
 	if validator.validate(players, key, target, spell) != "OK" or int(p["mana"]) < int(spell["cost"]):
 		p["last_event"] = "CAST_FAILED"
 		return
@@ -96,7 +122,17 @@ func _apply_source(players: Dictionary,source: String,target: String,spell_id: i
 	players[source]["last_event"]="HIT_%d" % spell_id
 	for effect: Variant in spell["effects"]:
 		if int(effect["kind"])==2:
-			damage.call(target,Damage.roll_effect(Vector2i(int(effect["min"]),int(effect["max"])),rng),source,tick)
+			var raw: int = Damage.roll_effect(Vector2i(int(effect["min"]),int(effect["max"])),rng)
+			if _resolution!=null:
+				var result: Dictionary = _resolution.resolve(source,target,spell_id,spell,raw,_rolls())
+				last_resolution=result.duplicate(true)
+				last_resolution.merge({"spell":spell_id,"source":source,"target":target,"raw":raw,"tick":tick})
+				if result.get("status")!="HIT":
+					players[source]["last_event"]=str(result["status"])
+					return
+				damage.call(target,int(result["damage"]),source,tick)
+			else:
+				damage.call(target,raw,source,tick)
 	if int(players[target]["hp"])>0:
 		var aura: SourceAura = players[target]["source_auras"]
 		aura.apply(source,spell_id,spell,tick,rng)

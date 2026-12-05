@@ -93,6 +93,41 @@ func _initialize() -> void:
 	check(core.action("a",5,98)=="UNSUPPORTED_SPELL","no unsupported ability")
 	core.finish()
 	check(core.action("a",3,100)=="MATCH_FINISHED","finish")
+	# New resolved preview: actual DBC effect/crit values, explicit controlled
+	# modifier inputs (test-only, no assertion that live racial/gear modifiers are zero).
+	var resolved_book: Book = Book.new()
+	check(resolved_book.load_verified_preview(Book.CLIENT_SHA)==OK,"resolved book")
+	var resolved_players: Dictionary = {"a":{"position":Vector2(-4,0),"peer":2,"team":1,"target":"b","received":0,"queue":[]},
+		"b":{"position":Vector2(-4,3),"peer":3,"team":2,"target":"a","received":0,"queue":[]}}
+	var resolved: CombatCore = CombatCore.new(resolved_players,resolved_book,[])
+	var zero: Dictionary = {"spell_power":0,"integer_hit_mod":0,"hit_pct":0.0,"crit_mod_pct":0.0,
+		"mechanic_resist_bp":0,"deflect_bp":0,"effective_resistance":0.0,"ignored_resistance_pct":0}
+	var modifiers: Dictionary = {"a":zero.duplicate(true),"b":zero.duplicate(true)}
+	check(not resolved.executor.configure_resolved_preview(resolved_players,{}),"missing context rejected")
+	check(resolved.executor.configure_resolved_preview(resolved_players,modifiers,func() -> Dictionary: return {"hit":399,"crit":0.0,"resist":0.5}),"resolved context")
+	check(resolved.action("a",2,1)=="UNVERIFIED_CONTEXT" and resolved_players["a"]["mana"]==456,"unsupported periodic pipeline rejected before spend")
+	check(resolved.action("a",1,1)=="OK","resolved Frostbolt launch")
+	resolved.step(46)
+	resolved.step(52)
+	check(resolved.executor.last_resolution.get("status")=="MISS" and resolved_players["b"]["hp"]==197,"miss no damage")
+	check(resolved_players["b"]["source_auras"].instances.is_empty() and resolved_players["a"]["mana"]==445,"miss no aura but mana spent")
+	check(resolved.executor.configure_resolved_preview(resolved_players,modifiers,func() -> Dictionary: return {"hit":400,"crit":0.0,"resist":0.5}),"critical context")
+	check(resolved.action("a",4,53)=="OK","resolved Fire Blast")
+	var hit: Dictionary = resolved.executor.last_resolution
+	check(hit["status"]=="HIT" and hit["critical"] and int(hit["damage"])==int(hit["raw"])+floori(float(hit["raw"])/2.0),"source crit applied")
+	check(resolved_players["b"]["hp"]==197-int(hit["damage"]) and resolved_players["a"]["mana"]==404,"critical HP and mana authoritative")
+	modifiers["b"]["effective_resistance"]=50.0
+	check(resolved.executor.configure_resolved_preview(resolved_players,modifiers,func() -> Dictionary: return {"hit":400,"crit":0.9,"resist":0.5}),"resistance context")
+	check(resolved.action("a",1,98)=="OK","resolved Frostbolt cast")
+	resolved.step(143)
+	resolved.step(149)
+	hit=resolved.executor.last_resolution
+	check(hit["status"]=="HIT" and not hit["critical"] and int(hit["resisted"])==floori(float(hit["raw"])/2.0),"partial resistance applied")
+	check(is_equal_approx(resolved.movement(resolved_players["b"],Vector2(1,0),149).length(),0.6),"landed Frostbolt aura")
+	var locked_book: Book = Book.new()
+	check(locked_book.load_real(Book.CLIENT_SHA)==OK,"locked book")
+	var locked: CombatCore = CombatCore.new(resolved_players.duplicate(),locked_book,[])
+	check(not locked.executor.configure_resolved_preview(resolved_players,modifiers),"live lock cannot configure preview")
 	print("M05_SOURCE_RUNTIME_CHECKS ",checks," failures=",failures)
 	if failures==0:
 		print("M05_SOURCE_RUNTIME_PASS")
