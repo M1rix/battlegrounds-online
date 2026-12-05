@@ -75,7 +75,7 @@ def invoke(page,*args):
     page.evaluate("args => window.m02Command(...args)",list(args))
 
 def page_for(browser):
-    context=browser.new_context(ignore_https_errors=True,viewport={"width":1200,"height":700})
+    context=browser.new_context(ignore_https_errors=True,viewport={"width":1200,"height":675})
     page=context.new_page()
     page.on("pageerror",lambda error:errors.append(str(error)))
     page.on("console",lambda msg:errors.append(msg.text) if "SCRIPT ERROR" in msg.text or "M02_SERVER_ERROR" in msg.text else None)
@@ -87,6 +87,26 @@ def page_for(browser):
     assert not page.evaluate("window.crossOriginIsolated")
     page.wait_for_function("typeof window.m02Command === 'function'",timeout=60000)
     return context,page,sockets
+
+def ui_register(page,name):
+    # Drive actual Godot controls via mouse/keyboard, not the intent bridge.
+    page.wait_for_function("window.m02UI && JSON.parse(window.m02UI).register[1] > 0",timeout=20000)
+    layout=json.loads(page.evaluate("window.m02UI"))
+    canvas=page.locator("canvas")
+    canvas.wait_for(state="visible",timeout=20000)
+    box=canvas.bounding_box()
+    assert box
+    def click(field):
+        x,y=layout[field]
+        w,h=layout["viewport"]
+        page.mouse.click(box["x"]+x*box["width"]/w,box["y"]+y*box["height"]/h)
+    click("username")
+    page.keyboard.type(name)
+    click("password")
+    page.keyboard.type(PASSWORD)
+    click("register")
+    wait(page,"s.authenticated && s.status==='OK'")
+    print("M02_UI_REGISTER_PASS",flush=True)
 
 def auth(page,mode,name,race,expected="OK",password=PASSWORD):
     invoke(page,mode,name,password,race)
@@ -112,7 +132,7 @@ def main():
         browser=p.chromium.launch(args=["--ignore-certificate-errors","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"])
         ca,a,sa=page_for(browser)
         cb,b,sb=page_for(browser)
-        auth(a,"register","alice",1)
+        ui_register(a,"alice")
         auth(b,"register","bob",5)
         alice_id=state(a)["snapshot"]["profile"]["id"]
         assert state(a)["snapshot"]["profile"]["class_id"]==8

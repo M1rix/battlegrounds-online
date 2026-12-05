@@ -1,0 +1,38 @@
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+from tools import start_lobby
+
+class StartLobbyTest(unittest.TestCase):
+    def test_configuration_is_stable_and_not_hardcoded(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/".env.m02"
+            with patch.object(start_lobby,"ENV_FILE",path):
+                first=start_lobby.configuration()
+                second=start_lobby.configuration()
+            self.assertEqual(first,second)
+            self.assertEqual(len(first["LOBBY_ADAPTER_TOKEN"]),64)
+            self.assertEqual(len(first["M02_DB_PASSWORD"]),48)
+            self.assertNotEqual(first["LOBBY_ADAPTER_TOKEN"],first["M02_DB_PASSWORD"])
+            if os.name!="nt":
+                self.assertEqual(path.stat().st_mode & 0o777,0o600)
+
+    def test_invalid_config_is_not_overwritten(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/".env.m02"
+            path.write_text("M02_DB_PASSWORD=invalid\n",encoding="ascii")
+            with patch.object(start_lobby,"ENV_FILE",path):
+                with self.assertRaises(ValueError):
+                    start_lobby.configuration()
+            self.assertEqual(path.read_text(encoding="ascii"),"M02_DB_PASSWORD=invalid\n")
+
+    def test_stop_preserves_volume(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/".env.m02"
+            path.touch()
+            with patch.object(start_lobby,"ENV_FILE",path), patch.object(start_lobby.shutil,"which",return_value="docker"), patch.object(start_lobby.subprocess,"run") as run, patch.object(start_lobby.sys,"argv",["start_lobby.py","--stop"]):
+                self.assertEqual(start_lobby.main(),0)
+                self.assertEqual(run.call_args.args[0][-1],"stop")
+                self.assertNotIn("-v",run.call_args.args[0])

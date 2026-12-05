@@ -15,7 +15,7 @@ var _resume: Button
 var _login_button: Button
 var _register_button: Button
 var _room_list: ItemList
-var _room_details: Label
+var _room_details: RichTextLabel
 var _capacity: OptionButton
 var _chat_view: RichTextLabel
 var _chat_input: LineEdit
@@ -43,6 +43,8 @@ func _ready() -> void:
 			_js = JavaScriptBridge.get_interface("window")
 			_callback = JavaScriptBridge.create_callback(_test_command)
 			_js.m02Command = _callback
+			await get_tree().process_frame
+			await get_tree().process_frame
 			_publish_test()
 
 func _style(color: Color) -> StyleBoxFlat:
@@ -117,6 +119,7 @@ func _build() -> void:
 	_username = _line(_login, "Логин (a-z, 0-9, _)", 24)
 	_password = _line(_login, "Пароль (от 10 символов)", 128)
 	_password.secret = true
+	_password.text_submitted.connect(func(_value: String) -> void: _auth("login"))
 	_race = OptionButton.new()
 	_race.add_item("Альянс • Human Mage", 1)
 	_race.add_item("Орда • Undead Mage", 5)
@@ -160,9 +163,13 @@ func _build() -> void:
 	_room_list.custom_minimum_size.y = 80
 	_room_list.item_selected.connect(_select_room)
 	_battle_view.add_child(_room_list)
-	_room_details = _label(_battle_view, "Нет комнат. Создай баттлграунд.", 14, MUTED)
-	_room_details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_room_details.custom_minimum_size.y = 50
+	_room_details = RichTextLabel.new()
+	_room_details.bbcode_enabled = false
+	_room_details.text = "Нет комнат. Создай баттлграунд."
+	_room_details.add_theme_font_size_override("normal_font_size", 14)
+	_room_details.add_theme_color_override("default_color", MUTED)
+	_room_details.custom_minimum_size.y = 82
+	_battle_view.add_child(_room_details)
 	var actions: HBoxContainer = HBoxContainer.new()
 	_battle_view.add_child(actions)
 	_capacity = OptionButton.new()
@@ -277,8 +284,8 @@ func _refresh() -> void:
 	(_login.get_parent() as Control).visible = not authenticated
 	_main.visible = authenticated
 	_status.text = str(state["status"])
-	_resume.disabled = not bool(state["can_resume"])
 	var busy: bool = str(state["status"]) in ["CONNECTING", "AUTHENTICATING"]
+	_resume.disabled = busy or not bool(state["can_resume"])
 	_login_button.disabled = busy
 	_register_button.disabled = busy
 	var profile: Dictionary = PlayerProfile.snapshot()
@@ -329,6 +336,11 @@ func _update_chat() -> void:
 func _publish_test() -> void:
 	if _js != null:
 		_js.m02State = JSON.stringify(LobbySession.view())
+		var size: Vector2 = get_viewport_rect().size
+		var login_center: Vector2 = _username.get_global_rect().get_center()
+		var password_center: Vector2 = _password.get_global_rect().get_center()
+		var register_center: Vector2 = _register_button.get_global_rect().get_center()
+		_js.m02UI = JSON.stringify({"viewport": [size.x, size.y], "username": [login_center.x, login_center.y], "password": [password_center.x, password_center.y], "register": [register_center.x, register_center.y]})
 
 func _test_command(args: Array) -> void:
 	# Only synthetic test pack plus explicit browser test query enables the bridge.

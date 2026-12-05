@@ -167,6 +167,8 @@ func auth_response(code: String, token: String, snapshot: Dictionary) -> void:
 		_apply_snapshot(snapshot)
 	else:
 		_authenticated = false
+		if code == "INVALID_RESUME":
+			_token = ""
 	changed.emit()
 
 func send_auth(peer: int, code: String, token: String, snapshot: Dictionary) -> void:

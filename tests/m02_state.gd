@@ -48,6 +48,12 @@ func _initialize() -> void:
 	_check(s.view("alice")["profile"]["gold"] == 0, "defensive copy")
 	s.logout("alice")
 	_check(s.rooms.is_empty(), "empty room removed")
+	var flood: State = State.new()
+	flood.attach(_profile("flood", 1), 7, "token-flood", 1)
+	for index: int in range(12):
+		_check(flood.apply("flood", index + 1, "list", "", 0, 0, "", 1) == "OK", "command window")
+	_check(flood.apply("flood", 13, "list", "", 0, 0, "", 1) == "COMMAND_RATE_LIMIT", "command flood")
+	_check(flood.apply("flood", 14, "list", "", 0, 0, "", 2001) == "OK", "window reset")
 	print("M02_STATE_CHECKS", checks, " failures=", failures)
 	if failures == 0:
 		print("M02_STATE_PASS")

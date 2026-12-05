@@ -14,7 +14,8 @@ COMPOSE = ["docker", "compose", "--env-file", str(ENV_FILE), "-f", str(ROOT/"dep
 def configuration():
     if not ENV_FILE.exists():
         values = {"M02_DB_PASSWORD":secrets.token_hex(24),"LOBBY_ADAPTER_TOKEN":secrets.token_hex(32)}
-        with ENV_FILE.open("x",encoding="ascii") as file:
+        fd = os.open(ENV_FILE, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd,"w",encoding="ascii") as file:
             for key,value in values.items():
                 file.write(f"{key}={value}\n")
     values = dict(line.strip().split("=",1) for line in ENV_FILE.read_text(encoding="ascii").splitlines() if line.strip())

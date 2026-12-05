@@ -67,3 +67,38 @@ jobs:
         run: |
           for f in artifacts/m02-*.log; do [ -f "$f" ] && { echo "--- $f"; tail -n 50 "$f"; }; done
           true
+
+  windows-lobby:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Windows launcher entrypoint
+        shell: cmd
+        run: call start-lobby.bat --help
+      - name: Launcher tests
+        run: python -m unittest discover -s tests -p "test_start_lobby.py" -v
+      - name: Download pinned native Windows Godot
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force .tools | Out-Null
+          $url = 'https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_win64.exe.zip'
+          Invoke-WebRequest -Uri $url -OutFile .tools/godot-win.zip
+          Expand-Archive -Path .tools/godot-win.zip -DestinationPath .tools -Force
+          $exe = (Get-ChildItem .tools -Recurse -Filter '*_console.exe' | Select-Object -First 1).FullName
+          if (-not $exe) { throw 'Godot console executable missing' }
+          "GODOT_WIN=$exe" | Out-File -FilePath $env:GITHUB_ENV -Append
+          & $exe --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Native Windows Godot import and authoritative state tests
+        shell: pwsh
+        run: |
+          & $env:GODOT_WIN --headless --path . --editor --import 2>&1 | Tee-Object -FilePath windows-import.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path windows-import.log -Pattern 'SCRIPT ERROR|Parse Error|ERROR:')) { throw 'Import failed' }
+          & $env:GODOT_WIN --headless --path . --script res://tests/m02_state.gd 2>&1 | Tee-Object -FilePath windows-state.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path windows-state.log -Pattern 'SCRIPT ERROR|Parse Error|ERROR:')) { throw 'State test failed' }
+          if (-not (Select-String -Path windows-state.log -Pattern 'M02_STATE_PASS')) { throw 'State marker missing' }
+          Write-Output 'M02_WINDOWS_NATIVE_PASS'

@@ -124,7 +124,8 @@ func _accept(peer: int, key: String, token: String) -> void:
 func command(peer: int, seq: int, op: String, room: String, team: int, value: int, message: String) -> void:
 	var key: String = _state.account_for(peer)
 	if key.is_empty():
-		LobbySession.send_result(peer, seq, "UNAUTHENTICATED")
+		# Fail closed rather than amplify unauthenticated command spam.
+		LobbySession.kick(peer)
 		return
 	var now: int = Time.get_ticks_msec()
 	if op == "logout":
@@ -139,7 +140,15 @@ func command(peer: int, seq: int, op: String, room: String, team: int, value: in
 	var code: String = _state.apply(key, seq, op, room, team, value, message, now)
 	LobbySession.send_result(peer, seq, code)
 	if code == "OK":
-		_broadcast()
+		if op == "list":
+			LobbySession.send_snapshot(peer, _state.view(key))
+		else:
+			_broadcast()
+	elif code == "COMMAND_RATE_LIMIT":
+		var peer_state: Dictionary = _peers.get(peer, {})
+		peer_state["rate_violations"] = int(peer_state.get("rate_violations", 0)) + 1
+		if int(peer_state["rate_violations"]) >= 8:
+			LobbySession.kick(peer)
 
 func _broadcast() -> void:
 	for key: Variant in _state.accounts:

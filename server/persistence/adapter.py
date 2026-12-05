@@ -23,7 +23,8 @@ def password_hash(password, salt):
                           maxmem=64*1024*1024, dklen=32)
 
 def connect():
-    return psycopg.connect(os.environ["DATABASE_URL"], connect_timeout=4, row_factory=dict_row)
+    return psycopg.connect(os.environ["DATABASE_URL"], connect_timeout=4, row_factory=dict_row,
+                           options="-c statement_timeout=4000 -c lock_timeout=2000")
 
 def migrate():
     with connect() as db:
