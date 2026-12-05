@@ -139,6 +139,22 @@ def main():
         tables[table].require(key)
     print("M01_BUILD_SENTINELS_PASS",len(BUILD_SENTINELS))
     world=json.loads(args.world.read_text(encoding="utf-8")) if args.world else None
+    if world:
+        # Fireball/Frost Armor are granted on learning initial class skills, not trainer purchases.
+        for spell_id in (133,168):
+            for race_id in RACE_IDS:
+                abilities=[r for r in tables["SkillLineAbility"].rows.values()
+                           if r.u(2)==spell_id and r.u(9)==2 and r.u(8)==0
+                           and (r.u(3)==0 or r.u(3)&(1<<(race_id-1)))
+                           and (r.u(4)==0 or r.u(4)&(1<<(CLASS_ID-1)))]
+                skills={r["skill"] for r in world["tables"]["playercreateinfo_skills"]
+                        if (r["raceMask"]==0 or r["raceMask"]&(1<<(race_id-1)))
+                        and (r["classMask"]==0 or r["classMask"]&(1<<(CLASS_ID-1)))}
+                if not any(a.u(1) in skills and tables["SkillLine"].require(a.u(1)) for a in abilities):
+                    raise DataError(f"Missing starting skill for {spell_id}/{race_id}")
+        if any(tables["Spell"].require(key).u(39)>10 for key in SPELL_IDS):
+            raise DataError("Spell level exceeds candidate scope")
+        print("M01_MAGE_SCOPE_PASS: two starting-skill spells, two trainer spells, two races")
     catalog=normalize(tables,world)
     source={"dbc_commit":DBC_COMMIT,"core_commit":CORE_COMMIT,"target_build":BUILD,
             "build_sentinels_pass":True,"exact_client_provenance_verified":False,"locale":LOCALE,"inputs_sha256":hashes,

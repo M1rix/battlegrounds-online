@@ -7,7 +7,7 @@ from pathlib import Path
 from .schema import ITEM_IDS, SPELL_IDS, RACE_IDS, CLASS_ID, TDB_RELEASE, TDB_COMMIT
 from .wdbc import DataError
 
-TABLES={"version","item_template","battleground_template","trainer_spell","trainer","spell_ranks","playercreateinfo"}
+TABLES={"version","item_template","battleground_template","trainer_spell","trainer","spell_ranks","playercreateinfo","playercreateinfo_skills"}
 CREATE=re.compile(r"^CREATE TABLE `([A-Za-z0-9_]+)` \(")
 INSERT=re.compile(r"^INSERT INTO `([A-Za-z0-9_]+)` VALUES\s*")
 COLUMN=re.compile(r"^\s+`([A-Za-z0-9_]+)`\s")
@@ -71,6 +71,8 @@ def selected(table,row):
         return row["SpellId"] in SPELL_IDS
     if table=="spell_ranks":
         return row["spell_id"] in SPELL_IDS
+    if table=="playercreateinfo_skills":
+        return (row["classMask"]==0 or row["classMask"] & (1<<(CLASS_ID-1))) and (row["raceMask"]==0 or any(row["raceMask"] & (1<<(race-1)) for race in RACE_IDS))
     if table=="playercreateinfo":
         return row["race"] in RACE_IDS and row["class"]==CLASS_ID
     return True
@@ -122,9 +124,9 @@ def extract(path):
         raise DataError("Unexpected initial spell ranks")
     mage_trainers={r["Id"] for r in result["trainer"]}
     eligible={r["SpellId"] for r in result["trainer_spell"] if r["TrainerId"] in mage_trainers and r["ReqLevel"]<=10}
-    if eligible!=set(SPELL_IDS):
-        raise DataError(f"Missing Mage level-10 trainer spells: {set(SPELL_IDS)-eligible}")
-    print("M01_MAGE_SCOPE_PASS",len(eligible),"rank-one spells")
+    if not {116,2136}.issubset(eligible):
+        raise DataError("Missing Mage trainer abilities")
+    print("M01_MAGE_TRAINER_PASS",sorted(eligible))
     return {"release":TDB_RELEASE,"release_commit":TDB_COMMIT,"sql_sha256":sha.hexdigest(),
             "updates_applied":False,"tables":result}
 
