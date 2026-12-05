@@ -8,7 +8,7 @@ from .fetch_world import SQL_SHA
 from .world_rows import CREATE, COLUMN, INSERT, rows
 
 # Candidate abilities are inspected, not automatically enabled or granted.
-CANDIDATES = (116,133,168,2136,122,118,2139,475,30449)
+CANDIDATES = (116,133,168,2136,122,118,2139,475,30449,6136)
 TABLES = {"player_classlevelstats","player_levelstats","spell_bonus_data","spell_proc","spell_script_names","spell_custom_attr","trainer_spell"}
 
 def inspect_sql(path):
@@ -57,6 +57,7 @@ def inspect_dbc(root):
     duration=WDBC.load(root/"SpellDuration.dbc",4)
     cast=WDBC.load(root/"SpellCastTimes.dbc",4)
     ran=WDBC.load(root/"SpellRange.dbc",40)
+    radius=WDBC.load(root/"SpellRadius.dbc",4)
     out=[]
     for key in CANDIDATES:
         r=spells.require(key)
@@ -68,10 +69,10 @@ def inspect_dbc(root):
             "interrupt":r.u(31),"aura_interrupt":r.u(32),"channel_interrupt":r.u(33),"proc":[r.u(i) for i in range(34,37)],
             "cost":r.u(42),"pct":r.u(204),"cast":ct.i(1) if ct else 0,"duration":[d.i(i) for i in range(1,4)] if d else [0,0,0],
             "range":[rr.f(i) for i in range(1,5)] if rr else [0,0,0,0],
-            "cooldown":r.u(29),"gcd_category":r.u(205),"gcd":r.u(206),"school":r.u(225),"speed":r.f(47),
+            "cooldown":r.u(29),"category_cooldown":r.u(30),"gcd_category":r.u(205),"gcd":r.u(206),"school":r.u(225),"speed":r.f(47),
             "effects":[{"id":r.u(71+i),"base":r.i(80+i),"dice":r.i(74+i),"per_level":r.f(77+i),"aura":r.u(95+i),
                         "misc":r.i(110+i),"misc_b":r.i(113+i),"trigger":r.u(116+i),"period":r.u(98+i),
-                        "target":[r.u(86+i),r.u(89+i)],"coefficient":r.f(229+i)} for i in range(3) if r.u(71+i)]}
+                        "radius":radius.require(r.u(92+i)).f(1) if r.u(92+i) else 0.0,"target":[r.u(86+i),r.u(89+i)],"coefficient":r.f(229+i)} for i in range(3) if r.u(71+i)]}
         out.append(entry)
     return out
 
