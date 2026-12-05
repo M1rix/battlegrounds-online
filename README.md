@@ -2,7 +2,7 @@
 
 Godot 4.3-stable / GDScript / Compatibility. Browser-first session-based PvP inspired by WotLK 3.3.5a and classic Tanki Online.
 
-**M00 IN_PROGRESS** — transport and rendering spike, not a game. See [SoT](docs/SOT.md), [M00 runbook](docs/M00.md), [data audit](docs/DATA_AUDIT.md).
+**M00 DONE — technical acceptance verified** — transport and rendering spike, not a game. See [SoT](docs/SOT.md), [M00 runbook](docs/M00.md), [data audit](docs/DATA_AUDIT.md).
 
 Open project.godot with Godot 4.3-stable and install matching official export templates. F6/F5 displays a placeholder scene. Native server and automated tests: see runbook. Do not expose the unauthenticated spike to the public internet.
 

@@ -1,5 +1,5 @@
 # Roadmap & milestones
-M00 IN_PROGRESS as of 2026-12-05; M01–M10 TODO. See [M00 evidence checklist](M00.md). No implied completion. Each milestone requires code, reproducible evidence, tests and updated SoT/ADR; partial work remains IN_PROGRESS. Dependencies sequential unless noted.
+M00 DONE (technical acceptance) as of 2026-12-05; M01–M10 TODO. See [M00 evidence checklist](M00.md). No implied completion. Each milestone requires code, reproducible evidence, tests and updated SoT/ADR; partial work remains IN_PROGRESS. Dependencies sequential unless noted.
 
 | ID | Deliverable | Acceptance gate |
 |---|---|---|
@@ -16,6 +16,6 @@ M00 IN_PROGRESS as of 2026-12-05; M01–M10 TODO. See [M00 evidence checklist](M
 | M10 | Desktop exports | Windows/macOS/Linux builds reuse same protocol and content version, connect to same server; platform smoke, input parity and packaging |
 
 ## Decision gates
-M00: exact Godot patch, persistence integration, deployment environment. M01: supported race/class/spec/level, spell IDs and items, data ownership. M02: auth/session/reconnect policy. M04: timer/score/rules parity. M05/M06: economy and talent scope, ranking policy. M07: rights and original assets. M09: public release only with rights clearance; otherwise closed testing with original placeholders subject to applicable rights.
+M00: Godot 4.3-stable, server-local HTTP persistence adapter baseline (implementation/driver M02), Linux x86_64 headless + Nginx target topology; production host selection pending before deployment. M01: supported race/class/spec/level, spell IDs and items, data ownership. M02: auth/session/reconnect policy. M04: timer/score/rules parity. M05/M06: economy and talent scope, ranking policy. M07: rights and original assets. M09: public release only with rights clearance; otherwise closed testing with original placeholders subject to applicable rights.
 
 MVP is M09, not M04. M04 is playable technical slice. No invented deadlines, no silent scope expansion.
