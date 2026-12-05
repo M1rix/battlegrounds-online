@@ -94,3 +94,31 @@ static func resisted_damage(damage: int,average: float,roll: float,ignored_pct: 
 			bucket=i
 			break
 	return clampi(int(float(damage)*float(bucket)/10.0*float(100-mini(ignored_pct,100))/100.0),0,damage)
+
+# Restricted direct magical damage pipeline. Caller must provide source-validated
+# context, already classified spell custom attributes, and explicit RNG samples.
+# This does not implement talents, scripted modifiers, absorbs, resilience or reflection.
+static func resolve_direct_magic(context: Dictionary,rolls: Dictionary) -> Dictionary:
+	var required: Array[String] = ["raw","spell_power","coefficient","level","spell_max_level","target_level",
+		"hit_bp","mechanic_resist_bp","deflect_bp","binary","effective_resistance","can_crit","crit_pct","ignored_resistance_pct"]
+	if not context.has_all(required) or not rolls.has_all(["hit","crit","resist"]):
+		return {"status":"UNVERIFIED_CONTEXT"}
+	var hit_roll: int = int(rolls["hit"])
+	var crit_roll: float = float(rolls["crit"])
+	var resist_roll: float = float(rolls["resist"])
+	if hit_roll<0 or hit_roll>=10000 or crit_roll<0.0 or crit_roll>=1.0 or resist_roll<0.0 or resist_roll>=1.0:
+		return {"status":"INVALID_ROLL"}
+	if int(context["level"])<=0 or int(context["target_level"])<=0 or float(context["coefficient"])<0.0 or int(context["raw"])<0:
+		return {"status":"UNVERIFIED_CONTEXT"}
+	var average: float = average_resist(float(context["effective_resistance"]),int(context["level"]),int(context["target_level"]),bool(context["binary"]))
+	var binary_resist: int = int(average*10000.0) if bool(context["binary"]) else 0
+	var outcome: String = magic_hit_roll(int(context["hit_bp"]),int(context["mechanic_resist_bp"])+binary_resist,int(context["deflect_bp"]),hit_roll)
+	if outcome!="HIT":
+		return {"status":outcome,"damage":0,"critical":false,"resisted":0}
+	var amount: int = spellpower_damage(int(context["raw"]),int(context["spell_power"]),float(context["coefficient"]),
+		int(context["level"]),int(context["spell_max_level"]),1)
+	var crit: bool = bool(context["can_crit"]) and crit_roll<clampf(float(context["crit_pct"])/100.0,0.0,1.0)
+	if crit:
+		amount=unmodified_magic_crit(amount)
+	var resisted: int = resisted_damage(amount,average,resist_roll,int(context["ignored_resistance_pct"]))
+	return {"status":"HIT","damage":amount-resisted,"critical":crit,"resisted":resisted}

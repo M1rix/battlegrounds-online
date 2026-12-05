@@ -76,11 +76,11 @@ func _select(index: int) -> void:
 		"Каст: %.1f с" % (float(row["cast_ms"])/1000.0),
 		"Восстановление: %.1f с" % (float(row["cooldown_ms"])/1000.0)])
 	if float(row["range_yards"])>0:
-		lines.append("Дальность: %g ярдов" % float(row["range_yards"]))
+		lines.append("Дальность: %.1f ярдов" % float(row["range_yards"]))
 	if row.has("cost"):
 		lines.append("Мана: %d" % int(row["cost"]))
 	if int(row["duration_ms"])>0:
-		lines.append("Базовая длительность: %g с" % (float(row["duration_ms"])/1000.0))
+		lines.append("Базовая длительность: %.1f с" % (float(row["duration_ms"])/1000.0))
 	lines.append("")
 	lines.append("Требуется более высокий уровень" if row["reason"]=="REQUIRES_LEVEL" else "Боевые правила ещё не прошли приёмку")
 	_detail.text="\n".join(lines)

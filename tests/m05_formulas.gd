@@ -41,6 +41,23 @@ func _initialize() -> void:
 	check(Damage.resisted_damage(100,0.05,0.7,0)==10,"ten percent resist")
 	check(Damage.resisted_damage(100,0.05,0.9,0)==20,"twenty percent resist")
 	check(Damage.resisted_damage(100,0.05,0.9,50)==10,"ignore half resistance")
+	var context: Dictionary = {"raw":21,"spell_power":0,"coefficient":0.172,"level":10,"spell_max_level":8,"target_level":10,
+		"hit_bp":9600,"mechanic_resist_bp":0,"deflect_bp":0,"binary":false,"effective_resistance":0.0,
+		"can_crit":true,"crit_pct":5.0,"ignored_resistance_pct":0}
+	check(Damage.resolve_direct_magic({},{"hit":500,"crit":0.1,"resist":0.5})["status"]=="UNVERIFIED_CONTEXT","missing inputs fail closed")
+	check(Damage.resolve_direct_magic(context,{"hit":399,"crit":0.0,"resist":0.5})["damage"]==0,"miss zero damage")
+	var direct: Dictionary = Damage.resolve_direct_magic(context,{"hit":400,"crit":0.5,"resist":0.5})
+	check(direct["damage"]==21 and not direct["critical"],"normal damage")
+	direct=Damage.resolve_direct_magic(context,{"hit":400,"crit":0.01,"resist":0.5})
+	check(direct["damage"]==31 and direct["critical"],"critical damage")
+	context["spell_power"]=100
+	direct=Damage.resolve_direct_magic(context,{"hit":400,"crit":0.5,"resist":0.5})
+	check(direct["damage"]==38,"coefficient composed")
+	context["effective_resistance"]=50.0
+	direct=Damage.resolve_direct_magic(context,{"hit":400,"crit":0.5,"resist":0.5})
+	check(direct["resisted"]==19 and direct["damage"]==19,"partial resistance composed")
+	context["binary"]=true
+	check(Damage.resolve_direct_magic(context,{"hit":1000,"crit":0.0,"resist":0.5})["status"]=="RESIST","binary resist")
 	var regen: Regen = Regen.new()
 	check(is_equal_approx(Regen.level_rate(10,1),1.406),"low level mana multiplier")
 	check(Regen.level_rate(15,1)==1,"level 15")

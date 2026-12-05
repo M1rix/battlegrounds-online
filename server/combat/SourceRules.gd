@@ -12,11 +12,13 @@ var coefficients: Coefficients
 var profiles: Dictionary = {}
 var spells: Dictionary = {}
 var audited_catalog: Array[Dictionary] = []
+var cc_metadata: Dictionary = {}
 
 func load_pinned() -> Error:
 	profiles.clear()
 	spells.clear()
 	audited_catalog.clear()
+	cc_metadata.clear()
 	coefficients = null
 	var file: FileAccess = FileAccess.open("res://data/generated/server/combat.json",FileAccess.READ)
 	if file == null or file.get_length() > 128*1024:
@@ -37,6 +39,7 @@ func load_pinned() -> Error:
 		next_profiles[int(row["race"])] = Stats.base_stats(int(base["basehp"]),int(base["basemana"]),int(row["sta"]),int(row["inte"]),int(row["agi"]))
 	var next_spells: Dictionary = {}
 	var next_catalog: Array[Dictionary] = []
+	var next_cc: Dictionary = {}
 	for row: Variant in data["spells"]:
 		var id: int = int(row["id"])
 		if id!=6136:
@@ -46,6 +49,16 @@ func load_pinned() -> Error:
 			if int(row["level"])<=10:
 				meta["cost"]=Stats.mana_cost(int(base["basemana"]),int(row["cost"]),int(row["pct"]))
 			next_catalog.append(meta)
+		if id in [118,122]:
+			var cc_signatures: Array = []
+			for effect: Variant in row["effects"]:
+				cc_signatures.append([int(effect["id"]),int(effect["aura"])])
+			var expected: Array = [[6,5],[6,56]] if id==118 else [[2,0],[6,26]]
+			if cc_signatures!=expected:
+				return ERR_INVALID_DATA
+			next_cc[id]={"id":id,"group":"DISORIENT" if id==118 else "CONTROLLED_ROOT",
+				"duration_ms":int(row["duration"][0]),"limit_ms":10000,
+				"proc_flags":int(row["proc"][0]),"interrupt_flags":int(row["aura_interrupt"])}
 		if not SIGNATURES.has(id):
 			continue
 		var signatures: Array = []
@@ -67,7 +80,7 @@ func load_pinned() -> Error:
 			"mana_pct":int(row["pct"]),"effects":effects,"duration":ticks(int(row["duration"][0])),
 			"school":int(row["school"]),"dispel":int(row["dispel"]),"speed":float(row["speed"]),
 			"self":id==168,"interrupt_flags":int(row["interrupt"])}
-	if next_profiles.size()!=2 or next_spells.size()!=SIGNATURES.size():
+	if next_profiles.size()!=2 or next_spells.size()!=SIGNATURES.size() or next_cc.size()!=2:
 		return ERR_INVALID_DATA
 	var gt: Coefficients = Coefficients.new()
 	var loaded: Error = gt.load_pinned()
@@ -83,6 +96,7 @@ func load_pinned() -> Error:
 	profiles=next_profiles
 	spells=next_spells
 	audited_catalog=next_catalog
+	cc_metadata=next_cc
 	return OK
 
 static func ticks(ms: int) -> int:
