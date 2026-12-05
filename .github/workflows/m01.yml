@@ -21,6 +21,7 @@ jobs:
         run: |
           python -m tools.import_data.pipeline --dbc data/raw/dbc --world data/raw/world/selected.json --out build/repeat
           python -m tools.import_data.combat_audit --out build/repeat/server/combat.json
+          python -m tools.import_data.combat_coefficients --out build/repeat/server/combat_coefficients.json
           diff -r data/generated build/repeat
           python -m tools.import_data.verify --root data/generated
           echo M01_DETERMINISTIC_PASS
@@ -69,6 +70,9 @@ jobs:
           $rules = (Get-FileHash 'data/generated/server/combat.json' -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($rules -ne 'f367640cad549ba81348e1776589b74c7af8d55fad894dabcd1e7f19366a32e4') { throw 'Combat rules hash mismatch' }
           Write-Output "M05_WINDOWS_RULES_HASH_PASS $rules"
+          $gt = (Get-FileHash "data/generated/server/combat_coefficients.json" -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($gt -ne "9ea7a60c961ac434fc2b0364d471a51f81f94f277fab7b5f2cac166283e5b4b8") { throw "GT coefficients hash mismatch" }
+          Write-Output "M05_WINDOWS_GT_SHA_PASS $gt"
           foreach ($kind in $expected.Keys) {
             $actual = (Get-FileHash "data/generated/$kind/catalog.json" -Algorithm SHA256).Hash.ToLowerInvariant()
             if ($actual -ne $expected[$kind]) { throw "Catalog hash mismatch: $kind $actual" }
