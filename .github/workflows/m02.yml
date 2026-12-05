@@ -52,6 +52,9 @@ jobs:
           if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' artifacts/m03-motor.log; then exit 1; fi
           .tools/godot --headless --path . --script res://tests/m04_ctf.gd 2>&1 | tee artifacts/m04-ctf.log
           grep -q M04_CTF_PASS artifacts/m04-ctf.log
+          .tools/godot --headless --path . --script res://tests/m05_combat.gd 2>&1 | tee artifacts/m05-combat.log
+          grep -q M05_COMBAT_PASS artifacts/m05-combat.log
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' artifacts/m05-combat.log; then exit 1; fi
           if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' artifacts/m04-ctf.log; then exit 1; fi
       - name: Export synthetic test build (no third-party data)
         run: |
@@ -62,7 +65,7 @@ jobs:
           python - <<'PY'
           from pathlib import Path
           pck=Path('build/web/index.pck').read_bytes()
-          for marker in (b'server/lobby/LobbyHost',b'server/lobby/LobbyState',b'server/match/ArenaSession',b'server/match/MatchRegistry',b'server/match/CTFSession',b'server/match/SpellBook',b'server/match/FlagState',b'server/persistence/',b'ci-local-password',b'ci-only-test-adapter-token'):
+          for marker in (b'server/lobby/LobbyHost',b'server/lobby/LobbyState',b'server/match/ArenaSession',b'server/match/MatchRegistry',b'server/match/CTFSession',b'server/match/SpellBook',b'server/match/FlagState',b'server/combat/CombatEngine',b'server/combat/SpellExecutor',b'server/combat/Combatant',b'server/persistence/',b'ci-local-password',b'ci-only-test-adapter-token'):
               assert marker not in pck, marker
           print('M02_CLIENT_BOUNDARY_PASS')
           PY
@@ -126,3 +129,7 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or (Select-String -Path windows-ctf.log -Pattern 'SCRIPT ERROR|Parse Error|ERROR:')) { throw 'CTF test failed' }
           if (-not (Select-String -Path windows-ctf.log -Pattern 'M04_CTF_PASS')) { throw 'CTF marker missing' }
           Write-Output 'M04_WINDOWS_PASS'
+          & $env:GODOT_WIN --headless --path . --script res://tests/m05_combat.gd 2>&1 | Tee-Object -FilePath windows-combat.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path windows-combat.log -Pattern 'SCRIPT ERROR|Parse Error|ERROR:')) { throw 'Combat test failed' }
+          if (-not (Select-String -Path windows-combat.log -Pattern 'M05_COMBAT_PASS')) { throw 'Combat marker missing' }
+          Write-Output 'M05_WINDOWS_PASS'

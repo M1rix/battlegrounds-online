@@ -28,7 +28,7 @@ func synchronize(accounts: Dictionary, members: Array) -> void:
 		var p: Dictionary = players[key]
 		if not accounts.has(key) or key not in members or int(accounts[key]["peer"]) == 0:
 			_drop(str(key))
-			combat.disconnect(str(key))
+			combat.on_peer_disconnected(str(key))
 	super.synchronize(accounts, members)
 	combat.synchronize()
 

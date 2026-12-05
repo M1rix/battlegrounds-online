@@ -25,7 +25,7 @@ func synchronize() -> void:
 		if not players.has(key):
 			units.erase(key)
 
-func disconnect(key: String) -> void:
+func on_peer_disconnected(key: String) -> void:
 	if players.has(key):
 		Cast.cancel(players[key])
 
