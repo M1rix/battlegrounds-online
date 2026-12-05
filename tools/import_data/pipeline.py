@@ -1,0 +1,127 @@
+"""Normalize allowlisted records, never execute a spell or fabricate item stats."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+from .schema import (FIELDS, CLASS_ID, RACE_IDS, SPELL_IDS, ITEM_IDS, SCHEMA_VERSION,
+                     DBC_COMMIT, CORE_COMMIT, BUILD, LOCALE)
+from .wdbc import WDBC, DataError
+
+def canonical(value):
+    return (json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False) + "\n").encode("utf-8")
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+def write_pack(root, catalog, source, kind):
+    root.mkdir(parents=True, exist_ok=True)
+    content = canonical(catalog)
+    manifest = {"schema_version": SCHEMA_VERSION, "content_version": digest(content),
+                "kind": kind, "source": source, "files": {"catalog.json": digest(content)}}
+    (root / "catalog.json").write_bytes(content)
+    (root / "manifest.json").write_bytes(canonical(manifest))
+    return manifest
+
+def normalize(t):
+    def ref(table, key):
+        return t[table].optional(key)
+    def spell(key):
+        r = t["Spell"].require(key)
+        cast = ref("SpellCastTimes", r.u(28))
+        ran = ref("SpellRange", r.u(46))
+        dur = ref("SpellDuration", r.u(40))
+        ref("SpellIcon", r.u(133))
+        for col in (131, 132):
+            ref("SpellVisual", r.u(col))
+        effects = []
+        for i in range(3):
+            if not r.u(71+i):
+                continue
+            radius = ref("SpellRadius", r.u(92+i))
+            ref("Spell", r.u(116+i))
+            effects.append({"index":i,"effect_id":r.u(71+i),"base_points_raw":r.i(80+i),
+                            "die_sides":r.i(74+i),"target_a":r.u(86+i),"target_b":r.u(89+i),
+                            "aura_id":r.u(95+i),"period_ms":r.u(98+i),
+                            "radius_yards":radius.f(1) if radius else 0,
+                            "trigger_spell_id":r.u(116+i)})
+        return {"id":key,"name":r.s(136),"rank":r.s(153),"spell_level":r.u(39),
+                "power_type":r.i(41),"cost_raw":r.u(42),"cast_ms_base":cast.i(1) if cast else 0,
+                "cooldown_ms":r.u(29),"category_cooldown_ms":r.u(30),
+                "gcd_ms_base":r.u(206),"gcd_category":r.u(205),
+                "range_min_hostile_yards":ran.f(1) if ran else 0,
+                "range_max_hostile_yards":ran.f(3) if ran else 0,
+                "range_min_friendly_yards":ran.f(2) if ran else 0,
+                "range_max_friendly_yards":ran.f(4) if ran else 0,
+                "duration_ms_base":dur.i(1) if dur else 0,"school_mask":r.u(225),
+                "icon_id":r.u(133),"visual_ids":[r.u(131),r.u(132)],"effects":effects,
+                "executable":False}
+    def item(key):
+        r = t["Item"].require(key)
+        ref("ItemDisplayInfo",r.u(5))
+        return {"id":key,"class_id":r.u(1),"subclass_id":r.u(2),"display_id":r.u(5),
+                "inventory_type":r.u(6),"stats_status":"requires_world_sql","equippable":False}
+    m = t["Map"].require(489)
+    if m.s(1)!="PVPZone03" or m.u(2)!=3:
+        raise DataError("Unexpected map 489")
+    cl = t["ChrClasses"].require(CLASS_ID)
+    races = [{"id":k,"name":t["ChrRaces"].require(k).s(14)} for k in RACE_IDS]
+    tabs = [{"id":k,"name":r.s(1),"class_mask":r.u(20)} for k,r in sorted(t["TalentTab"].rows.items()) if r.u(20)&(1<<(CLASS_ID-1))]
+    tab_ids = {r["id"] for r in tabs}
+    talents=[]
+    for k,r in sorted(t["Talent"].rows.items()):
+        if r.u(1) not in tab_ids:
+            continue
+        ranks=[r.u(i) for i in range(4,9) if r.u(i)]
+        for rank in ranks:
+            t["Spell"].require(rank)
+        ref("Talent",r.u(13))
+        talents.append({"id":k,"tab_id":r.u(1),"tier":r.u(2),"column":r.u(3),
+                        "rank_spell_ids":ranks,"prerequisite_talent_id":r.u(13),"prerequisite_rank_raw":r.u(16)})
+    areas=[{"id":k,"name":r.s(11)} for k,r in sorted(t["AreaTable"].rows.items()) if r.u(1)==489]
+    gems=[]
+    for k,r in sorted(t["GemProperties"].rows.items()):
+        if r.u(1):
+            t["SpellItemEnchantment"].require(r.u(1))
+            gems.append({"id":k,"enchant_id":r.u(1),"color_mask":r.u(4)})
+            if len(gems)==3:
+                break
+    enchants=[]
+    for k in sorted({g["enchant_id"] for g in gems}):
+        r=t["SpellItemEnchantment"].require(k)
+        enchants.append({"id":k,"name":r.s(14),"effects":[{"type":r.u(2+i),"points_raw":r.u(5+i),"arg":r.u(11+i)} for i in range(3) if r.u(2+i)],
+                         "required_skill_id":r.u(35),"required_skill_rank":r.u(36)})
+    if not areas or not talents or not gems:
+        raise DataError("Empty required subset")
+    return {"maps":[{"id":489,"directory":m.s(1),"name":m.s(5),"areas":areas}],
+            "classes":[{"id":CLASS_ID,"name":cl.s(4),"spell_class_set":cl.u(56)}],
+            "races":races,"spells":[spell(k) for k in sorted(SPELL_IDS)],
+            "items":[item(k) for k in sorted(ITEM_IDS)],"talent_tabs":tabs,
+            "talents":talents,"gems":gems,"enchants":enchants}
+
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument("--dbc",type=Path,required=True)
+    p.add_argument("--out",type=Path,required=True)
+    args=p.parse_args()
+    tables,hashes={},{}
+    for name,fields in sorted(FIELDS.items()):
+        path=args.dbc/(name+".dbc")
+        tables[name]=WDBC.load(path,fields)
+        hashes[name]=digest(path.read_bytes())
+        print("M01_SCHEMA",name,tables[name].fields,len(tables[name].rows),hashes[name],flush=True)
+    catalog=normalize(tables)
+    source={"dbc_commit":DBC_COMMIT,"core_commit":CORE_COMMIT,"target_build":BUILD,
+            "build_verified":False,"locale":LOCALE,"inputs_sha256":hashes,
+            "importer_version":"1.0.0","rights_cleared":False}
+    server=write_pack(args.out/"server",catalog,source,"server")
+    client=dict(catalog)
+    client["spells"]=[{k:v for k,v in s.items() if k not in ("effects","cost_raw","power_type")} for s in catalog["spells"]]
+    client["enchants"]=[{k:v for k,v in e.items() if k!="effects"} for e in catalog["enchants"]]
+    public=write_pack(args.out/"client",client,source,"client")
+    for s in catalog["spells"]:
+        print("M01_SPELL",s["id"],s["name"],"cast",s["cast_ms_base"],"gcd",s["gcd_ms_base"],"effects",[x["effect_id"] for x in s["effects"]])
+    print("M01_COUNTS",{k:len(v) for k,v in catalog.items()})
+    print("M01_MANIFEST",server["content_version"],public["content_version"])
+
+if __name__=="__main__":
+    main()
