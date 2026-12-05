@@ -1,0 +1,149 @@
+extends Node
+const State = preload("res://server/lobby/LobbyState.gd")
+const AUTH_TIMEOUT: int = 30000
+const MAX_PENDING_AUTH: int = 8
+var _state: State = State.new()
+var _peers: Dictionary = {}
+var _adapter_token: String = ""
+var _expected_content: String = ""
+var _pending: Dictionary = {}
+var _crypto: Crypto = Crypto.new()
+
+func configure(content: String) -> Error:
+	_expected_content = content
+	_adapter_token = OS.get_environment("LOBBY_ADAPTER_TOKEN")
+	if _adapter_token.length() < 32 or content.length() != 64:
+		return ERR_UNCONFIGURED
+	return OK
+
+func peer_joined(peer: int) -> void:
+	if _peers.size() >= State.MAX_SESSIONS:
+		LobbySession.kick(peer)
+		return
+	_peers[peer] = {"deadline": Time.get_ticks_msec() + AUTH_TIMEOUT, "attempts": 0}
+
+func peer_left(peer: int) -> void:
+	_peers.erase(peer)
+	if _pending.has(peer):
+		var request: HTTPRequest = _pending[peer]
+		_pending.erase(peer)
+		request.cancel_request()
+		request.queue_free()
+	if _state.detach(peer, Time.get_ticks_msec()):
+		_broadcast()
+
+func _process(_delta: float) -> void:
+	var now: int = Time.get_ticks_msec()
+	var old_count: int = _state.accounts.size()
+	for peer: int in _state.expire(now):
+		LobbySession.kick(peer)
+	if old_count != _state.accounts.size():
+		_broadcast()
+	for peer: Variant in _peers.keys():
+		if _state.account_for(int(peer)).is_empty() and now >= int(_peers[peer]["deadline"]):
+			LobbySession.kick(int(peer))
+
+func _token() -> String:
+	return _crypto.generate_random_bytes(32).hex_encode()
+
+func authenticate(peer: int, protocol: int, content: String, mode: String, username: String, password: String, race: int, token: String) -> void:
+	if not _peers.has(peer) or not _state.account_for(peer).is_empty() or _pending.has(peer):
+		return
+	var record: Dictionary = _peers[peer]
+	record["attempts"] = int(record["attempts"]) + 1
+	if int(record["attempts"]) > 5:
+		LobbySession.kick(peer)
+		return
+	if protocol != LobbySession.PROTOCOL or content != _expected_content:
+		_reject(peer, "VERSION_MISMATCH")
+		return
+	if mode == "resume":
+		if token.length() != 64:
+			_reject(peer, "INVALID_RESUME")
+			return
+		var new_token: String = _token()
+		var result: Dictionary = _state.resume(token, peer, new_token, Time.get_ticks_msec())
+		if result["code"] != "OK":
+			_reject(peer, str(result["code"]))
+			return
+		_accept(peer, str(result["id"]), new_token)
+		return
+	if mode not in ["register", "login"] or username.length() > 24 or password.to_utf8_buffer().size() > 128 or race not in [1, 5] or not token.is_empty():
+		_reject(peer, "INVALID_AUTH")
+		return
+	if _pending.size() >= MAX_PENDING_AUTH:
+		_reject(peer, "AUTH_BUSY")
+		return
+	var request: HTTPRequest = HTTPRequest.new()
+	request.timeout = 8.0
+	request.body_size_limit = 4096
+	add_child(request)
+	_pending[peer] = request
+	request.request_completed.connect(_auth_finished.bind(peer, request), CONNECT_ONE_SHOT)
+	var headers: PackedStringArray = PackedStringArray(["Content-Type: application/json", "X-Adapter-Token: " + _adapter_token])
+	var data: String = JSON.stringify({"mode": mode, "username": username, "password": password, "race": race})
+	var error: Error = request.request("http://127.0.0.1:9082/auth", headers, HTTPClient.METHOD_POST, data)
+	if error != OK:
+		_pending.erase(peer)
+		request.queue_free()
+		_reject(peer, "PERSISTENCE_UNAVAILABLE")
+
+func _auth_finished(result: int, status: int, _headers: PackedStringArray, body: PackedByteArray, peer: int, request: HTTPRequest) -> void:
+	_pending.erase(peer)
+	request.queue_free()
+	if not _peers.has(peer):
+		return
+	if result != HTTPRequest.RESULT_SUCCESS or status != 200:
+		_reject(peer, "PERSISTENCE_UNAVAILABLE")
+		return
+	var parsed: Variant = JSON.parse_string(body.get_string_from_utf8())
+	if not parsed is Dictionary or not parsed.has("code"):
+		_reject(peer, "PERSISTENCE_UNAVAILABLE")
+		return
+	if parsed["code"] != "OK":
+		_reject(peer, str(parsed["code"]))
+		return
+	var profile: Variant = parsed.get("profile")
+	if not profile is Dictionary or not profile.has_all(["id", "username", "race_id", "class_id", "level", "rating", "honor", "gold", "revision"]):
+		_reject(peer, "PERSISTENCE_UNAVAILABLE")
+		return
+	var token: String = _token()
+	var code: String = _state.attach(profile, peer, token, Time.get_ticks_msec())
+	if code != "OK":
+		_reject(peer, code)
+		return
+	_accept(peer, str(profile["id"]), token)
+
+func _reject(peer: int, code: String) -> void:
+	LobbySession.send_auth(peer, code, "", {})
+
+func _accept(peer: int, key: String, token: String) -> void:
+	LobbySession.send_auth(peer, "OK", token, _state.view(key))
+	_broadcast()
+
+func command(peer: int, seq: int, op: String, room: String, team: int, value: int, message: String) -> void:
+	var key: String = _state.account_for(peer)
+	if key.is_empty():
+		LobbySession.send_result(peer, seq, "UNAUTHENTICATED")
+		return
+	var now: int = Time.get_ticks_msec()
+	if op == "logout":
+		if seq != int(_state.accounts[key]["last_seq"]) + 1:
+			LobbySession.send_result(peer, seq, "INVALID_SEQUENCE")
+			return
+		_state.logout(key)
+		LobbySession.send_result(peer, seq, "LOGGED_OUT")
+		LobbySession.kick(peer)
+		_broadcast()
+		return
+	var code: String = _state.apply(key, seq, op, room, team, value, message, now)
+	LobbySession.send_result(peer, seq, code)
+	if code == "OK":
+		_broadcast()
+
+func _broadcast() -> void:
+	for key: Variant in _state.accounts:
+		var entry: Dictionary = _state.accounts[key]
+		var peer: int = int(entry["peer"])
+		if peer != 0:
+			LobbySession.send_snapshot(peer, _state.view(str(key)))
