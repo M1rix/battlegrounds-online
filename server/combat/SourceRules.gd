@@ -1,0 +1,62 @@
+extends RefCounted
+## Server-only verified data for a restricted raw-effect preview, not full hit/damage parity.
+const SHA: String = "f367640cad549ba81348e1776589b74c7af8d55fad894dabcd1e7f19366a32e4"
+const Stats = preload("res://server/combat/StatCalculator.gd")
+const Damage = preload("res://server/combat/DamageResolver.gd")
+const SIGNATURES: Dictionary = {
+	116:[[6,33],[2,0],[6,118]],133:[[2,0],[6,3]],
+	168:[[6,22],[6,42]],2136:[[2,0]],6136:[[6,33],[6,138],[6,118]]
+}
+var profiles: Dictionary = {}
+var spells: Dictionary = {}
+
+func load_pinned() -> Error:
+	var file: FileAccess = FileAccess.open("res://data/generated/server/combat.json",FileAccess.READ)
+	if file == null or file.get_length() > 128*1024:
+		return ERR_FILE_NOT_FOUND
+	var raw: PackedByteArray = file.get_buffer(file.get_length())
+	var hash: HashingContext = HashingContext.new()
+	hash.start(HashingContext.HASH_SHA256)
+	hash.update(raw)
+	if hash.finish().hex_encode()!=SHA:
+		return ERR_FILE_CORRUPT
+	var data: Variant = JSON.parse_string(raw.get_string_from_utf8())
+	if not data is Dictionary or data.get("schema")!=1:
+		return ERR_INVALID_DATA
+	var sql: Dictionary = data["sql"]
+	var base: Dictionary = sql["player_classlevelstats"][0]
+	var next_profiles: Dictionary = {}
+	for row: Variant in sql["player_levelstats"]:
+		next_profiles[int(row["race"])] = Stats.base_stats(int(base["basehp"]),int(base["basemana"]),int(row["sta"]),int(row["inte"]),int(row["agi"]))
+	var next_spells: Dictionary = {}
+	for row: Variant in data["spells"]:
+		var id: int = int(row["id"])
+		if not SIGNATURES.has(id):
+			continue
+		var signatures: Array = []
+		var effects: Array[Dictionary] = []
+		for effect: Variant in row["effects"]:
+			var kind: int = int(effect["id"])
+			var aura: int = int(effect["aura"])
+			signatures.append([kind,aura])
+			var bounds: Vector2i = Damage.effect_bounds(effect,10,int(row["base_level"]),int(row["level"]),int(row["max_level"]))
+			effects.append({"kind":kind,"aura":aura,"min":bounds.x,"max":bounds.y,"misc":int(effect["misc"]),
+				"trigger":int(effect["trigger"]),"period":ticks(int(effect["period"]))})
+		if signatures!=SIGNATURES[id] or int(row["level"])>10:
+			return ERR_INVALID_DATA
+		var ranges: Array = row["range"]
+		next_spells[id] = {"cast":ticks(int(row["cast"])),"gcd":ticks(int(row["gcd"])),
+			"cooldown":ticks(maxi(int(row["cooldown"]),int(row["category_cooldown"]))),
+			"range":float(ranges[2])*0.9144,"min_range":float(ranges[0])*0.9144,
+			"cost":Stats.mana_cost(int(base["basemana"]),int(row["cost"]),int(row["pct"])),
+			"mana_pct":int(row["pct"]),"effects":effects,"duration":ticks(int(row["duration"][0])),
+			"school":int(row["school"]),"dispel":int(row["dispel"]),"speed":float(row["speed"]),
+			"self":id==168,"interrupt_flags":int(row["interrupt"])}
+	if next_profiles.size()!=2 or next_spells.size()!=SIGNATURES.size():
+		return ERR_INVALID_DATA
+	profiles=next_profiles
+	spells=next_spells
+	return OK
+
+static func ticks(ms: int) -> int:
+	return maxi(0,ceili(float(ms)*30.0/1000.0))

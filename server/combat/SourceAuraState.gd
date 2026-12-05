@@ -1,0 +1,78 @@
+extends RefCounted
+## Explicit supported aura subset; no unknown aura may mutate state.
+var instances: Dictionary = {}
+
+func apply(source: String, spell_id: int, spell: Dictionary, tick: int, rng: RandomNumberGenerator) -> bool:
+	if int(spell["duration"])<=0:
+		return false
+	var effects: Array[Dictionary] = []
+	for effect: Variant in spell["effects"]:
+		if int(effect["kind"])==2:
+			continue
+		var kind: int = int(effect["aura"])
+		if int(effect["kind"])!=6 or kind not in [3,22,33,42,118,138]:
+			return false
+		effects.append({"kind":kind,"amount":rng.randi_range(int(effect["min"]),int(effect["max"])),
+			"misc":int(effect["misc"]),"trigger":int(effect["trigger"]),"period":int(effect["period"]),
+			"next":tick+int(effect["period"])})
+	if effects.is_empty():
+		return false
+	instances["%d:%s" % [spell_id,source]]={"spell":spell_id,"source":source,"end":tick+int(spell["duration"]),
+		"dispel":int(spell["dispel"]),"positive":bool(spell["self"]),"effects":effects}
+	return true
+
+func modifiers(tick: int) -> Dictionary:
+	var result: Dictionary = {"armor":0,"movement_pct":0,"melee_haste_pct":0,"healing_pct":0}
+	for aura: Variant in instances.values():
+		if int(aura["end"])<=tick:
+			continue
+		for effect: Variant in aura["effects"]:
+			var amount: int = int(effect["amount"])
+			match int(effect["kind"]):
+				22:
+					if int(effect["misc"]) & 1:
+						result["armor"]+=amount
+				33: result["movement_pct"]=mini(int(result["movement_pct"]),amount)
+				118: result["healing_pct"]+=amount
+				138: result["melee_haste_pct"]=mini(int(result["melee_haste_pct"]),amount)
+	return result
+
+func advance(tick: int) -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	var keys: Array = instances.keys()
+	keys.sort()
+	for key: Variant in keys:
+		var aura: Dictionary = instances[key]
+		for effect: Variant in aura["effects"]:
+			if int(effect["kind"])!=3 or int(effect["period"])<=0:
+				continue
+			while int(effect["next"])<=mini(tick,int(aura["end"])):
+				events.append({"source":aura["source"],"amount":int(effect["amount"])})
+				effect["next"]=int(effect["next"])+int(effect["period"])
+		if int(aura["end"])<=tick:
+			instances.erase(key)
+	return events
+
+func proc_spell(event_mask: int, hit_mask: int, tick: int) -> int:
+	# Frost Armor DBC mask 0x28; TDB rank-chain proc HitMask 0x403.
+	if event_mask not in [8,32] or (hit_mask & 1027)==0:
+		return 0
+	for aura: Variant in instances.values():
+		if int(aura["spell"])==168 and int(aura["end"])>tick:
+			for effect: Variant in aura["effects"]:
+				if int(effect["kind"])==42:
+					return int(effect["trigger"])
+	return 0
+
+func remove_by_dispel(category: int, positive: bool, tick: int) -> bool:
+	# Internal removal primitive only, not a complete dispel spell resolver.
+	if category<=0:
+		return false
+	var keys: Array = instances.keys()
+	keys.sort()
+	for key: Variant in keys:
+		var aura: Dictionary = instances[key]
+		if int(aura["end"])>tick and int(aura["dispel"])==category and bool(aura["positive"])==positive:
+			instances.erase(key)
+			return true
+	return false
