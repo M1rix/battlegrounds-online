@@ -86,7 +86,11 @@ def page_for(browser):
     assert response and response.ok
     assert page.evaluate("window.isSecureContext")
     assert not page.evaluate("window.crossOriginIsolated")
-    page.wait_for_function("typeof window.m02Command === 'function'",timeout=60000)
+    try:
+        page.wait_for_function("typeof window.m02Command === 'function'",timeout=60000)
+    except Exception:
+        print("BROWSER_BRIDGE_DIAGNOSTIC",page.url,errors,flush=True)
+        raise
     return context,page,sockets
 
 def ui_register(page,name):

@@ -85,7 +85,11 @@ jobs:
         run: |
           set -o pipefail
           python -m tools.import_data.setup
+          cp export_presets.cfg build/export_presets.original
+          trap 'cp build/export_presets.original export_presets.cfg' EXIT
+          python -c 'from pathlib import Path; p=Path("export_presets.cfg"); s=p.read_text(); assert "custom_features=\"\"" in s; p.write_text(s.replace("custom_features=\"\"", "custom_features=\"ci_source_probe\""))'
           .tools/godot --headless --path . --export-release Web build/web/index.html 2>&1 | tee artifacts/source-export.log
+          cp build/export_presets.original export_presets.cfg
           if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' artifacts/source-export.log; then exit 1; fi
           python tests/source_policy_browser.py | tee artifacts/source-result.log
           grep -q SOURCE_POLICY_WEB_E2E_PASS artifacts/source-result.log

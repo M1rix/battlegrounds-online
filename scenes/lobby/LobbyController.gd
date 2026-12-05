@@ -53,7 +53,7 @@ func _ready() -> void:
 		_register_button.disabled = true
 		return
 	_refresh()
-	if OS.has_feature("web") and not DBCManager.get_definition("maps", 900001).is_empty():
+	if preload("res://ui/BrowserTestGate.gd").enabled():
 		if str(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('m02test')")) == "1":
 			_js = JavaScriptBridge.get_interface("window")
 			_callback = JavaScriptBridge.create_callback(_test_command)
@@ -441,7 +441,7 @@ func _publish_test() -> void:
 		_js.m02UI = JSON.stringify({"viewport": [size.x, size.y], "username": [login_center.x, login_center.y], "password": [password_center.x, password_center.y], "register": [register_center.x, register_center.y]})
 
 func _test_command(args: Array) -> void:
-	# Only synthetic test pack plus explicit browser test query enables the bridge.
+	# Synthetic pack or runner-local real-data CI feature, plus explicit test query.
 	if args.is_empty():
 		return
 	match str(args[0]):

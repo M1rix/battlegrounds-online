@@ -74,7 +74,7 @@ func _ready() -> void:
 	_build_hud()
 	LobbySession.match_changed.connect(_receive)
 	LobbySession.changed.connect(_status_changed)
-	if OS.has_feature("web") and not DBCManager.get_definition("maps", 900001).is_empty():
+	if preload("res://ui/BrowserTestGate.gd").enabled():
 		if str(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('m02test')")) == "1":
 			_test_window = JavaScriptBridge.get_interface("window")
 			_test_callback = JavaScriptBridge.create_callback(_test_command)
