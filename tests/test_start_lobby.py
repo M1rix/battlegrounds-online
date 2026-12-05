@@ -39,6 +39,7 @@ class StartLobbyTest(unittest.TestCase):
 
     def test_source_only_requires_regenerated_catalogs(self):
         import json
+        import hashlib
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
             for kind in ("server","client"):
@@ -47,9 +48,11 @@ class StartLobbyTest(unittest.TestCase):
                 (pack/"catalog.json").write_text("{}",encoding="utf-8")
                 (pack/"manifest.json").write_text(json.dumps({"source":{"importer_version":"1.1.0"}}),encoding="utf-8")
             with self.assertRaisesRegex(ValueError,"setup-data.bat"):
-                with self.assertRaisesRegex(ValueError,"setup-data.bat"):
                 start_lobby.require_catalog(root)
-            import hashlib
+            for kind in ("server","client"):
+                (root/"data/generated"/kind/"manifest.json").write_text(json.dumps({"source":{"importer_version":"1.2.0"}}),encoding="utf-8")
+            with self.assertRaisesRegex(ValueError,"setup-data.bat"):
+                start_lobby.require_catalog(root)
             rules=root/"data/generated/server/combat.json"
             rules.write_bytes(b"test-rules")
             with patch.object(start_lobby,"COMBAT_SHA",hashlib.sha256(b"test-rules").hexdigest()):
@@ -57,6 +60,3 @@ class StartLobbyTest(unittest.TestCase):
                 rules.write_bytes(b"tampered")
                 with self.assertRaisesRegex(ValueError,"setup-data.bat"):
                     start_lobby.require_catalog(root)
-            for kind in ("server","client"):
-                (root/"data/generated"/kind/"manifest.json").write_text(json.dumps({"source":{"importer_version":"1.2.0"}}),encoding="utf-8")
-            start_lobby.require_catalog(root)
