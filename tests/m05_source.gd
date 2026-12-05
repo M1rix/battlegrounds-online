@@ -176,6 +176,23 @@ func _initialize() -> void:
 	check(dot_players["b"]["hp"]==direct_hp-1 and dot_core.executor.last_resolution.get("periodic",false),"periodic first tick no new hit roll")
 	dot_core.step(173)
 	check(dot_players["b"]["hp"]==direct_hp-2 and dot_players["b"]["source_auras"].instances.is_empty(),"periodic second tick and expiry")
+	# Root lifecycle integration after an explicitly validated hit; no Nova cast
+	# has been granted to a client. Real resolved magic damage consumes its budget.
+	var root_players: Dictionary = {"a":{"position":Vector2(-4,0),"peer":2,"team":1,"target":"b","received":0,"queue":[]},
+		"b":{"position":Vector2(-4,3),"peer":3,"team":2,"target":"a","received":0,"queue":[]}}
+	var root_core: CombatCore = CombatCore.new(root_players,resolved_book,[])
+	check(root_core.apply_validated_root("a","b",1)==0,"root requires resolved context")
+	check(root_core.executor.configure_resolved_preview(root_players,dot_mods,func() -> Dictionary: return {"hit":400,"crit":0.9,"resist":0.5}),"root context")
+	check(root_core.apply_validated_root("a","b",1)==8000,"validated root full")
+	check(root_core.movement(root_players["b"],Vector2(1,0),2)==Vector2.ZERO,"root blocks authoritative movement")
+	var views: Array[Dictionary] = root_core.aura_view("b",2)
+	check(views.size()==1 and views[0]["id"]==122 and not views[0]["positive"],"root DTO source metadata")
+	check(root_core.action("a",4,2)=="OK","resolved hit against rooted target")
+	check(not root_players["b"]["source_control"].rooted(),"resolved damage breaks root budget")
+	check(root_core.apply_validated_root("a","b",3)==4000,"root DR half after break")
+	root_core.step(123)
+	check(not root_players["b"]["source_control"].rooted() and root_core.aura_view("b",123).is_empty(),"root expires and DTO clears")
+	check(locked.apply_validated_root("a","b",1)==0,"real lock rejects root seam")
 	print("M05_SOURCE_RUNTIME_CHECKS ",checks," failures=",failures)
 	if failures==0:
 		print("M05_SOURCE_RUNTIME_PASS")

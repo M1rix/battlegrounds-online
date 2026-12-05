@@ -83,3 +83,16 @@ func remove_by_dispel(category: int, positive: bool, tick: int) -> bool:
 			instances.erase(key)
 			return true
 	return false
+
+# Only primitive public DTO fields. Never expose internal mutable aura state.
+func view(tick: int,names: Dictionary) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	var keys: Array = instances.keys()
+	keys.sort()
+	for key: Variant in keys:
+		var aura: Dictionary = instances[key]
+		var id: int = int(aura["spell"])
+		if int(aura["end"])<=tick or not names.has(id):
+			continue
+		result.append({"id":id,"name":str(names[id]),"positive":bool(aura["positive"]),"end_tick":int(aura["end"])})
+	return result

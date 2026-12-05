@@ -39,7 +39,7 @@ func advance(now_ms: int) -> void:
 # Call only for a damage event validated by the combat resolver. Core removes
 # TAKE_DAMAGE auras even for absorbed hits, and separately handles breakable
 # CC proc budgets. Nova's own initial damage is excluded from its budget.
-func damage_event(amount: int,source_spell_id: int,now_ms: int,take_damage_event: bool,validated_proc: bool) -> void:
+func damage_event(amount: int,source_spell_id: int,now_ms: int,take_damage_event: bool,validated_proc: bool,proc_mask: int = 0) -> void:
 	advance(now_ms)
 	for id: Variant in active.keys():
 		var aura: Dictionary = active[id]
@@ -47,6 +47,8 @@ func damage_event(amount: int,source_spell_id: int,now_ms: int,take_damage_event
 			remove(int(id),now_ms)
 			continue
 		if not validated_proc or amount<=0 or int(aura["proc_flags"])==0:
+			continue
+		if proc_mask!=0 and (int(aura["proc_flags"]) & proc_mask)==0:
 			continue
 		if source_spell_id==int(id) and now_ms==int(aura["applied"]):
 			continue
@@ -63,3 +65,21 @@ func disoriented() -> bool:
 # Player::RegenerateHealth polymorph branch; caller schedules the 2s tick.
 static func unmodified_polymorph_heal(max_hp: int) -> int:
 	return floori(float(max_hp)/3.0)
+
+func clear_on_death() -> void:
+	# Unit::setDeathState(JUST_DIED), Unit.cpp:8698ff.
+	active.clear()
+	diminishing.clear()
+
+func view(tick: int,names: Dictionary) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	var now: int = floori(float(tick)*1000.0/30.0)
+	var ids: Array = active.keys()
+	ids.sort()
+	for id: Variant in ids:
+		var aura: Dictionary = active[id]
+		if int(aura["end"])<=now or not names.has(int(id)):
+			continue
+		result.append({"id":int(id),"name":str(names[int(id)]),"positive":false,
+			"end_tick":ceili(float(aura["end"])*30.0/1000.0)})
+	return result

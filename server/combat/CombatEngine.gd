@@ -10,6 +10,7 @@ const Target = preload("res://server/combat/TargetValidator.gd")
 const Damage = preload("res://server/combat/DamageResolver.gd")
 const SourceAura = preload("res://server/combat/SourceAuraState.gd")
 const SourceMana = preload("res://server/combat/SourceManaSchedule.gd")
+const SourceControl = preload("res://server/combat/CrowdControlState.gd")
 var _mana_schedule: SourceMana
 const RESPAWN_TICKS: int = 300
 var players: Dictionary
@@ -32,6 +33,7 @@ func _init(state: Dictionary, spellbook: Book, obstacles: Array[Rect2]) -> void:
 			p["base_armor"] = int(stats["armor"])
 			p["armor"] = int(stats["armor"])
 			p["source_auras"] = SourceAura.new()
+			p["source_control"] = SourceControl.new()
 		elif book.ruleset=="FIXTURE":
 			units[key] = Combatant.new(str(key),p,100,250)
 		else:
@@ -60,6 +62,11 @@ func on_peer_disconnected(key: String) -> void:
 func movement(p: Dictionary, axis: Vector2, tick: int) -> Vector2:
 	if not enabled or int(p["hp"]) <= 0:
 		return Vector2.ZERO
+	if source_preview:
+		var cc: SourceControl = p["source_control"]
+		cc.advance(SourceMana.tick_ms(tick))
+		if cc.rooted():
+			return Vector2.ZERO
 	if not axis.is_zero_approx():
 		if source_preview and not p["cast"].is_empty():
 			p["gcd"] = tick
@@ -74,13 +81,16 @@ func action(key: String, slot: int, tick: int) -> String:
 		return "MATCH_FINISHED"
 	return executor.action(players, key, slot, tick)
 
-func _damage(key: String, amount: int, source: String, tick: int) -> void:
+func _damage(key: String, amount: int, source: String, tick: int,spell_id: int = 0,proc_mask: int = 0) -> void:
 	if not enabled or book.ruleset=="SOURCE_LOCKED" or not units.has(key):
 		return
 	var unit: Combatant = units[key]
 	if not unit.alive():
 		return
 	var p: Dictionary = unit.state
+	if book.ruleset=="SOURCE_PREVIEW" and proc_mask!=0:
+		var cc: SourceControl = p["source_control"]
+		cc.damage_event(amount,spell_id,SourceMana.tick_ms(tick),true,true,proc_mask)
 	p["hp"] = Damage.remaining_health(int(p["hp"]), amount)
 	if unit.alive():
 		return
@@ -113,6 +123,8 @@ func step(tick: int) -> void:
 			continue
 		if source_preview:
 			# The separate explicit source-preview scheduler advances mana above.
+			var cc: SourceControl = p["source_control"]
+			cc.advance(SourceMana.tick_ms(tick))
 			var aura: SourceAura = p["source_auras"]
 			for event: Dictionary in aura.advance(tick):
 				executor.apply_periodic_event(players,str(key),event,tick)
@@ -153,3 +165,26 @@ func validated_melee_event(attacker: String,victim: String,event_mask: int,hit_m
 		return false
 	var attacker_aura: SourceAura = players[attacker]["source_auras"]
 	return attacker_aura.apply(victim,proc_id,book.definitions[proc_id],tick,executor.rng)
+
+# Internal seam for a fully validated hostile root hit; no client action/RPC.
+# Frost Nova AoE selection and full hit validation remain separate acceptance gates.
+func apply_validated_root(source: String,target: String,tick: int) -> int:
+	if not enabled or book.ruleset!="SOURCE_PREVIEW" or not executor.has_resolved_context() or not Target.enemy(players,source,target):
+		return 0
+	var cc: SourceControl = players[target]["source_control"]
+	return cc.apply(book.source_rules.cc_metadata[122],int(players[target]["max_hp"]),SourceMana.tick_ms(tick))
+
+func aura_view(key: String,tick: int) -> Array[Dictionary]:
+	if not source_preview or not players.has(key):
+		return []
+	var p: Dictionary = players[key]
+	var aura: SourceAura = p["source_auras"]
+	var cc: SourceControl = p["source_control"]
+	var names: Dictionary = {}
+	for row: Dictionary in book.source_rules.audited_catalog:
+		names[int(row["id"])]=str(row["name"])
+	if book.definitions.has(6136):
+		names[6136]=str(book.definitions[6136]["name"])
+	var rows: Array[Dictionary] = aura.view(tick,names)
+	rows.append_array(cc.view(tick,names))
+	return rows

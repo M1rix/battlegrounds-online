@@ -145,6 +145,14 @@ func snapshot(key: String) -> Dictionary:
 			"respawn":p["respawn"],"cast":int(p["cast"].get("id",0)), "cast_end":int(p["cast"].get("end",0)),
 			"gcd":p["gcd"],"slow":p["slow"],"kills":p["kills"],"deaths":p["deaths"],
 			"captures":p["captures"],"returns":p["returns"],"event":p["last_event"]})
+		if row["id"] in [result["self"],result["target"]]:
+			# Keys remain server-owned; only own/selected-target aura DTO is sent.
+			var actor_key: String = ""
+			for player_key: Variant in players:
+				if players[player_key]["name"]==row["id"]:
+					actor_key=str(player_key)
+					break
+			row["auras"]=combat.aura_view(actor_key,tick)
 		if row["id"] == result["self"]:
 			var cooldowns: Dictionary = {}
 			for slot: Variant in Book.SLOT_IDS:

@@ -34,6 +34,9 @@ func configure_resolved_preview(players: Dictionary,inputs: Dictionary,rolls: Ca
 	_test_rolls=rolls
 	return true
 
+func has_resolved_context() -> bool:
+	return book.ruleset=="SOURCE_PREVIEW" and _resolution!=null
+
 func _rolls() -> Dictionary:
 	if _test_rolls.is_valid():
 		return _test_rolls.call()
@@ -132,7 +135,7 @@ func _apply_source(players: Dictionary,source: String,target: String,spell_id: i
 				if result.get("status")!="HIT":
 					players[source]["last_event"]=str(result["status"])
 					return
-				damage.call(target,int(result["damage"]),source,tick)
+				damage.call(target,int(result["damage"]),source,tick,spell_id,0x00020000)
 			else:
 				damage.call(target,raw,source,tick)
 	if int(players[target]["hp"])>0:
@@ -155,4 +158,4 @@ func apply_periodic_event(players: Dictionary,target: String,event: Dictionary,t
 	last_resolution=result.duplicate(true)
 	last_resolution.merge({"spell":int(event["spell"]),"source":source,"target":target,"tick":tick,"periodic":true})
 	if result.get("status")=="HIT":
-		damage.call(target,int(result["damage"]),source,tick)
+		damage.call(target,int(result["damage"]),source,tick,int(event["spell"]),0x00080000)
