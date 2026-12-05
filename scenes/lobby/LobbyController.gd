@@ -371,7 +371,7 @@ func _refresh() -> void:
 	_register_button.disabled = busy
 	var profile: Dictionary = PlayerProfile.snapshot()
 	if authenticated:
-		_header.text = "%s  |  Recruit  •  Rating %s  •  Honor %s  •  Gold %s" % [
+		_header.text = "%s  |  Rating %s  •  Honor %s  •  Gold %s" % [
 			profile.get("username", ""), profile.get("rating", 0), profile.get("honor", 0), profile.get("gold", 0)]
 		_hero_label.text = "%s • %s Mage • Lv. %s" % [profile.get("username", ""), "Human" if _team() == 1 else "Undead", profile.get("level", 10)]
 		_profile_line.text = "%s\n%s • Маг\nУровень %s" % [profile.get("username", ""), "Альянс" if _team() == 1 else "Орда", profile.get("level", 10)]

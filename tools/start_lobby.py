@@ -1,5 +1,6 @@
 """Windows/native development composition root. No secrets printed or committed."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -24,6 +25,8 @@ def configuration():
         raise ValueError("Invalid .env.m02; retain existing DB password for existing volume")
     return values
 
+COMBAT_SHA = 'f367640cad549ba81348e1776589b74c7af8d55fad894dabcd1e7f19366a32e4'
+
 def require_catalog(root):
     try:
         server = json.loads((root/"data/generated/server/manifest.json").read_text(encoding="utf-8"))
@@ -32,8 +35,11 @@ def require_catalog(root):
             raise ValueError("stale data")
         if not (root/"data/generated/server/catalog.json").is_file() or not (root/"data/generated/client/catalog.json").is_file():
             raise ValueError("missing data")
+        rules=(root/"data/generated/server/combat.json").read_bytes()
+        if hashlib.sha256(rules).hexdigest()!=COMBAT_SHA:
+            raise ValueError("unverified combat rules")
     except (OSError,ValueError,KeyError,TypeError):
-        raise ValueError("M04 requires regenerated server/client catalogs (importer 1.2.0). Run setup-data.bat first.") from None
+        raise ValueError("Source-only mode requires pinned combat.json and regenerated client/server catalogs. Run setup-data.bat first.") from None
 
 def main():
     p=argparse.ArgumentParser()

@@ -65,7 +65,7 @@ jobs:
           python - <<'PY'
           from pathlib import Path
           pck=Path('build/web/index.pck').read_bytes()
-          for marker in (b'server/lobby/LobbyHost',b'server/lobby/LobbyState',b'server/match/ArenaSession',b'server/match/MatchRegistry',b'server/match/CTFSession',b'server/match/SpellBook',b'server/match/FlagState',b'server/combat/CombatEngine',b'server/combat/SpellExecutor',b'server/combat/Combatant',b'server/persistence/',b'ci-local-password',b'ci-only-test-adapter-token'):
+          for marker in (b'server/lobby/LobbyHost',b'server/lobby/LobbyState',b'server/match/ArenaSession',b'server/match/MatchRegistry',b'server/match/CTFSession',b'server/match/SpellBook',b'server/match/FlagState',b'server/combat/CombatEngine',b'server/combat/SpellExecutor',b'server/combat/Combatant',b'server/combat/SourceRules',b'server/combat/SourceAuraState',b'combat.json',b'server/persistence/',b'ci-local-password',b'ci-only-test-adapter-token'):
               assert marker not in pck, marker
           print('M02_CLIENT_BOUNDARY_PASS')
           PY
@@ -81,10 +81,18 @@ jobs:
           set -o pipefail
           python tests/m04_browser.py | tee artifacts/m04-result.log
           grep -q M04_WEB_E2E_PASS artifacts/m04-result.log
+      - name: Real catalog strict source policy (two WASM clients)
+        run: |
+          set -o pipefail
+          python -m tools.import_data.setup
+          .tools/godot --headless --path . --export-release Web build/web/index.html 2>&1 | tee artifacts/source-export.log
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' artifacts/source-export.log; then exit 1; fi
+          python tests/source_policy_browser.py | tee artifacts/source-result.log
+          grep -q SOURCE_POLICY_WEB_E2E_PASS artifacts/source-result.log
       - name: Print runner-local logs
         if: always()
         run: |
-          for f in artifacts/m02-*.log artifacts/m03-*.log artifacts/m04-*.log; do [ -f "$f" ] && { echo "--- $f"; tail -n 50 "$f"; }; done
+          for f in artifacts/m02-*.log artifacts/m03-*.log artifacts/m04-*.log artifacts/source-*.log; do [ -f "$f" ] && { echo "--- $f"; tail -n 50 "$f"; }; done
           true
 
   windows-lobby:

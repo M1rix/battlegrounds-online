@@ -47,7 +47,7 @@ def wait_log(proc,name,marker):
         time.sleep(.2)
     raise RuntimeError(f"{name}: missing {marker}")
 
-def start_stack(suffix):
+def start_stack(suffix,fixture=True):
     adapter=start("m02-adapter-"+suffix,[sys.executable,"-u","server/persistence/adapter.py"])
     wait_log(adapter,"m02-adapter-"+suffix,"M02_ADAPTER_READY")
     deadline=time.monotonic()+20
@@ -60,7 +60,7 @@ def start_stack(suffix):
             if time.monotonic()>deadline:
                 raise
             time.sleep(.2)
-    server=start("m02-server-"+suffix,[GODOT,"--headless","--path",".","--","--lobby-server","--dev-fixture"])
+    server=start("m02-server-"+suffix,[GODOT,"--headless","--path",".","--","--lobby-server"]+(["--dev-fixture"] if fixture else []))
     wait_log(server,"m02-server-"+suffix,"M02_SERVER_READY")
     return adapter,server
 
