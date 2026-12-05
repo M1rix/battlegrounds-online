@@ -178,7 +178,8 @@ func _build() -> void:
 	for slots: int in [1, 2, 5, 10]:
 		_capacity.add_item("%dv%d" % [slots, slots], slots)
 	actions.add_child(_capacity)
-	_button(actions, "Создать БГ", _create)
+	_button(actions, "CTF", _create.bind("CTF"))
+	_button(actions, "Practice", _create.bind("PRACTICE"))
 	_button(actions, "В бой!", _join)
 	_button(actions, "Ready", _toggle_ready)
 	_button(actions, "Старт арены", func() -> void: LobbySession.send("start"))
@@ -253,8 +254,8 @@ func _auth(mode: String) -> void:
 func _team() -> int:
 	return 1 if int(PlayerProfile.snapshot().get("race_id", 1)) == 1 else 2
 
-func _create() -> void:
-	LobbySession.send("create", "", _team(), _capacity.get_selected_id())
+func _create(mode: String) -> void:
+	LobbySession.send("create", "", _team(), _capacity.get_selected_id(), mode)
 
 func _join() -> void:
 	LobbySession.send("join", _selected, _team())
@@ -302,7 +303,7 @@ func _refresh() -> void:
 		for room: Variant in rooms:
 			var id: String = str(room["id"])
 			_room_list.add_item("%s  |  Alliance %s/%s  •  Horde %s/%s  |  %s" % [
-				id, room["alliance"], room["capacity"], room["horde"], room["capacity"], "IN MATCH" if not str(room.get("match", "")).is_empty() else ("READY" if room["ready"] else "WAITING")])
+				id + " " + str(room.get("mode", "PRACTICE")), room["alliance"], room["capacity"], room["horde"], room["capacity"], "IN MATCH" if not str(room.get("match", "")).is_empty() else ("READY" if room["ready"] else "WAITING")])
 			var index: int = _room_list.item_count - 1
 			_room_list.set_item_metadata(index, id)
 			if id == _selected:
@@ -341,7 +342,7 @@ func _update_details() -> void:
 func _update_chat() -> void:
 	_chat_input.editable = _channel != "news"
 	if _channel == "news":
-		_chat_view.text = "M03 • Тестовая арена\nCTF и бой: M04–M05."
+		_chat_view.text = "M04 • CTF: три захвата флага\nPractice: тренировка движения."
 		return
 	var snapshot: Dictionary = LobbySession.view()["snapshot"]
 	var channels: Dictionary = snapshot.get("chat", {})

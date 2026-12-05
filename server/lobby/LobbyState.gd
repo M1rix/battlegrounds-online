@@ -122,9 +122,11 @@ func apply(key: String, seq: int, op: String, room_id: String, team: int, value:
 				return "ROOM_LIMIT"
 			if value not in [1, 2, 5, 10] or team != _team(entry):
 				return "INVALID_TEAM_OR_CAPACITY"
+			if message not in ["", "PRACTICE", "CTF"]:
+				return "INVALID_MODE"
 			var id: String = "battle-%d" % _next_room
 			_next_room += 1
-			rooms[id] = {"id": id, "capacity": value, "members": [key]}
+			rooms[id] = {"id": id, "capacity": value, "members": [key], "mode": "CTF" if message == "CTF" else "PRACTICE"}
 			entry["room"] = id
 			entry["ready"] = false
 			return "OK"
@@ -164,7 +166,7 @@ func apply(key: String, seq: int, op: String, room_id: String, team: int, value:
 			return "OK"
 		"start":
 			return can_start(key)
-		"target", "action":
+		"target", "action", "interact":
 			return "OK" if not str(entry["room"]).is_empty() and not str(rooms[entry["room"]].get("match", "")).is_empty() else "NOT_IN_MATCH"
 		"chat":
 			if room_id not in ["general", "lfg"]:
@@ -204,11 +206,17 @@ func view(key: String) -> Dictionary:
 			var ready: bool = bool(other["ready"]) and online
 			all_ready = all_ready and ready
 			members.append({"name": str(other["profile"]["username"]), "team": team, "ready": ready, "online": online})
-		battles.append({"id": str(id), "map_id": 489, "mode": "CTF", "capacity": int(room["capacity"]),
+		battles.append({"id": str(id), "map_id": 489, "mode": str(room.get("mode", "PRACTICE")), "capacity": int(room["capacity"]),
 			"alliance": a, "horde": h, "ready": all_ready and a > 0 and h > 0, "members": members,
 			"match": str(room.get("match", ""))})
 	return {"profile": entry["profile"].duplicate(true), "room": str(entry["room"]), "ready": bool(entry["ready"]),
 		"rooms": battles, "chat": chat.duplicate(true), "match": str(rooms.get(entry["room"], {}).get("match", ""))}
+
+func close_room(id: String) -> void:
+	if not rooms.has(id):
+		return
+	for member: Variant in rooms[id]["members"].duplicate():
+		_release(str(member))
 
 func can_start(key: String) -> String:
 	var room_id: String = str(accounts[key]["room"])

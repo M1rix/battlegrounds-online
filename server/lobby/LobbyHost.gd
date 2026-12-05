@@ -12,11 +12,17 @@ var _expected_content: String = ""
 var _pending: Dictionary = {}
 var _crypto: Crypto = Crypto.new()
 
-func configure(content: String) -> Error:
+func configure(content: String, fixture: bool) -> Error:
 	_expected_content = content
 	_adapter_token = OS.get_environment("LOBBY_ADAPTER_TOKEN")
 	if _adapter_token.length() < 32 or content.length() != 64:
 		return ERR_UNCONFIGURED
+	if fixture:
+		_matches.book.load_fixture()
+	else:
+		var loaded: Error = _matches.book.load_real(content)
+		if loaded != OK:
+			return loaded
 	return OK
 
 func peer_joined(peer: int) -> void:
@@ -145,17 +151,19 @@ func command(peer: int, seq: int, op: String, room: String, team: int, value: in
 	if code == "OK":
 		if op == "start":
 			_matches.start(_state.rooms[_state.accounts[key]["room"]], _state.accounts)
-		elif op in ["target", "action"]:
+		elif op in ["target", "action", "interact"]:
 			var arena: Arena = _matches.for_account(key, _state.accounts)
 			if arena == null:
 				code = "NOT_IN_MATCH"
 			elif op == "target":
 				code = arena.select_target(key, room, value == 1)
+			elif op == "action":
+				code = arena.action(key, value)
 			else:
-				code = "ACTION_NOT_IMPLEMENTED" if value >= 1 and value <= 9 else "INVALID_ACTION"
+				code = arena.interact(key)
 	LobbySession.send_result(peer, seq, code)
 	if code == "OK":
-		if op == "target":
+		if op in ["target", "action", "interact"]:
 			pass # Match snapshot carries selection, not lobby broadcast.
 		elif op == "list":
 			LobbySession.send_snapshot(peer, _state.view(key))
@@ -191,12 +199,20 @@ func input_frame(peer: int, match_id: String, seq: int, x: float, z: float, yaw:
 			LobbySession.kick(peer)
 
 func _physics_process(_delta: float) -> void:
+	var closed: Array[String] = []
 	for room_id: Variant in _matches.matches:
 		var arena: Arena = _matches.matches[room_id]
 		arena.step()
+		if arena.should_close():
+			closed.append(str(room_id))
+			continue
 		if arena.tick % 2 != 0:
 			continue
 		for key: Variant in arena.players:
 			var peer: int = int(arena.players[key]["peer"])
 			if peer != 0:
 				LobbySession.send_match_snapshot(peer, arena.snapshot(str(key)))
+	for room_id: String in closed:
+		_state.close_room(room_id)
+	if not closed.is_empty():
+		_broadcast()

@@ -2,7 +2,7 @@ extends Node
 ## Versioned fixed RPC interface. The server implementation is loaded only in native server mode.
 signal changed
 signal match_changed(snapshot: Dictionary)
-const PROTOCOL: int = 3
+const PROTOCOL: int = 4
 const PORT: int = 9081
 const AUTHORITY: int = 1
 var _transport: WebSocketMultiplayerPeer
@@ -36,7 +36,7 @@ func start_server(allow_fixture: bool) -> Error:
 		return ERR_UNAVAILABLE
 	_host = implementation.new() as Node
 	add_child(_host)
-	var configured: Error = _host.call("configure", DBCManager.content_version())
+	var configured: Error = _host.call("configure", DBCManager.content_version(), allow_fixture and not DBCManager.get_definition("maps", 900001).is_empty())
 	if configured != OK:
 		_host.queue_free()
 		return configured

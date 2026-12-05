@@ -71,9 +71,21 @@ func step() -> void:
 		if int(p["peer"]) == 0 or queue.is_empty():
 			continue
 		var frame: Dictionary = queue.pop_front()
-		p["position"] = Rules.step(p["position"], frame["axis"], float(frame["yaw"]))
-		p["yaw"] = frame["yaw"]
+		_move_player(p, frame)
 		p["ack"] = frame["seq"]
+
+func _move_player(p: Dictionary, frame: Dictionary) -> void:
+	p["position"] = Rules.step(p["position"], frame["axis"], float(frame["yaw"]))
+	p["yaw"] = frame["yaw"]
+
+func action(_key: String, slot: int) -> String:
+	return "ACTION_NOT_IMPLEMENTED" if slot >= 1 and slot <= 9 else "INVALID_ACTION"
+
+func interact(_key: String) -> String:
+	return "NOT_CTF"
+
+func should_close() -> bool:
+	return false
 
 func _enemy(key: String, other: String) -> bool:
 	return players.has(key) and players.has(other) and key != other and int(players[other]["peer"]) != 0 and int(players[key]["team"]) != int(players[other]["team"])

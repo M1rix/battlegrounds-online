@@ -1,5 +1,8 @@
 extends RefCounted
 const Arena = preload("res://server/match/ArenaSession.gd")
+const CTF = preload("res://server/match/CTFSession.gd")
+const Book = preload("res://server/match/SpellBook.gd")
+var book: Book = Book.new()
 var matches: Dictionary = {}
 var _next_match: int = 1
 
@@ -9,7 +12,10 @@ func start(room: Dictionary, accounts: Dictionary) -> void:
 		return
 	var id: String = "arena-%d" % _next_match
 	_next_match += 1
-	matches[room_id] = Arena.new(id, room["members"], accounts)
+	if room.get("mode", "PRACTICE") == "CTF":
+		matches[room_id] = CTF.new(id, room["members"], accounts, book)
+	else:
+		matches[room_id] = Arena.new(id, room["members"], accounts)
 	room["match"] = id
 
 func synchronize(rooms: Dictionary, accounts: Dictionary) -> void:
