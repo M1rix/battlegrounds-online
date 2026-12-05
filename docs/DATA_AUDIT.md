@@ -15,3 +15,6 @@ M01: use binary DBC from source, extract minimal normalized data; verify build a
 
 ## Rights checklist
 Source provenance and redistribution permission UNKNOWN. No license file found; public repo is not a license. Blizzard client data/visual redistribution NOT cleared. Tool licenses and TrinityCore implementation license obligations require review. No raw DBC or third-party art committed in this project. M00 inventory uses metadata only plus Map.dbc inspection without redistribution.
+
+## M01 update (2026-12-05)
+23 enUS WDBC tables parsed, seven pinned historical core version sentinels passed. Full other-locale validation remains deferred. TDB 335.21081 official base SQL acquired and checked against DBC; see [M01.md](M01.md) for exact revision, hashes and CI logs. No raw/derived source data committed. Original map/hero/rig/equipment/icon assets still missing; rights not cleared.

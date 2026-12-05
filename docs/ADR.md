@@ -23,4 +23,4 @@ ADR-001 implementation pin: 4.3-stable + matching official templates. ADR-002/00
 No GitHub Actions Artifacts: no upload/download. CI logs and exit codes, runner-local outputs only.
 
 ## M01 implementation
-Offline Python stdlib WDBC importer, typed lazy GDScript catalog facade, separate client/server packs, synthetic web smoke and actual native data smoke. Generated data is not committed. Rights/build provenance and SQL rows pending. Candidate Mage scope is provisional.
+Offline Python stdlib WDBC importer, typed lazy GDScript catalog facade, separate client/server packs, synthetic web smoke and actual native data smoke. Generated data is not committed. M01 technical catalog verified against pinned DBC and TDB 335.21081 base rows; exact client provenance and post-release SQL update chain not established. Candidate dev scope Human/Undead Mage level 10, rank-one spells 116/133/168/2136, item 35, no talent allocation for first slice. Not final gameplay approval; no executable spell or equippable item enabled yet.

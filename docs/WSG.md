@@ -22,3 +22,5 @@ WarsongGulch.glb with validated collision meshes (-col or explicit generated Sta
 
 ## M01 historical reference audit
 Pinned [core 0a2fca1aed4f2926c73f906769ff92918f7e2dbd](https://github.com/TrinityCore/TrinityCore/tree/0a2fca1aed4f2926c73f906769ff92918f7e2dbd), BattlegroundWS.h/.cpp. Verified: 3 captures, 23 s capture reset, 10 s dropped return, 25 min active (27 min elapsed includes preparation); 0:0 draw, equal nonzero score last capturing team wins, otherwise higher score. Both flags held: Focused Assault 10 min (46392), Brutal Assault 15 min (46393). No code copied. Graveyard wave, disconnect parity and SQL capacity still to validate.
+
+M01 SQL base battleground_template ID 2 verified: minimum 5 and maximum 10 players per team; levels 10–80. Technical 1v1/2v2 sessions are explicit development overrides, not original queue limits.
