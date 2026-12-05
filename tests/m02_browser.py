@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import ssl
 import sys
 import time
 from urllib.request import urlopen, Request
@@ -128,6 +129,12 @@ def main():
         assert exc.code==403
     proxy=start("m02-nginx",["nginx","-c",str(ROOT/"deploy/nginx-smoke.conf"),"-g","daemon off;"])
     time.sleep(.5)
+    try:
+        urlopen(Request("https://127.0.0.1:8443/lobby", headers={"Origin":"https://wrong.example"}), context=ssl._create_unverified_context(), timeout=3)
+        raise AssertionError("Untrusted origin accepted")
+    except HTTPError as exc:
+        assert exc.code==403
+    print("M02_ORIGIN_GATE_PASS",flush=True)
     with sync_playwright() as p:
         browser=p.chromium.launch(args=["--ignore-certificate-errors","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"])
         ca,a,sa=page_for(browser)

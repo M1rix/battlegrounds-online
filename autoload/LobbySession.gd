@@ -60,7 +60,9 @@ func _url() -> String:
 	if OS.has_feature("web"):
 		var host: String = str(JavaScriptBridge.eval("window.location.host"))
 		var scheme: String = str(JavaScriptBridge.eval("window.location.protocol"))
-		return ("wss://" if scheme == "https:" else "ws://") + host + "/lobby"
+		if scheme != "https:":
+			return ""
+		return "wss://" + host + "/lobby"
 	return "ws://127.0.0.1:9081"
 
 func authenticate(mode: String, username: String, password: String, race: int, content_override: String = "") -> void:
@@ -68,6 +70,11 @@ func authenticate(mode: String, username: String, password: String, race: int, c
 		return
 	if DBCManager.content_version().is_empty():
 		_status = "DATA_MISSING"
+		changed.emit()
+		return
+	var url: String = _url()
+	if url.is_empty():
+		_status = "INSECURE_TRANSPORT"
 		changed.emit()
 		return
 	var content: String = DBCManager.content_version() if content_override.is_empty() else content_override
@@ -81,7 +88,7 @@ func authenticate(mode: String, username: String, password: String, race: int, c
 		return
 	_close_transport()
 	_transport = _new_transport()
-	var result: Error = _transport.create_client(_url())
+	var result: Error = _transport.create_client(url)
 	if result != OK:
 		_pending.clear()
 		_status = "CONNECTION_FAILED"
