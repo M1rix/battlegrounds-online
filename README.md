@@ -1,8 +1,8 @@
 # Battlegrounds Online
 
-Godot 4.3-stable / typed GDScript / Compatibility / Web-first session-based PvP inspired by WotLK 3.3.5a and classic Tanki Online.
+Godot 4.3-stable / typed GDScript / Compatibility / Web-first session-based PvP with WoW WotLK 3.3.5a UI/UX.
 
-M00 and M01 accepted. M02 ACCEPTED (CI + Windows owner 12/12 PASS); see [M02 evidence and status](docs/M02.md). M03 ACCEPTED (CI + Windows owner 13/13 PASS); see [M03 evidence](docs/M03.md). M04 ACCEPTED (CI + Windows owner 18/18 PASS); [evidence](docs/M04.md). M05 READY. Full combat/production release not complete.
+M00 and M01 accepted. M02 ACCEPTED (CI + Windows owner 12/12 PASS); see [M02 evidence and status](docs/M02.md). M03 ACCEPTED (CI + Windows owner 13/13 PASS); see [M03 evidence](docs/M03.md). M04 ACCEPTED (CI + Windows owner 18/18 PASS); [evidence](docs/M04.md). M05 READY. Full combat/production release not complete. Owner requires all screens to follow [WoW UI/UX](docs/UI_UX.md).
 
 ## Local Windows development (CMD)
 

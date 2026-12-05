@@ -35,3 +35,6 @@ Shared fixed-step XZ motor rather than engine physics replay: deterministic and 
 
 ## M04 decisions
 Preserve Practice mode and use CTFSession specialization; explicit mode on create. Server-only catalog pin pair (client unchanged, server importer 1.2.0 adds ManaCostPct and ManaCostPerLevel); protocol v4. Prototype HP/mana/damage/effects documented in COMBAT.md; spell timings and range/cost metadata use real DBC. Unsupported Frost Armor fails closed. Explicit interaction key F, own flag prerequisite, death/disconnect drop, verified 10/23/1500s reference timings, simplified immediate active and 10s respawn; 15s result cleanup. No reward/ledger changes. Extract combat domain before adding complex auras/stats. Owner manual acceptance remains pending.
+
+## ADR-011 — REQUIRED (owner 2026-12-05): WoW UI/UX everywhere
+Supersedes Tanki Online visual lobby reference in SoT/PRODUCT; room/session flow retained, not Tanki styling. Use shared original WoW-inspired theme and reusable unit frames, resource bars, action slots and PvP windows. No protected game art without rights, no fabricated live UI data. Existing M00–M04 functional acceptance historical and unchanged; visual re-acceptance separate from functional acceptance. All future milestones include the [UI_UX.md](UI_UX.md) gate.

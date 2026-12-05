@@ -17,3 +17,6 @@ Shared motor/arena/prediction tests (60 checks on Windows/Linux). Actual browser
 
 ## M04 verification
 50 deterministic CTF/combat checks, native Windows/Linux, real server catalog/cast gate with normalized DBC mana percentages and matching cross-platform SHA-256. Full Chromium WASM two-client CTF scenario with synthetic fixture data; real F input, normal movement and command RPCs, no injected match state. End-to-end proof separately from unit gates; result screen shown on both clients and auto cleanup required. No GitHub Actions Artifacts. See M04.md for actual evidence.
+
+## REQUIRED UI/UX regression gate
+Every new screen follows WoW WotLK composition and interactions (UI_UX.md); verify logical viewport 960×540 and desktop aspect ratios, real click/key navigation, resource/target/action visibility, minimap/objectives, chat focus, dialogs, disabled unavailable content, no input regression or invented state. Visual owner acceptance separate from functional CI, no screenshots transferred as Actions Artifacts.

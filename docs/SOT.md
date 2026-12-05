@@ -1,9 +1,9 @@
 # Source of Truth — Battlegrounds Online
 
-Версия: 0.1.13 | Дата: 2026-12-05 | Статус: M00 ACCEPTED; M01 ACCEPTED; M02 ACCEPTED (CI + Windows manual 12/12 PASS); M03 ACCEPTED (CI + Windows manual 13/13 PASS); M04 ACCEPTED (CI + Windows manual 18/18 PASS); M05 READY.
+Версия: 0.1.14 | Дата: 2026-12-05 | Статус: M00 ACCEPTED; M01 ACCEPTED; M02 ACCEPTED (CI + Windows manual 12/12 PASS); M03 ACCEPTED (CI + Windows manual 13/13 PASS); M04 ACCEPTED (CI + Windows manual 18/18 PASS); M05 READY.
 
 ## 1. Цель
-Самостоятельная session-based 3D PvP-игра: лобби в духе классического Tanki Online, таргетная боевая система WoW WotLK 3.3.5a (build 12340), без открытого мира, PvE и танковой физики. Не FPS: основа боя — выбор цели, позиционирование, способности, контроль и экипировка. Web-first; позднее Windows/macOS/Linux.
+Самостоятельная session-based 3D PvP-игра: единый UI/UX и таргетная боевая система по референсу WoW WotLK 3.3.5a (build 12340), без открытого мира, PvE и танковой физики. Не FPS: основа боя — выбор цели, позиционирование, способности, контроль и экипировка. Web-first; позднее Windows/macOS/Linux.
 
 ## 2. Статус и нормативность
 - REQUIRED: требования владельца проекта и инварианты безопасности; обязательны.
@@ -19,6 +19,14 @@
 4. Экипировка, сокеты, чарки и таланты основаны на проверенных ID build 12340. Honor/Gold и инвентарь сохраняются сервером.
 5. Godot 4.3+, GDScript с явными типами, Compatibility/WebGL 2.0, WASM без потоков на клиенте. Точная версия движка и export templates фиксируются M00. Десктоп использует тот же gameplay contract.
 
+## 3.1. REQUIRED: единый WoW WotLK UI/UX
+Решение владельца 2026-12-05: **весь клиент** (login/character selection, lobby/PvP, character/equipment, shop, talents/professions, match HUD, chat, overlays, tooltips, results, settings/errors) использует визуальную и интерактивную систему WoW WotLK 3.3.5a. Это заменяет прежний Tanki Online UI-референс. Не вводить независимый SaaS/dashboard/mobile стиль.
+- Знакомая композиция: верхние левые unit frames player/target с HP/resource, верхний правый minimap, верхний центр CTF objective/timer, нижний левый чат, нижний центр action bar с иконками, хоткеями, GCD/cast/cooldown feedback. Модальные окна, предметные слоты и меню по аналогии с WoW; фокус, Escape, tooltips, RMB/Tab/WASD остаются предсказуемыми.
+- Login и lobby адаптированы под session-based игру: окно PvP/Battlegrounds, character panel, chat; create/join/ready остаются функциональными расширениями, не выдавать их за оригинальную механику WoW.
+- Собственные графические ресурсы до подтверждения прав: тёмный камень/металл, золотистая окантовка, красно-золотые кнопки, цветовые коды ресурсов/фракций, читаемые шрифты. Не копировать защищённые текстуры, логотипы или иконки без права использования.
+- UI отражает server read model; неизвестные значения не имитируются. Нереализованные подсистемы явно disabled/marked. Каждый будущий milestone обязан пройти UX acceptance на соответствующих экранах; отсутствие ассетов/механик отмечать как gap, не как визуальную идентичность.
+- Минимум 960×540 logical viewport; тестировать Web и Windows, отсутствие пересечений с игровым вводом, чат блокирует hotkeys, не ухудшать доступность/читабельность. Подробный контракт [UI_UX.md](UI_UX.md).
+
 ## 4. Scope / release gates
 PROPOSED: M00–M04 — технический vertical slice с оригинальными placeholder-ассетами, двумя живыми игроками, минимумом проверенных способностей; затем M05–M09 — MVP с полной петлёй lobby → match → reward → equip → match. Целевая вместимость WSG — до 10v10 (проверить по reference); закрытый тест возможен 1v1/2v2, не выдавать за полноценный WSG. Не обещать все 10 классов, все таланты, предметы и формулы на первом релизе. Конкретный class/race/spec, набор spell/item ID, reward rules, стартовые валюты и правила рейтинга TBD после аудита, не выдумывать. Публичный релиз блокируется правами на ассеты/данные.
 
@@ -26,6 +34,7 @@ PROPOSED: M00–M04 — технический vertical slice с оригина�
 | Документ | Ответственность |
 |---|---|
 | [PRODUCT.md](PRODUCT.md) | UX, player journey и продуктовый scope |
+| [UI_UX.md](UI_UX.md) | обязательный WoW UI/UX контракт и текущий визуальный аудит |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | модули, границы доверия, persistence и runtime |
 | [NETWORK.md](NETWORK.md) | multiplayer, команды, репликация и reconnect |
 | [COMBAT.md](COMBAT.md) | бой, stats, способности, экипировка |
