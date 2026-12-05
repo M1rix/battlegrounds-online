@@ -18,6 +18,10 @@ func _initialize() -> void:
 		printerr("M05_SOURCE_LOAD_FAIL")
 		quit(1)
 		return
+	check(is_equal_approx(float(data.profiles[1]["base_spell_crit_pct"]),5.000700149685144),"Human source crit")
+	check(is_equal_approx(float(data.profiles[5]["base_spell_crit_pct"]),4.773300141096115),"Undead source crit")
+	check(is_equal_approx(float(data.profiles[1]["base_spirit_mana_per_second"])*1.406,7.3025388158708795),"Human source regen")
+	check(is_equal_approx(float(data.profiles[5]["base_spirit_mana_per_second"])*1.406,8.1404379866557),"Undead source regen")
 	check(data.profiles[1]["max_hp"]==187 and data.profiles[1]["max_mana"]==456,"Human")
 	check(data.profiles[5]["max_hp"]==197 and data.profiles[5]["max_mana"]==426,"Undead")
 	check(data.spells[116]["cost"]==11 and data.spells[133]["cost"]==15 and data.spells[168]["cost"]==47 and data.spells[2136]["cost"]==41,"mana")

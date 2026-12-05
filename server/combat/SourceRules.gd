@@ -7,10 +7,15 @@ const SIGNATURES: Dictionary = {
 	116:[[6,33],[2,0],[6,118]],133:[[2,0],[6,3]],
 	168:[[6,22],[6,42]],2136:[[2,0]],6136:[[6,33],[6,138],[6,118]]
 }
+const Coefficients = preload("res://server/combat/CombatCoefficients.gd")
+var coefficients: Coefficients
 var profiles: Dictionary = {}
 var spells: Dictionary = {}
 
 func load_pinned() -> Error:
+	profiles.clear()
+	spells.clear()
+	coefficients = null
 	var file: FileAccess = FileAccess.open("res://data/generated/server/combat.json",FileAccess.READ)
 	if file == null or file.get_length() > 128*1024:
 		return ERR_FILE_NOT_FOUND
@@ -54,6 +59,17 @@ func load_pinned() -> Error:
 			"self":id==168,"interrupt_flags":int(row["interrupt"])}
 	if next_profiles.size()!=2 or next_spells.size()!=SIGNATURES.size():
 		return ERR_INVALID_DATA
+	var gt: Coefficients = Coefficients.new()
+	var loaded: Error = gt.load_pinned()
+	if loaded!=OK:
+		return loaded
+	for row: Variant in sql["player_levelstats"]:
+		var profile: Dictionary = next_profiles[int(row["race"])]
+		profile["intellect"] = int(row["inte"])
+		profile["spirit"] = int(row["spi"])
+		profile["base_spell_crit_pct"] = gt.spell_crit_pct(int(row["inte"]))
+		profile["base_spirit_mana_per_second"] = gt.spirit_mana_per_second(int(row["inte"]),int(row["spi"]))
+	coefficients=gt
 	profiles=next_profiles
 	spells=next_spells
 	return OK

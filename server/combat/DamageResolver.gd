@@ -1,5 +1,5 @@
 extends RefCounted
-## Raw effect calculation only, not final spell hit/damage mitigation.
+## Source formula primitives. A complete combat context and rule acceptance are still required.
 ## SpellEffectInfo::CalcValue, pinned TrinityCore SpellInfo.cpp:398–438.
 static func effect_bounds(effect: Dictionary, level: int, base_level: int, spell_level: int, max_level: int) -> Vector2i:
 	var adjusted: int = level
@@ -18,3 +18,79 @@ static func roll_effect(bounds: Vector2i, rng: RandomNumberGenerator) -> int:
 
 static func remaining_health(hp: int, amount: int) -> int:
 	return maxi(0, hp - maxi(0, amount))
+
+# WorldObject::MagicSpellHitResult, Object.cpp:2452ff. Integer percentage
+# modifiers precede the attacker's fractional spell-hit modifier.
+static func magic_hit_bp(caster_level: int,target_level: int,target_player: bool,integer_mod: int,attacker_hit_pct: float) -> int:
+	var diff: int = target_level-caster_level
+	var base: int = 96-diff if diff<3 else 94-(diff-2)*(7 if target_player else 11)
+	return clampi((base+integer_mod)*100+int(attacker_hit_pct*100.0),0,10000)
+
+# Single shared roll for miss / mechanic-debuff-binary resist / deflect.
+# Callers must establish all immunity, positivity, reflect and facing rules first.
+static func magic_hit_roll(hit_bp: int,resist_bp: int,deflect_bp: int,roll: int) -> String:
+	assert(roll>=0 and roll<10000)
+	var threshold: int = 10000-clampi(hit_bp,0,10000)
+	if roll<threshold:
+		return "MISS"
+	threshold+=maxi(0,resist_bp)
+	if roll<threshold:
+		return "RESIST"
+	threshold+=maxi(0,deflect_bp)
+	if roll<threshold:
+		return "DEFLECT"
+	return "HIT"
+
+# Unit::CalculateSpellpowerCoefficientLevelPenalty, Unit.cpp:2296.
+static func spellpower_level_penalty(level: int,spell_max_level: int) -> float:
+	if spell_max_level==0 or level<spell_max_level:
+		return 1.0
+	return clampf((22.0+float(spell_max_level-level))/20.0,0.0,1.0)
+
+# Unit::SpellDamageBonusDone, Unit.cpp:6518ff. No AP contribution, no
+# scripted/percentage/spellmod modifiers here; coefficient supplied by audited caller.
+static func spellpower_damage(raw_damage: int,advertised_benefit: int,coefficient: float,level: int,spell_max_level: int,stacks: int) -> int:
+	assert(coefficient>=0.0 and stacks>=1)
+	return maxi(0,raw_damage+int(float(advertised_benefit)*coefficient*spellpower_level_penalty(level,spell_max_level)*float(stacks)))
+
+# Unit::SpellCriticalDamageBonus, Unit.cpp:7230ff, unmodified magical hit.
+static func unmodified_magic_crit(damage: int) -> int:
+	assert(damage>=0)
+	return damage+floori(float(damage)/2.0)
+
+# Unit::CalculateAverageResistReduction, Unit.cpp:1710ff.
+# No resistance modifiers assumed: caller passes effective resistance after penetration.
+static func average_resist(effective_resistance: float,caster_level: int,target_level: int,binary: bool) -> float:
+	assert(caster_level>0 and target_level>0)
+	var resistance: float = maxf(0.0,effective_resistance)
+	if not binary:
+		resistance+=maxf(0.0,float(target_level-caster_level)*5.0)
+	var constant: float = 510.0 if target_level==83 else float(target_level)*5.0
+	return resistance/(resistance+constant)
+
+# Unit::CalcSpellResistedDamage, Unit.cpp:1639ff. Eleven outcomes 0..100%.
+static func resist_probabilities(average: float) -> PackedFloat64Array:
+	assert(average>=0.0 and average<=1.0)
+	var p: PackedFloat64Array = PackedFloat64Array()
+	p.resize(11)
+	if average<=0.1:
+		p[0]=1.0-7.5*average
+		p[1]=5.0*average
+		p[2]=2.5*average
+	else:
+		for i: int in range(11):
+			p[i]=maxf(0.5-2.5*absf(0.1*float(i)-average),0.0)
+	return p
+
+static func resisted_damage(damage: int,average: float,roll: float,ignored_pct: int) -> int:
+	assert(damage>=0 and roll>=0.0 and roll<1.0)
+	var probabilities: PackedFloat64Array = resist_probabilities(average)
+	var cumulative: float = 0.0
+	# Last outcome is bounded at full resist for floating-point roundoff.
+	var bucket: int = 10
+	for i: int in range(probabilities.size()):
+		cumulative+=probabilities[i]
+		if roll<cumulative:
+			bucket=i
+			break
+	return clampi(int(float(damage)*float(bucket)/10.0*float(100-mini(ignored_pct,100))/100.0),0,damage)
