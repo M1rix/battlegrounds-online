@@ -29,6 +29,9 @@ var _test_axis: Vector2 = Vector2.ZERO
 var _test_override: bool = false
 var _test_elapsed: float = 0.0
 var _input_suppressed: bool = false
+var _pick_pending: bool = false
+var _pick_screen: Vector2 = Vector2.ZERO
+var _last_pick: String = ""
 
 func _ready() -> void:
 	_match_id = str(LobbySession.view()["snapshot"].get("match", ""))
@@ -183,6 +186,9 @@ func _receive(snapshot: Dictionary) -> void:
 	_target_info.text = "Цель: " + (_target if not _target.is_empty() else "—")
 
 func _physics_process(_delta: float) -> void:
+	if _pick_pending:
+		_pick_pending = false
+		_pick(_pick_screen)
 	if not _prediction.initialized:
 		return
 	var axis: Vector2 = _axis()
@@ -274,7 +280,8 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_LEFT and not _look:
-			_pick(event.position)
+			_pick_screen = event.position
+			_pick_pending = true
 		elif event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_distance = maxf(3.0, _distance - 0.5)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
@@ -284,13 +291,19 @@ func _pick(screen: Vector2) -> void:
 	var origin: Vector3 = _camera.project_ray_origin(screen)
 	var direction: Vector3 = _camera.project_ray_normal(screen)
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(origin, origin + direction * 80.0, 2)
+	if _heroes.has(_self_id):
+		var local: Hero = _heroes[_self_id]
+		query.exclude = [local.get_rid()]
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+	_last_pick = "MISS"
 	if hit.is_empty():
 		LobbySession.send("target")
 		return
 	var hero: Hero = hit.get("collider") as Hero
-	if hero != null and hero.team != _team:
-		LobbySession.send("target", hero.entity_id)
+	if hero != null:
+		_last_pick = hero.entity_id
+		if hero.team != _team:
+			LobbySession.send("target", hero.entity_id)
 
 func _action(slot: int) -> void:
 	_selected_slot = slot
@@ -305,6 +318,7 @@ func _status_changed() -> void:
 
 func _clear_input() -> void:
 	_keys.clear()
+	_pick_pending = false
 	_test_axis = Vector2.ZERO
 	_test_override = false
 	_input_suppressed = true
@@ -327,7 +341,7 @@ func _publish_test() -> void:
 		"authoritative": [_authoritative.x, _authoritative.y], "ack": _prediction.acknowledged,
 		"seq": _prediction.sequence, "pending": _prediction.pending.size(), "corrections": _prediction.corrections,
 		"max_error": _prediction.max_error, "axis": [axis.x, axis.y], "yaw": _yaw,
-		"actors": actors, "viewport": [get_viewport().get_visible_rect().size.x, get_viewport().get_visible_rect().size.y]})
+		"actors": actors, "last_pick": _last_pick, "looking": _look, "viewport": [get_viewport().get_visible_rect().size.x, get_viewport().get_visible_rect().size.y]})
 
 func _test_command(args: Array) -> void:
 	if args.is_empty():

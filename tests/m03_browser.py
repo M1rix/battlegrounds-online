@@ -81,7 +81,11 @@ def arena(page):
     return json.loads(page.evaluate("window.m03State"))
 
 def wait(page, expression, arg=None, timeout=20000):
-    page.wait_for_function("(arg) => {const s=JSON.parse(window.m03State || '{}');return ("+expression+");}", arg=arg, timeout=timeout)
+    try:
+        page.wait_for_function("(arg) => {const s=JSON.parse(window.m03State || '{}');return ("+expression+");}", arg=arg, timeout=timeout)
+    except Exception:
+        print("M03_WAIT_DIAGNOSTIC",expression,arg,arena(page),flush=True)
+        raise
     return arena(page)
 
 def invoke(page, *args):
@@ -161,15 +165,17 @@ def main():
             wait(a,"s.target===''")
             # Move remote actor laterally to ensure it is not occluded by self.
             b.bring_to_front()
-            invoke(b,"axis",-1,0)
-            wait(b,"s.authoritative[0]>-2.2")
+            invoke(b,"axis",1,0)
+            wait(b,"s.authoritative[0]<-5.7")
             invoke(b,"stop")
             settled(b)
             a.bring_to_front()
             a.locator("canvas").focus()
-            wait(a,"s.actors.arena_b.position[0]>-2.5")
+            wait(a,"s.actors.arena_b.position[0]<-5.5 && !s.looking")
+            a.wait_for_timeout(300)
             click_actor(a,"arena_b")
             wait(a,"s.target==='arena_b'")
+            assert arena(a)["last_pick"]=="arena_b"
             print("M03_WASD_RMB_TAB_CLICK_ACTION_PASS",flush=True)
             # At x=0 approach center wall. Use controlled input for repeatable motor test.
             invoke(a,"yaw",0)
