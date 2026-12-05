@@ -38,3 +38,6 @@ Preserve Practice mode and use CTFSession specialization; explicit mode on creat
 
 ## ADR-011 — REQUIRED (owner 2026-12-05): WoW UI/UX everywhere
 Supersedes Tanki Online visual lobby reference in SoT/PRODUCT; room/session flow retained, not Tanki styling. Use shared original WoW-inspired theme and reusable unit frames, resource bars, action slots and PvP windows. No protected game art without rights, no fabricated live UI data. Existing M00–M04 functional acceptance historical and unchanged; visual re-acceptance separate from functional acceptance. All future milestones include the [UI_UX.md](UI_UX.md) gate.
+
+## M05 decisions (partial)
+Preserve existing Mage level 10 and M04 compatibility CTF; source-derived raw-effect preview remains opt-in internal test, not advertised as live gameplay. Use pinned combat.json generated locally, no client hash changes. Actual source formulas only where proven; unsupported level/effect families remain disabled. Do not conflate raw base effect with final damage. Final level/spec selection, full formula validation and network acceptance pending.

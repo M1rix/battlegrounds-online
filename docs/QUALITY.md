@@ -20,3 +20,6 @@ Shared motor/arena/prediction tests (60 checks on Windows/Linux). Actual browser
 
 ## REQUIRED UI/UX regression gate
 Every new screen follows WoW WotLK composition and interactions (UI_UX.md); verify logical viewport 960×540 and desktop aspect ratios, real click/key navigation, resource/target/action visibility, minimap/objectives, chat focus, dialogs, disabled unavailable content, no input regression or invented state. Visual owner acceptance separate from functional CI, no screenshots transferred as Actions Artifacts.
+
+## M05 partial gates
+48 independent combat/golden checks; 35 real-source preview checks in native Godot; pinned source data generated on Windows/Linux; old CTF real WASM multiplayer regression and WoW HUD/chat tests preserved. Full M05 live profile, end-to-end combat/auras/CC/interrupt/dispel and visual acceptance remain unverified. No Artifacts. See M05.md.

@@ -18,3 +18,5 @@ M04 requires importer 1.2.0: rerun setup-data.bat once after updating from M03. 
 See [M02 runbook](docs/M02.md), [M01 data pipeline](docs/M01.md), [SoT](docs/SOT.md) and [roadmap](docs/ROADMAP.md). No Bash or WSL commands required for local Windows setup. No GitHub Actions Artifacts, no original third-party assets in Git, no public deployment. For the legacy M00 probe use --server and --probe explicitly.
 
 M04: use two accounts (Human/Undead), choose CTF or Practice, create 1v1, join, Ready both, owner clicks Старт арены. WASD, RMB, wheel, Tab/LMB, F flag interaction, 1/2/4 prototype spells, Esc; В лобби exits. CTF ends at 3 captures or timeout, results then automatic return. Use the same pinned Godot 4.3-stable executable for server and both clients; no engine upgrade.
+
+M05 IN_PROGRESS: see [combat audit and preview](docs/M05.md). Normal lobby still uses accepted M04 compatibility combat. For the new source preview tests rerun setup-data.bat and use the pinned Godot console commands in M05.md; no Bash required.

@@ -1,6 +1,6 @@
 # Source of Truth — Battlegrounds Online
 
-Версия: 0.1.15 | Дата: 2026-12-05 | Статус: M00 ACCEPTED; M01 ACCEPTED; M02 ACCEPTED (CI + Windows manual 12/12 PASS); M03 ACCEPTED (CI + Windows manual 13/13 PASS); M04 ACCEPTED (CI + Windows manual 18/18 PASS); M05 IN_PROGRESS.
+Версия: 0.1.16 | Дата: 2026-12-05 | Статус: M00 ACCEPTED; M01 ACCEPTED; M02 ACCEPTED (CI + Windows manual 12/12 PASS); M03 ACCEPTED (CI + Windows manual 13/13 PASS); M04 ACCEPTED (CI + Windows manual 18/18 PASS); M05 IN_PROGRESS (combat decomposition and verified raw-effect preview; fidelity/network gates open).
 
 ## 1. Цель
 Самостоятельная session-based 3D PvP-игра: единый UI/UX и таргетная боевая система по референсу WoW WotLK 3.3.5a (build 12340), без открытого мира, PvE и танковой физики. Не FPS: основа боя — выбор цели, позиционирование, способности, контроль и экипировка. Web-first; позднее Windows/macOS/Linux.
@@ -45,10 +45,11 @@ PROPOSED: M00–M04 — технический vertical slice с оригина�
 | [M02.md](M02.md) | запуск лобби, архитектурный аудит, acceptance evidence |
 | [M03.md](M03.md) | arena movement, prediction, acceptance и Windows runbook |
 | [M04.md](M04.md) | CTF vertical slice, боевые ограничения, Windows runbook и CI |
+| [M05.md](M05.md) | source combat audit, runtime preview, open acceptance gates |
 | [ADR.md](ADR.md) | журнал предлагаемых технических решений |
 
 ## 6. Текущий статус
-M00 ACCEPTED: CI и ручная приёмка 7/7 PASS; см. [M00.md](M00.md) и [DATA_AUDIT.md](DATA_AUDIT.md). M01 ACCEPTED (Windows manual smoke PASS): [проверка каталога, SQL и WDBC](M01.md). M02 ACCEPTED (CI + Windows manual 12/12 PASS); M03 ACCEPTED (CI + Windows manual 13/13 PASS); M04 ACCEPTED (CI + Windows manual 18/18 PASS); M05 IN_PROGRESS. Публичный релиз, production authentication, точная цепочка SQL-обновлений и asset rights остаются отдельными gates.
+M00 ACCEPTED: CI и ручная приёмка 7/7 PASS; см. [M00.md](M00.md) и [DATA_AUDIT.md](DATA_AUDIT.md). M01 ACCEPTED (Windows manual smoke PASS): [проверка каталога, SQL и WDBC](M01.md). M02 ACCEPTED (CI + Windows manual 12/12 PASS); M03 ACCEPTED (CI + Windows manual 13/13 PASS); M04 ACCEPTED (CI + Windows manual 18/18 PASS); M05 IN_PROGRESS (combat decomposition and verified raw-effect preview; fidelity/network gates open). Публичный релиз, production authentication, точная цепочка SQL-обновлений и asset rights остаются отдельными gates.
 
 ## CI policy (REQUIRED)
 Запрещены GitHub Actions Artifacts: upload/download. Только локальные файлы runner, CI logs, exit codes, результаты в Git docs. Не коммитить raw/generated third-party data.
