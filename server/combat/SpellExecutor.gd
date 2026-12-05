@@ -84,6 +84,8 @@ func execute(players: Dictionary, key: String, target: String, spell_id: int, ti
 		p["last_event"] = "CAST_FAILED"
 		return
 	p["mana"] = int(p["mana"]) - int(spell["cost"])
+	if book.ruleset=="SOURCE_PREVIEW" and int(spell["cost"])>0:
+		p["last_mana_use_tick"]=tick
 	Cooldowns.commit(p, spell_id, spell, tick)
 	if book.source_preview:
 		var speed: float = float(spell["speed"])

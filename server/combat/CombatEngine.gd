@@ -9,6 +9,8 @@ const Executor = preload("res://server/combat/SpellExecutor.gd")
 const Target = preload("res://server/combat/TargetValidator.gd")
 const Damage = preload("res://server/combat/DamageResolver.gd")
 const SourceAura = preload("res://server/combat/SourceAuraState.gd")
+const SourceMana = preload("res://server/combat/SourceManaSchedule.gd")
+var _mana_schedule: SourceMana
 const RESPAWN_TICKS: int = 300
 var players: Dictionary
 var units: Dictionary = {}
@@ -35,6 +37,16 @@ func _init(state: Dictionary, spellbook: Book, obstacles: Array[Rect2]) -> void:
 		else:
 			# No fabricated fallback for unconfigured data.
 			enabled = false
+
+# Test-only until full racial/stat/aura context and network acceptance exist.
+func configure_preview_regeneration(inputs: Dictionary,tick: int) -> bool:
+	if book.ruleset!="SOURCE_PREVIEW":
+		return false
+	var schedule: SourceMana = SourceMana.new()
+	if not schedule.configure(players,book.source_rules.profiles,inputs,tick):
+		return false
+	_mana_schedule=schedule
+	return true
 
 func synchronize() -> void:
 	for key: Variant in units.keys():
@@ -75,6 +87,8 @@ func _damage(key: String, amount: int, source: String, tick: int) -> void:
 	p["deaths"] = int(p["deaths"]) + 1
 	p["respawn"] = tick + RESPAWN_TICKS
 	unit.clear_effects()
+	if _mana_schedule!=null:
+		_mana_schedule.clear_fraction(key)
 	p["target"] = ""
 	p["ack"] = p["received"]
 	p["queue"] = []
@@ -86,6 +100,8 @@ func _damage(key: String, amount: int, source: String, tick: int) -> void:
 func step(tick: int) -> void:
 	if not enabled:
 		return
+	if book.ruleset=="SOURCE_PREVIEW" and _mana_schedule!=null:
+		_mana_schedule.advance(players,tick)
 	var keys: Array = units.keys()
 	keys.sort()
 	for key: Variant in keys:
@@ -96,7 +112,7 @@ func step(tick: int) -> void:
 				unit.respawn()
 			continue
 		if source_preview:
-			# Source mana regeneration is not audited, so preview intentionally has none.
+			# The separate explicit source-preview scheduler advances mana above.
 			var aura: SourceAura = p["source_auras"]
 			for event: Dictionary in aura.advance(tick):
 				_damage(str(key),int(event["amount"]),str(event["source"]),tick)

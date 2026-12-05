@@ -9,7 +9,7 @@ func _init(key: String, player: Dictionary, max_hp: int, max_mana: int) -> void:
 	state = player
 	state.merge({"hp":max_hp, "mana":max_mana, "max_hp":max_hp, "max_mana":max_mana,
 		"gcd":0, "cooldowns":{}, "cast":{}, "respawn":0, "kills":0, "deaths":0,
-		"slow":0, "burn":{}, "last_event":"", "spawn":player["position"]})
+		"slow":0, "burn":{}, "last_mana_use_tick":-1, "last_event":"", "spawn":player["position"]})
 
 func alive() -> bool:
 	return int(state["hp"]) > 0
@@ -30,6 +30,7 @@ func respawn() -> void:
 	state["mana"] = state["max_mana"]
 	state["position"] = state["spawn"]
 	state["respawn"] = 0
+	state["last_mana_use_tick"] = -1
 	state["gcd"] = 0
 	state["cooldowns"] = {}
 	state["ack"] = state["received"]

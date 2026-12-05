@@ -128,6 +128,35 @@ func _initialize() -> void:
 	check(locked_book.load_real(Book.CLIENT_SHA)==OK,"locked book")
 	var locked: CombatCore = CombatCore.new(resolved_players.duplicate(),locked_book,[])
 	check(not locked.executor.configure_resolved_preview(resolved_players,modifiers),"live lock cannot configure preview")
+	# Explicit baseline regen inputs, not presumed live racial/aura values.
+	var regen_players: Dictionary = {"a":{"position":Vector2(-4,0),"peer":2,"team":1,"target":"b","received":0,"queue":[]},
+		"b":{"position":Vector2(-4,3),"peer":3,"team":2,"target":"a","received":0,"queue":[]}}
+	var regen_core: CombatCore = CombatCore.new(regen_players,resolved_book,[])
+	var rate: Dictionary = {"world_rate":1.0,"spirit_multiplier":1.0,"mp5":0.0,"interrupt_pct":0.0}
+	var rates: Dictionary = {"a":rate.duplicate(true),"b":rate.duplicate(true)}
+	check(not regen_core.configure_preview_regeneration({},0),"regen missing inputs rejected")
+	check(regen_core.configure_preview_regeneration(rates,0),"source regen configured")
+	check(not locked.configure_preview_regeneration(rates,0),"source lock rejects regen harness")
+	check(regen_core.action("a",1,1)=="OK","regen cast start")
+	check(regen_players["a"]["last_mana_use_tick"]==-1 and regen_players["a"]["mana"]==456,"cast start not mana use")
+	for tick: int in range(1,47):
+		regen_core.step(tick)
+	check(regen_players["a"]["last_mana_use_tick"]==46 and regen_players["a"]["mana"]==445,"mana spend timestamp")
+	for tick: int in range(47,196):
+		regen_core.step(tick)
+	check(regen_players["a"]["mana"]==445,"five second mana suppression")
+	for tick: int in range(196,226):
+		regen_core.step(tick)
+	check(regen_players["a"]["mana"]==452,"source regen after five seconds")
+	regen_core.step(225)
+	check(regen_players["a"]["mana"]==452,"duplicate tick no regen")
+	for tick: int in range(226,256):
+		regen_core.step(tick)
+	check(regen_players["a"]["mana"]==456,"mana clamps at max")
+	regen_core.finish()
+	regen_players["a"]["mana"]=440
+	regen_core.step(285)
+	check(regen_players["a"]["mana"]==440,"finished match no regen")
 	print("M05_SOURCE_RUNTIME_CHECKS ",checks," failures=",failures)
 	if failures==0:
 		print("M05_SOURCE_RUNTIME_PASS")
