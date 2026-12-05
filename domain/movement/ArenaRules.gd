@@ -16,7 +16,7 @@ static func valid_input(axis: Vector2, yaw: float) -> bool:
 	return axis.is_finite() and is_finite(yaw) and absf(axis.x) <= 1.0 and absf(axis.y) <= 1.0 and absf(yaw) <= PI + 0.001
 
 static func spawn(team: int, index: int) -> Vector2:
-	return Vector2(float(index % 5) * 2.0 - 4.0, (8.0 + float(index / 5) * 2.0) * (1.0 if team == 1 else -1.0))
+	return Vector2(float(index % 5) * 2.0 - 4.0, (8.0 + floorf(float(index) / 5.0) * 2.0) * (1.0 if team == 1 else -1.0))
 
 static func free_at(point: Vector2) -> bool:
 	if not point.is_finite() or absf(point.x) > LIMIT - RADIUS or absf(point.y) > LIMIT - RADIUS:

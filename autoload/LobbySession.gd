@@ -1,7 +1,8 @@
 extends Node
-## M02 fixed RPC interface. The server implementation is loaded only in native server mode.
+## Versioned fixed RPC interface. The server implementation is loaded only in native server mode.
 signal changed
-const PROTOCOL: int = 2
+signal match_changed(snapshot: Dictionary)
+const PROTOCOL: int = 3
 const PORT: int = 9081
 const AUTHORITY: int = 1
 var _transport: WebSocketMultiplayerPeer
@@ -11,6 +12,7 @@ var _active: bool = false
 var _pending: Dictionary = {}
 var _token: String = ""
 var _snapshot: Dictionary = {}
+var _match_snapshot: Dictionary = {}
 var _authenticated: bool = false
 var _seq: int = 0
 var _last_result_seq: int = 0
@@ -117,6 +119,7 @@ func _disconnected_state() -> void:
 	_authenticated = false
 	_pending.clear()
 	_snapshot = {}
+	_match_snapshot = {}
 	PlayerProfile.clear()
 	_status = "DISCONNECTED"
 	changed.emit()
@@ -204,6 +207,7 @@ func command_response(seq: int, code: String) -> void:
 		_token = ""
 		_authenticated = false
 		_snapshot = {}
+		_match_snapshot = {}
 		PlayerProfile.clear()
 	changed.emit()
 
@@ -221,8 +225,37 @@ func send_snapshot(peer: int, snapshot: Dictionary) -> void:
 
 func _apply_snapshot(snapshot: Dictionary) -> void:
 	_snapshot = snapshot.duplicate(true)
+	if str(_match_snapshot.get("match", "")) != str(snapshot.get("match", "")):
+		_match_snapshot = {}
 	PlayerProfile.replace_from_server(snapshot.get("profile", {}))
 
 func view() -> Dictionary:
 	return {"authenticated": _authenticated, "can_resume": not _token.is_empty(), "status": _status,
 		"result_seq": _last_result_seq, "snapshot": _snapshot.duplicate(true)}
+
+func submit_input(match_id: String, seq: int, axis: Vector2, yaw: float) -> void:
+	if _active and _authenticated and str(_snapshot.get("match", "")) == match_id:
+		input_frame.rpc_id(AUTHORITY, match_id, seq, axis.x, axis.y, yaw)
+
+@rpc("any_peer", "call_remote", "reliable")
+func input_frame(match_id: String, seq: int, x: float, z: float, yaw: float) -> void:
+	if _server and multiplayer.is_server() and match_id.length() <= 32:
+		_host.call("input_frame", multiplayer.get_remote_sender_id(), match_id, seq, x, z, yaw)
+
+@rpc("authority", "call_remote", "reliable")
+func match_snapshot(snapshot: Dictionary) -> void:
+	if not _server and _authenticated and str(snapshot.get("match", "")) == str(_snapshot.get("match", "")):
+		_match_snapshot = snapshot.duplicate(true)
+		match_changed.emit(_match_snapshot.duplicate(true))
+
+func latest_match() -> Dictionary:
+	return _match_snapshot.duplicate(true)
+
+func send_match_snapshot(peer: int, snapshot: Dictionary) -> void:
+	# Coalesce by skipping snapshots before queueing on slow reliable transports.
+	if _transport == null:
+		return
+	var socket: WebSocketPeer = _transport.get_peer(peer)
+	if socket == null or socket.get_current_outbound_buffered_amount() > 16384:
+		return
+	match_snapshot.rpc_id(peer, snapshot)

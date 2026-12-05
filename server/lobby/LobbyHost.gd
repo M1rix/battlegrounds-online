@@ -1,8 +1,11 @@
 extends Node
 const State = preload("res://server/lobby/LobbyState.gd")
+const Registry = preload("res://server/match/MatchRegistry.gd")
+const Arena = preload("res://server/match/ArenaSession.gd")
 const AUTH_TIMEOUT: int = 30000
 const MAX_PENDING_AUTH: int = 8
 var _state: State = State.new()
+var _matches: Registry = Registry.new()
 var _peers: Dictionary = {}
 var _adapter_token: String = ""
 var _expected_content: String = ""
@@ -118,6 +121,7 @@ func _reject(peer: int, code: String) -> void:
 	LobbySession.send_auth(peer, code, "", {})
 
 func _accept(peer: int, key: String, token: String) -> void:
+	_matches.synchronize(_state.rooms, _state.accounts)
 	LobbySession.send_auth(peer, "OK", token, _state.view(key))
 	_broadcast()
 
@@ -138,9 +142,22 @@ func command(peer: int, seq: int, op: String, room: String, team: int, value: in
 		_broadcast()
 		return
 	var code: String = _state.apply(key, seq, op, room, team, value, message, now)
+	if code == "OK":
+		if op == "start":
+			_matches.start(_state.rooms[_state.accounts[key]["room"]], _state.accounts)
+		elif op in ["target", "action"]:
+			var arena: Arena = _matches.for_account(key, _state.accounts)
+			if arena == null:
+				code = "NOT_IN_MATCH"
+			elif op == "target":
+				code = arena.select_target(key, room, value == 1)
+			else:
+				code = "ACTION_NOT_IMPLEMENTED" if value >= 1 and value <= 9 else "INVALID_ACTION"
 	LobbySession.send_result(peer, seq, code)
 	if code == "OK":
-		if op == "list":
+		if op == "target":
+			pass # Match snapshot carries selection, not lobby broadcast.
+		elif op == "list":
 			LobbySession.send_snapshot(peer, _state.view(key))
 		else:
 			_broadcast()
@@ -151,8 +168,35 @@ func command(peer: int, seq: int, op: String, room: String, team: int, value: in
 			LobbySession.kick(peer)
 
 func _broadcast() -> void:
+	_matches.synchronize(_state.rooms, _state.accounts)
 	for key: Variant in _state.accounts:
 		var entry: Dictionary = _state.accounts[key]
 		var peer: int = int(entry["peer"])
 		if peer != 0:
 			LobbySession.send_snapshot(peer, _state.view(str(key)))
+
+func input_frame(peer: int, match_id: String, seq: int, x: float, z: float, yaw: float) -> void:
+	var key: String = _state.account_for(peer)
+	if key.is_empty():
+		LobbySession.kick(peer)
+		return
+	var arena: Arena = _matches.for_account(key, _state.accounts)
+	if arena == null or arena.id != match_id:
+		return
+	var result: String = arena.enqueue(key, seq, Vector2(x, z), yaw, Time.get_ticks_msec())
+	if result != "OK":
+		var p: Dictionary = arena.players.get(key, {})
+		# Bound malformed/flood traffic; no response per frame.
+		if int(p.get("rejects", 0)) >= 40:
+			LobbySession.kick(peer)
+
+func _physics_process(_delta: float) -> void:
+	for room_id: Variant in _matches.matches:
+		var arena: Arena = _matches.matches[room_id]
+		arena.step()
+		if arena.tick % 2 != 0:
+			continue
+		for key: Variant in arena.players:
+			var peer: int = int(arena.players[key]["peer"])
+			if peer != 0:
+				LobbySession.send_match_snapshot(peer, arena.snapshot(str(key)))

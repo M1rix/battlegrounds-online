@@ -136,6 +136,8 @@ func apply(key: String, seq: int, op: String, room_id: String, team: int, value:
 			if team != _team(entry):
 				return "INVALID_TEAM"
 			var room: Dictionary = rooms[room_id]
+			if not str(room.get("match", "")).is_empty():
+				return "MATCH_RUNNING"
 			var count: int = 0
 			for member: Variant in room["members"]:
 				if _team(accounts[member]) == team:
@@ -154,10 +156,16 @@ func apply(key: String, seq: int, op: String, room_id: String, team: int, value:
 		"ready":
 			if str(entry["room"]).is_empty():
 				return "NOT_IN_ROOM"
+			if not str(rooms[entry["room"]].get("match", "")).is_empty():
+				return "MATCH_RUNNING"
 			if value not in [0, 1]:
 				return "INVALID_INPUT"
 			entry["ready"] = value == 1
 			return "OK"
+		"start":
+			return can_start(key)
+		"target", "action":
+			return "OK" if not str(entry["room"]).is_empty() and not str(rooms[entry["room"]].get("match", "")).is_empty() else "NOT_IN_MATCH"
 		"chat":
 			if room_id not in ["general", "lfg"]:
 				return "CHANNEL_READ_ONLY"
@@ -197,6 +205,26 @@ func view(key: String) -> Dictionary:
 			all_ready = all_ready and ready
 			members.append({"name": str(other["profile"]["username"]), "team": team, "ready": ready, "online": online})
 		battles.append({"id": str(id), "map_id": 489, "mode": "CTF", "capacity": int(room["capacity"]),
-			"alliance": a, "horde": h, "ready": all_ready and a > 0 and h > 0, "members": members})
+			"alliance": a, "horde": h, "ready": all_ready and a > 0 and h > 0, "members": members,
+			"match": str(room.get("match", ""))})
 	return {"profile": entry["profile"].duplicate(true), "room": str(entry["room"]), "ready": bool(entry["ready"]),
-		"rooms": battles, "chat": chat.duplicate(true)}
+		"rooms": battles, "chat": chat.duplicate(true), "match": str(rooms.get(entry["room"], {}).get("match", ""))}
+
+func can_start(key: String) -> String:
+	var room_id: String = str(accounts[key]["room"])
+	if room_id.is_empty() or not rooms.has(room_id):
+		return "NOT_IN_ROOM"
+	var room: Dictionary = rooms[room_id]
+	if not str(room.get("match", "")).is_empty():
+		return "MATCH_RUNNING"
+	if room["members"][0] != key:
+		return "NOT_ROOM_OWNER"
+	var a: int = 0
+	var h: int = 0
+	for member: Variant in room["members"]:
+		var p: Dictionary = accounts[member]
+		if int(p["peer"]) == 0 or not bool(p["ready"]):
+			return "NOT_READY"
+		a += 1 if _team(p) == 1 else 0
+		h += 1 if _team(p) == 2 else 0
+	return "OK" if a > 0 and h > 0 else "NOT_READY"

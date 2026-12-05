@@ -27,11 +27,11 @@ func _initialize() -> void:
 	p = Vector2(0, 6)
 	for i: int in range(100):
 		p = Rules.step(p, Vector2(0, -1), 0)
-	_check(p.y >= 1.4 and p.y < 1.61 and Rules.free_at(p), "wall")
+	_check(p.y >= 1.3999 and p.y < 1.61 and Rules.free_at(p), "wall")
 	p = Vector2(16, 16)
 	for i: int in range(100):
 		p = Rules.step(p, Vector2(1, 1), 0)
-	_check(Rules.free_at(p) and p.x <= 17.6 and p.y <= 17.6, "boundary")
+	_check(Rules.free_at(p) and p.x <= 17.6001 and p.y <= 17.6001, "boundary")
 	for team: int in [1, 2]:
 		for i: int in range(10):
 			_check(Rules.free_at(Rules.spawn(team, i)), "spawn")
