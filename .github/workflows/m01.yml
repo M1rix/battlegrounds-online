@@ -25,8 +25,10 @@ jobs:
           diff -r data/generated build/repeat
           python -m tools.import_data.verify --root data/generated
           echo M01_DETERMINISTIC_PASS
-      - name: Check historical SQL schema
-        run: python -m tools.import_data.sql_source
+      - name: Check historical SQL schema and reviewed update blobs
+        run: |
+          python -m tools.import_data.sql_source
+          python -m tools.import_data.audit_world_updates
       - name: Godot reads the real normalized catalog
         run: |
           bash tools/install_godot.sh
