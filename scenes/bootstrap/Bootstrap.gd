@@ -2,13 +2,18 @@ extends Node
 
 @onready var _status: Label = $UI/Panel/Rows/Status
 @onready var _button: Button = $UI/Panel/Rows/Connect
-@onready var _mesh: MeshInstance3D = $World/Placeholder
+var _mesh: MeshInstance3D
 
 var _native_test: bool = false
 var _expect_rejection: bool = false
 
 func _ready() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
+	if DisplayServer.get_name() != "headless":
+		var visual: PackedScene = load("res://scenes/bootstrap/PlaceholderWorld.tscn") as PackedScene
+		var world: Node3D = visual.instantiate() as Node3D
+		add_child(world)
+		_mesh = world.get_node("Placeholder") as MeshInstance3D
 	if args.has("--server"):
 		var result: Error = NetworkSession.start_server()
 		if result != OK:
@@ -26,7 +31,8 @@ func _ready() -> void:
 		_connect()
 
 func _process(delta: float) -> void:
-	_mesh.rotate_y(delta * 0.55)
+	if is_instance_valid(_mesh):
+		_mesh.rotate_y(delta * 0.55)
 
 func _connect() -> void:
 	_button.disabled = true

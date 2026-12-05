@@ -18,4 +18,4 @@ timeout 30 "$GODOT" --headless --path . -- --smoke-reject 2>&1 | tee artifacts/c
 grep -q M00_PROBE_REJECTED artifacts/client-reject.log
 grep -q M00_SERVER_PROBE_ACCEPTED artifacts/server-native.log
 grep -q M00_SERVER_PROBE_REJECTED artifacts/server-native.log
-if grep -E 'SCRIPT ERROR|Parse Error|M00_PROBE_ERROR' artifacts/{server-native,client-native,client-reject}.log; then exit 1; fi
+if grep -E 'ERROR:|SCRIPT ERROR|Parse Error|M00_PROBE_ERROR' artifacts/{server-native,client-native,client-reject}.log; then exit 1; fi

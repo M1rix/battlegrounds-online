@@ -3,7 +3,7 @@
 | Source | Purpose | Status |
 |---|---|---|
 | WoW client 3.3.5a build 12340 | DBC, ADT/WMO/M2, textures/animations | user-described; not supplied/inspected yet |
-| https://github.com/M1rix/TrinityCore-3.3.5-data-multilang | candidate DBC/localization datasets | repo accessible; HEAD observed b21c94991a28d3fde14f2e73b993fa74492063b7 on 2026-12-05; schema/file inventory NOT verified; README.md not found |
+| https://github.com/M1rix/TrinityCore-3.3.5-data-multilang | candidate DBC/localization datasets | repo accessible; HEAD observed b21c94991a28d3fde14f2e73b993fa74492063b7 on 2026-12-05; inventory verified; see [DATA_AUDIT.md](DATA_AUDIT.md); source readme.MD found; binary DBC, no SQL/GLB; schema validation pending |
 | https://github.com/TrinityCore/TrinityCore/tree/3.3.5 | reference server rules and SQL | pin exact commit and database version at M01; not a runtime dependency |
 | WDBX Editor / WoW Blender Studio / WoW Model Viewer | extraction/conversion | versions, settings, rights and reproducibility TBD |
 
@@ -13,7 +13,7 @@ Do not copy entire source data repository to browser or git; its reported size i
 - Item.dbc/Item.json, ItemDisplayInfo, Spell, SpellIcon, SpellVisual, SpellItemEnchantment, Map, AreaTable (user-defined primary list).
 - Dependency tables: SpellCastTimes, SpellRange, SpellRadius, SpellDuration, SpellVisualKit / related visual tables as required, Talent, TalentTab, SkillLine, SkillLineAbility, GemProperties, ItemSet, ChrClasses, ChrRaces, CharStartOutfit, CreatureDisplayInfo/CreatureModelData as applicable; inspect actual 12340 schema and names first.
 - TrinityCore world data: item_template, spell ranks/chains and linked/script/bonus/proc tables where present, player class/race stats and trainer/skill/talent rules, battleground templates/starts/area triggers; names and columns vary by pinned revision, audit rather than assume. DBC Item is NOT complete item stats; Spell references cast/range/duration tables and server-side handlers.
-- Sample DBC JSON exports with field mapping, source build/locale, representative rows and file hashes; full files only after inventory proves necessary. No supplied JSON format assumed. Source ID integrity checked against join targets.
+- Sample DBC JSON exports with field mapping, source build/locale, representative rows and file hashes; full files only after inventory proves necessary. No supplied JSON format assumed. Source contains binary DBC; importer must handle binary or reproducible conversion. Source ID integrity checked against join targets.
 
 ## Build pipeline
 raw (local) → extract schema/locale → validate build, keys and types → normalize units and enums → join cross-table references → allowlist supported content and effect handlers → emit typed runtime definitions + minimal client catalog → manifest with schema_version, content_version, source build/commit, per-file SHA-256, locale and importer version. Deterministic stable ordering, same inputs yield same hashes. Fail on duplicate IDs, invalid refs, unsupported required effects, out-of-range numeric values; report skipped optional visual refs. Separate server-only coefficients/drop/reward tables from client. DBCManager lazy loads only needed packs, no synchronous massive parse on initial lobby. Explicit Godot export inclusion for JSON/non-resource files tested. Locale fallback proposed ruRU → enUS if available; no fake translation.
