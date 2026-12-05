@@ -1,0 +1,17 @@
+# Architecture Decision Records
+Date: 2026-12-05. Status REQUIRED = owner constraint; PROPOSED = suggested baseline awaiting validation. No ADR implies implementation.
+
+| ID | Status | Decision / rationale / trade-off |
+|---|---|---|
+| ADR-001 | REQUIRED | Godot 4.3+, GDScript, Compatibility, single-thread browser export. Cross-platform shared code; less rendering/CPU headroom. Pin patch and export templates M00. |
+| ADR-002 | PROPOSED | Native Godot headless authoritative server, shared domain rules. Simple physics parity and RPC; server memory/CPU costs, benchmark before scaling. Reject peer-hosted authoritative economy due to cheating. |
+| ADR-003 | PROPOSED | WSS WebSocketMultiplayerPeer across web/native. Browser compatibility and easy deployment; TCP head-of-line blocking; test latency and revisit WebRTC if thresholds fail. ENet unsuitable for baseline browser. |
+| ADR-004 | PROPOSED | Modular monolith runtime with isolated match sessions; no premature services/broker. Lower ops overhead; scaling/process isolation later when measured. |
+| ADR-005 | PROPOSED | PostgreSQL persistence via adapter, transactional ledger/idempotency. Driver/service decision M00; SQLite/local memory only for isolated dev/tests unless approved. Extra deployment cost justified by durable concurrent rewards. |
+| ADR-006 | REQUIRED | Data-driven build 12340 IDs and reference server mechanics, no fabricated fidelity. PROPOSED importer + manifest, minimal data packs. Cost: source audit and conversion. |
+| ADR-007 | REQUIRED | Keep DBCManager, PlayerProfile, MainLobby, WSGGameMode, WoWHero responsibilities compatible with original concept; PROPOSED extract domain/application rules, no god objects. |
+| ADR-008 | PROPOSED | Placeholder-first technical slice, legal gate before shipping third-party assets. Enables code progress while source assets unavailable. Original visual fidelity remains blocked until handoff/rights. |
+| ADR-009 | PROPOSED | Server fixed tick 30 Hz, 15 Hz snapshots, client prediction/reconciliation. Simplicity vs bandwidth and TCP latency; tune via QUALITY. |
+| ADR-010 | PROPOSED | Initial scope one WSG map and audited subset of class/spells/items, 10v10 target. Narrow scope vs full WoW; no unsupported content advertised. |
+
+New ADR: context, options, decision, status, consequences, validation evidence, supersedes. Mark approved decisions ACCEPTED only after owner confirmation or explicitly delegated technical approval; mark replaced decisions SUPERSEDED and link new ADR. Never rewrite history silently.

@@ -1,0 +1,21 @@
+# Roadmap & milestones
+All statuses TODO as of 2026-12-05. No implied completion. Each milestone requires code, reproducible evidence, tests and updated SoT/ADR; partial work remains IN_PROGRESS. Dependencies sequential unless noted.
+
+| ID | Deliverable | Acceptance gate |
+|---|---|---|
+| M00 | Foundation & spikes | Pin Godot patch/templates; project.godot Compatibility, typed GDScript, export presets, CI import/headless smoke; HTTPS-hosted single-thread WASM loads; browser connects to Linux headless over WSS; data source inventory + rights checklist; no client secrets |
+| M01 | Data pipeline | Pin source commits/schema; deterministic importer, ID indexes and manifest; verify map 489 and choose audited class + spells/items; reject duplicate IDs/broken refs; golden fixtures; missing asset report; reference WSG timing/rules recorded |
+| M02 | Lobby & profile foundation | Auth/session, list/create/join/ready and team slots, chat tabs, basic persistent profile; two browser clients observe same lobby; invalid join/full room/chat flood rejected; reconnect and data version mismatch handled |
+| M03 | Hero + multiplayer movement | Placeholder arena, WASD/strafe/RMB/Tab/click, actions 1–9; two clients move and see one another; authoritative collision, speed validation, interpolation/prediction, focus loss; latency test |
+| M04 | CTF vertical slice | Two live clients, minimum audited spell combat sufficient to kill carrier, three captures, drop/return/reset/win and disconnect; own flag required; test race cases and result screen; placeholder map labelled |
+| M05 | Combat & progression rules | Agreed class/spec subset; cast/channel, auras, CC, dispel/interrupt as applicable, stats and combat formulas with source golden cases; no unsupported spells silently executed; server cheat tests |
+| M06 | Equipment/shop/professions/talents | SubViewport preview, verified item catalog, purchase/equip/socket/enchant/talent subset; transactional wallet/reward, no double grant or spend, persistence after restart; loadout lock |
+| M07 | Original-style WSG art integration | Legal asset availability, GLB/collision/markers validated, verified WoW timing/rules incl. respawn, map bounds and LOS; hero/weapon/animations work; if unavailable, retain placeholder and mark fidelity blocked |
+| M08 | Full match operations | 10v10 target, reconnect/timeout, scoreboard/rewards, match lifecycle and graceful drain; load/chaos/abuse tests with budgets in QUALITY; crash policy verified |
+| M09 | Browser MVP release candidate | End-to-end lobby→match→reward→equip→match on target browsers; security and license gates, backup/restore, measured performance, regression tests, no P0/P1; closed test feedback |
+| M10 | Desktop exports | Windows/macOS/Linux builds reuse same protocol and content version, connect to same server; platform smoke, input parity and packaging |
+
+## Decision gates
+M00: exact Godot patch, persistence integration, deployment environment. M01: supported race/class/spec/level, spell IDs and items, data ownership. M02: auth/session/reconnect policy. M04: timer/score/rules parity. M05/M06: economy and talent scope, ranking policy. M07: rights and original assets. M09: public release only with rights clearance; otherwise closed testing with original placeholders subject to applicable rights.
+
+MVP is M09, not M04. M04 is playable technical slice. No invented deadlines, no silent scope expansion.

@@ -1,0 +1,30 @@
+# Architecture
+Статус: PROPOSED baseline, обязательные platform/security constraints из SOT.
+
+## Runtime topology
+Browser/desktop Godot client → HTTPS/WSS reverse proxy → native Godot Linux headless authoritative server → persistence adapter.
+MVP: один deployable server, логически отдельные LobbyService, MatchRegistry, MatchSession, ProfileService, ChatService; один процесс может обслуживать несколько изолированных матчей по результатам нагрузочного теста. Не вводить микросервисы, Redis, Kafka без измеренной причины. Сервер Godot, не подключение к WoW realm и не эмуляция оригинального сетевого протокола. WebSocket transport общий для платформ. Выбор persistence: PostgreSQL для публичного/закрытого сетевого MVP с транзакциями; memory repository только для тестов/spike. Конкретный драйвер или локальный HTTP persistence adapter выбирается в M00/M02; серверные зависимости не входят в WASM.
+
+## Целевая структура (пути ещё не созданы)
+- project.godot, export_presets.cfg
+- autoload/DBCManager.gd — read-only facade нормализованных таблиц, индекс по ID, manifest compatibility; без gameplay side effects.
+- autoload/PlayerProfile.gd — клиентский read model и сигналы; не источник истины для денег, экипировки, stats.
+- autoload/NetworkSession.gd — transport/session lifecycle.
+- scenes/lobby/MainLobby.tscn + LobbyController.gd — только presentation и отправка intent.
+- scenes/maps/WarsongGulch.tscn + WSGGameMode.gd — server state machine отдельно от visual map.
+- scenes/hero/Hero.tscn + WoWHero.gd — CharacterBody3D, ввод/камера/visual adapter; server movement отдельно.
+- domain/{combat,character,equipment,battleground,profile}/ — typed rules, entities, value objects, no UI/network calls.
+- application/{match,profile,lobby,chat}/ — use cases, command validation, transaction boundaries.
+- infrastructure/{network,persistence,data}/ — adapters; interface contracts through typed classes.
+- server/ — bootstrap, authoritative tick, session registry; excluded from client export where possible.
+- data/dbc/ — локальные извлечённые JSON (не коммитить до разрешения прав).
+- data/generated/ — нормализованные versioned datasets, minimal client subset; rights gate.
+- assets/{maps,characters,items,icons,fx}/, tools/import/, tests/{unit,integration,web}/, deploy/, docs/.
+
+Direction: presentation → application → domain; infrastructure реализует ports, composition root wires dependencies. Domain не зависит от scene tree, frame delta, HTTP, persistence; время и RNG передаются явно. Shared rules могут использоваться для client preview/prediction, но server resolves final state. GDScript: typed params/return/member, enum states, typed arrays; JSON Dictionary проверять на границе; без динамического RPC по произвольному имени, глобального mutable state в autoload, циклических зависимостей и node-path spaghetti.
+
+## Persistence and ownership
+Account, Character, InventoryItem(instance_id, item_id), EquippedSlot, Socket, Enchant, TalentBuild, Wallet ledger, MatchResult, RewardGrant. Unique constraints: character+slot, item instance+socket, match_id+character_id+reward_kind. Purchase/equip/enchant/reward — транзакции, ownership, revision, idempotency key; negative balance невозможен; ledger append-only, balance reconciled. Match state живёт в памяти; result и reward фиксируются идемпотентно до уведомления. Crash active match: abort без награды за незавершённую игру (PROPOSED), audit reason. Reconnect в рамках процесса восстанавливает authoritative snapshot. Не сохранять пароль/секрет/DB credentials в client.
+
+## Deployment
+TLS proxy (HTTPS/WSS same origin предпочтительно), versioned web artifacts, server artifact headless, health/readiness, migration before startup, logs/metrics without tokens. Graceful drain: запрет новых матчей, завершить активные либо abort по documented timeout. Backup/restore test before MVP. Browser single-thread build — platform gate; сервер может работать native, concurrency строго измерять.
