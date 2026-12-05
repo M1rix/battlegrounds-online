@@ -1,9 +1,21 @@
 extends Control
 ## Presentation only: server snapshots drive all room/profile/chat state.
-const BG: Color = Color("#101820")
-const PANEL: Color = Color("#1b2935")
-const GOLD: Color = Color("#d8b36a")
-const MUTED: Color = Color("#a7bac8")
+const Skin = preload("res://ui/WowTheme.gd")
+const BG: Color = Color("#100d0a")
+const PANEL: Color = Skin.DARK
+const GOLD: Color = Skin.GOLD
+const MUTED: Color = Skin.MUTED
+var _layout: VBoxContainer
+var _footer: HBoxContainer
+var _tabs: Dictionary = {}
+var _channels: Dictionary = {}
+var _profile_line: Label
+var _hero_stats: Label
+var _join_button: Button
+var _ready_button: Button
+var _start_button: Button
+var _leave_button: Button
+var _create_buttons: Array[Button] = []
 var _login: VBoxContainer
 var _main: HBoxContainer
 var _header: Label
@@ -32,6 +44,7 @@ var _arena: Node3D
 var _arena_id: String = ""
 
 func _ready() -> void:
+	theme = Skin.make()
 	_build()
 	LobbySession.changed.connect(_refresh)
 	if DBCManager.load_catalog() != OK:
@@ -50,14 +63,7 @@ func _ready() -> void:
 			_publish_test()
 
 func _style(color: Color) -> StyleBoxFlat:
-	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = color
-	style.set_corner_radius_all(5)
-	style.content_margin_left = 10
-	style.content_margin_right = 10
-	style.content_margin_top = 7
-	style.content_margin_bottom = 7
-	return style
+	return Skin.frame(color)
 
 func _label(parent: Node, text: String, size: int = 15, color: Color = Color.WHITE) -> Label:
 	var label: Label = Label.new()
@@ -110,18 +116,28 @@ func _build() -> void:
 	for side: String in ["left", "right", "top", "bottom"]:
 		margins.add_theme_constant_override("margin_" + side, 12)
 	var root: VBoxContainer = _column(margins)
-	_label(root, "BATTLEGROUNDS  /  ONLINE", 25, GOLD)
-	_header = _label(root, "PvP • WotLK 3.3.5a • Technical Lobby", 14, MUTED)
+	_layout = root
+	var title: Label = _label(root, "BATTLEGROUNDS ONLINE", 27, GOLD)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_header = _label(root, "Поля боя • игровой мир", 14, MUTED)
+	_header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status = _label(root, "Вход в аккаунт", 14, GOLD)
+	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var login_panel: PanelContainer = PanelContainer.new()
 	login_panel.add_theme_stylebox_override("panel", _style(PANEL))
+	login_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	login_panel.custom_minimum_size.x = 460
 	root.add_child(login_panel)
 	_login = _column(login_panel)
-	_label(_login, "Вход / регистрация", 21, GOLD)
+	var login_title: Label = _label(_login, "Вход в игровой мир", 20, GOLD)
+	login_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_label(_login, "Имя аккаунта", 13, MUTED)
 	_username = _line(_login, "Логин (a-z, 0-9, _)", 24)
+	_label(_login, "Пароль", 13, MUTED)
 	_password = _line(_login, "Пароль (от 10 символов)", 128)
 	_password.secret = true
 	_password.text_submitted.connect(func(_value: String) -> void: _auth("login"))
+	_label(_login, "Раса персонажа при регистрации", 13, MUTED)
 	_race = OptionButton.new()
 	_race.add_item("Альянс • Human Mage", 1)
 	_race.add_item("Орда • Undead Mage", 5)
@@ -130,19 +146,28 @@ func _build() -> void:
 	_login.add_child(buttons)
 	_login_button = _button(buttons, "Войти", _auth.bind("login"))
 	_register_button = _button(buttons, "Создать аккаунт", _auth.bind("register"))
-	_resume = _button(buttons, "Восстановить сессию", LobbySession.reconnect)
-	_label(_login, "Технический профиль: уровень 10. Пароль не хранится клиентом.", 14, MUTED)
+	_resume = _button(_login, "Восстановить сессию", LobbySession.reconnect)
+	_label(_login, "Маг • уровень 10  |  Пароль не сохраняется на клиенте", 12, MUTED)
 	_main = HBoxContainer.new()
 	_main.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_main.add_theme_constant_override("separation", 10)
 	root.add_child(_main)
-	var chat: VBoxContainer = _panel(_main, 260)
-	_label(chat, "КАНАЛЫ", 17, GOLD)
+	var sidebar: VBoxContainer = VBoxContainer.new()
+	sidebar.custom_minimum_size.x = 236
+	sidebar.add_theme_constant_override("separation", 6)
+	_main.add_child(sidebar)
+	var profile_panel: VBoxContainer = _panel(sidebar)
+	(profile_panel.get_parent() as Control).size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_label(profile_panel, "ПЕРСОНАЖ", 15, GOLD)
+	_profile_line = _label(profile_panel, "", 13, MUTED)
+	var chat: VBoxContainer = _panel(sidebar)
+	_label(chat, "Чат", 16, GOLD)
 	var channels: HBoxContainer = HBoxContainer.new()
 	chat.add_child(channels)
-	_button(channels, "Новости", _set_channel.bind("news"))
-	_button(channels, "Общий", _set_channel.bind("general"))
-	_button(channels, "LFG", _set_channel.bind("lfg"))
+	for channel: String in ["news", "general", "lfg"]:
+		var tab: Button = _button(channels, {"news":"Новости", "general":"Общий", "lfg":"LFG"}[channel], _set_channel.bind(channel))
+		tab.toggle_mode = true
+		_channels[channel] = tab
 	_chat_view = RichTextLabel.new()
 	_chat_view.bbcode_enabled = false
 	_chat_view.scroll_following = true
@@ -153,13 +178,13 @@ func _build() -> void:
 	_button(chat, "Отправить", func() -> void: _send_chat(_chat_input.text))
 	var content: VBoxContainer = _panel(_main)
 	var nav: HBoxContainer = HBoxContainer.new()
-	content.add_child(nav)
-	_button(nav, "Битвы", _show_tab.bind("battles"))
-	_button(nav, "Герой", _show_tab.bind("hero"))
-	_button(nav, "Магазин", _show_tab.bind("shop"))
-	_button(nav, "Таланты / профессии", _show_tab.bind("talents"))
+	for tab: String in ["battles", "hero", "shop", "talents"]:
+		var button: Button = _button(nav, {"battles":"PvP", "hero":"Персонаж", "shop":"Торговец", "talents":"Таланты / профессии"}[tab], _show_tab.bind(tab))
+		button.toggle_mode = true
+		_tabs[tab] = button
 	_battle_view = _column(content)
-	_label(_battle_view, "WARSONG GULCH  /  CAPTURE THE FLAG", 17, GOLD)
+	_label(_battle_view, "ПОЛЯ БОЯ", 20, GOLD)
+	_label(_battle_view, "Ущелье Песни Войны • Захват флага / тренировка", 13, MUTED)
 	_room_list = ItemList.new()
 	_room_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_room_list.custom_minimum_size.y = 80
@@ -178,30 +203,55 @@ func _build() -> void:
 	for slots: int in [1, 2, 5, 10]:
 		_capacity.add_item("%dv%d" % [slots, slots], slots)
 	actions.add_child(_capacity)
-	_button(actions, "CTF", _create.bind("CTF"))
-	_button(actions, "Practice", _create.bind("PRACTICE"))
-	_button(actions, "В бой!", _join)
-	_button(actions, "Ready", _toggle_ready)
-	_button(actions, "Старт арены", func() -> void: LobbySession.send("start"))
-	_button(actions, "Выйти из БГ", func() -> void: LobbySession.send("leave"))
+	_create_buttons.append(_button(actions, "Создать CTF", _create.bind("CTF")))
+	_create_buttons.append(_button(actions, "Practice", _create.bind("PRACTICE")))
+	_join_button = _button(actions, "В бой!", _join)
+	var group_actions: HBoxContainer = HBoxContainer.new()
+	_battle_view.add_child(group_actions)
+	_ready_button = _button(group_actions, "Готов", _toggle_ready)
+	_start_button = _button(group_actions, "Старт арены", func() -> void: LobbySession.send("start"))
+	_leave_button = _button(group_actions, "Покинуть БГ", func() -> void: LobbySession.send("leave"))
 	_hero_view = _column(content)
 	_hero_label = _label(_hero_view, "", 17, GOLD)
-	_build_preview()
-	_label(_hero_view, "Снаряжение: не экипировано • оригинальная заглушка модели", 14, MUTED)
+	var paper_doll: HBoxContainer = HBoxContainer.new()
+	paper_doll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_hero_view.add_child(paper_doll)
+	var left: VBoxContainer = VBoxContainer.new()
+	paper_doll.add_child(left)
+	_equipment_slots(left, ["Голова", "Шея", "Плечи", "Грудь"])
+	_build_preview(paper_doll)
+	var right: VBoxContainer = VBoxContainer.new()
+	paper_doll.add_child(right)
+	_equipment_slots(right, ["Кисти", "Пояс", "Ноги", "Оружие"])
+	_hero_stats = _label(_hero_view, "", 13, GOLD)
+	_label(_hero_view, "Снаряжение недоступно до M06 • модель временная", 12, MUTED)
 	_future_view = _label(content, "", 17, MUTED)
 	_future_view.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(nav)
 	var bottom: HBoxContainer = HBoxContainer.new()
+	_footer = bottom
 	root.add_child(bottom)
 	_button(bottom, "Отключиться", LobbySession.disconnect_client)
 	_button(bottom, "Выйти из аккаунта", func() -> void: LobbySession.send("logout"))
 	_show_tab("battles")
+	_set_channel("general")
 
-func _build_preview() -> void:
+func _equipment_slots(parent: VBoxContainer, labels: Array[String]) -> void:
+	for text: String in labels:
+		var slot: Button = Button.new()
+		slot.custom_minimum_size = Vector2(80, 38)
+		slot.text = text
+		slot.disabled = true
+		slot.tooltip_text = "Пустой слот • экипировка M06"
+		parent.add_child(slot)
+
+func _build_preview(parent: HBoxContainer) -> void:
 	var container: SubViewportContainer = SubViewportContainer.new()
 	container.stretch = true
 	container.custom_minimum_size.y = 170
 	container.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_hero_view.add_child(container)
+	container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(container)
 	var viewport: SubViewport = SubViewport.new()
 	viewport.size = Vector2i(320, 220)
 	viewport.own_world_3d = true
@@ -267,9 +317,30 @@ func _toggle_ready() -> void:
 func _select_room(index: int) -> void:
 	_selected = str(_room_list.get_item_metadata(index))
 	_update_details()
+	_update_actions()
+
+func _update_actions() -> void:
+	var snapshot: Dictionary = LobbySession.view()["snapshot"]
+	var current: String = str(snapshot.get("room", ""))
+	var selected_room: Dictionary = {}
+	var own_room: Dictionary = {}
+	for room: Variant in snapshot.get("rooms", []):
+		if str(room["id"]) == _selected:
+			selected_room = room
+		if str(room["id"]) == current:
+			own_room = room
+	for button: Button in _create_buttons:
+		button.disabled = not current.is_empty()
+	_join_button.disabled = not current.is_empty() or selected_room.is_empty() or not str(selected_room.get("match", "")).is_empty()
+	_ready_button.disabled = current.is_empty()
+	_ready_button.text = "Не готов" if bool(snapshot.get("ready", false)) else "Готов"
+	_start_button.disabled = own_room.is_empty() or not bool(own_room.get("ready", false))
+	_leave_button.disabled = current.is_empty()
 
 func _set_channel(channel: String) -> void:
 	_channel = channel
+	for key: Variant in _channels:
+		(_channels[key] as Button).set_pressed_no_signal(key == channel)
 	_update_chat()
 
 func _send_chat(message: String) -> void:
@@ -277,6 +348,8 @@ func _send_chat(message: String) -> void:
 	_chat_input.clear()
 
 func _show_tab(tab: String) -> void:
+	for key: Variant in _tabs:
+		(_tabs[key] as Button).set_pressed_no_signal(key == tab)
 	_battle_view.visible = tab == "battles"
 	_hero_view.visible = tab == "hero"
 	_future_view.visible = tab in ["shop", "talents"]
@@ -287,7 +360,9 @@ func _refresh() -> void:
 	var authenticated: bool = bool(state["authenticated"])
 	(_login.get_parent() as Control).visible = not authenticated
 	_main.visible = authenticated
-	_status.text = str(state["status"])
+	_status.text = Skin.status(str(state["status"]))
+	_footer.visible = authenticated
+	_layout.alignment = BoxContainer.ALIGNMENT_BEGIN if authenticated else BoxContainer.ALIGNMENT_CENTER
 	var busy: bool = str(state["status"]) in ["CONNECTING", "AUTHENTICATING"]
 	_resume.disabled = busy or not bool(state["can_resume"])
 	_login_button.disabled = busy
@@ -297,6 +372,8 @@ func _refresh() -> void:
 		_header.text = "%s  |  Recruit  •  Rating %s  •  Honor %s  •  Gold %s" % [
 			profile.get("username", ""), profile.get("rating", 0), profile.get("honor", 0), profile.get("gold", 0)]
 		_hero_label.text = "%s • %s Mage • Lv. %s" % [profile.get("username", ""), "Human" if _team() == 1 else "Undead", profile.get("level", 10)]
+		_profile_line.text = "%s\n%s • Маг\nУровень %s" % [profile.get("username", ""), "Альянс" if _team() == 1 else "Орда", profile.get("level", 10)]
+		_hero_stats.text = "Рейтинг %s  •  Честь %s  •  Золото %s" % [profile.get("rating", 0), profile.get("honor", 0), profile.get("gold", 0)]
 		var snapshot: Dictionary = state["snapshot"]
 		_room_list.clear()
 		var rooms: Array = snapshot.get("rooms", [])
@@ -310,8 +387,9 @@ func _refresh() -> void:
 				_room_list.select(index)
 		_update_details()
 		_update_chat()
+		_update_actions()
 	else:
-		_header.text = "PvP • WotLK 3.3.5a • Technical Lobby"
+		_header.text = "Поля боя • игровой мир"
 	_update_arena(str(state["snapshot"].get("match", "")) if authenticated else "")
 	_publish_test()
 
