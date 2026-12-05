@@ -91,6 +91,7 @@ def page_for(browser):
 
 def ui_register(page,name):
     # Drive actual Godot controls via mouse/keyboard, not the intent bridge.
+    page.bring_to_front()
     page.wait_for_function("window.m02UI && JSON.parse(window.m02UI).register[1] > 0",timeout=20000)
     layout=json.loads(page.evaluate("window.m02UI"))
     canvas=page.locator("canvas")
@@ -102,11 +103,19 @@ def ui_register(page,name):
         w,h=layout["viewport"]
         page.mouse.click(box["x"]+x*box["width"]/w,box["y"]+y*box["height"]/h)
     click("username")
-    page.keyboard.type(name)
+    page.wait_for_timeout(150)
+    page.keyboard.type(name,delay=35)
     click("password")
-    page.keyboard.type(PASSWORD)
+    page.wait_for_timeout(150)
+    page.keyboard.type(PASSWORD,delay=35)
+    page.wait_for_timeout(150)
     click("register")
-    wait(page,"s.authenticated && s.status==='OK'")
+    try:
+        wait(page,"s.authenticated && s.status==='OK'")
+    except Exception:
+        current=state(page)
+        print("M02_UI_DIAGNOSTIC",current["status"],current["authenticated"],layout,flush=True)
+        raise
     print("M02_UI_REGISTER_PASS",flush=True)
 
 def auth(page,mode,name,race,expected="OK",password=PASSWORD):
@@ -138,8 +147,8 @@ def main():
     with sync_playwright() as p:
         browser=p.chromium.launch(args=["--ignore-certificate-errors","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"])
         ca,a,sa=page_for(browser)
-        cb,b,sb=page_for(browser)
         ui_register(a,"alice")
+        cb,b,sb=page_for(browser)
         auth(b,"register","bob",5)
         alice_id=state(a)["snapshot"]["profile"]["id"]
         assert state(a)["snapshot"]["profile"]["class_id"]==8
