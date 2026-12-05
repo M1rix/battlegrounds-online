@@ -184,11 +184,11 @@ def main():
             invoke(a,"yaw",0)
             x=settled(a)["authoritative"][0]
             if abs(x)>0.1:
-                drive(a,1 if x<0 else -1,0,max(1,round(abs(x)/0.2)))
+                drive(a,1 if x<0 else -1,0,max(1,round(abs(x)/(7*0.9144/30))))
             wall_start=settled(a)["authoritative"]
             assert abs(wall_start[0])<0.4,wall_start
             wall=drive(a,0,-1,60)["authoritative"]
-            assert 1.399<wall[1]<1.61,wall
+            assert 1.399<wall[1]<1.614,wall
             invoke(a,"stop")
             settled(a)
             print("M03_SERVER_WALL_PASS",flush=True)

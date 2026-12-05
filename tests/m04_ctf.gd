@@ -162,7 +162,7 @@ func _initialize() -> void:
 	advance(m,45)
 	var before: Vector2 = b["position"]
 	m._move_player(b, {"axis":Vector2(1,0),"yaw":0.0})
-	check(is_equal_approx(before.distance_to(b["position"]),0.12), "slow movement")
+	check(is_equal_approx(before.distance_to(b["position"]),0.128016), "slow movement")
 	print("M04_CTF_CHECKS ", checks, " failures=", failures)
 	if failures == 0:
 		print("M04_CTF_PASS")

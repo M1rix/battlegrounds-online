@@ -2,8 +2,11 @@ extends RefCounted
 ## Shared deterministic planar motor; meters/radians, fixed 30 Hz. No clock or IO.
 const HZ: int = 30
 const DT: float = 1.0 / HZ
-const SPEED: float = 6.0
-const BACK_SPEED: float = 3.6
+# TrinityCore 0a2fca1... Unit.cpp:95 playerBaseMoveSpeed MOVE_RUN / MOVE_RUN_BACK.
+# Project coordinates use meters; game yards converted consistently with SpellRange.
+const YARD_METERS: float = 0.9144
+const SPEED: float = 7.0 * YARD_METERS
+const BACK_SPEED: float = 4.5 * YARD_METERS
 const RADIUS: float = 0.4
 const LIMIT: float = 18.0
 const WALLS: Array[Rect2] = [
@@ -32,7 +35,7 @@ static func step(position: Vector2, axis: Vector2, yaw: float) -> Vector2:
 	var movement: Vector2 = axis.limit_length(1.0)
 	var speed: float = BACK_SPEED if movement.y > 0.0 else SPEED
 	var displacement: Vector2 = movement.rotated(-yaw) * speed * DT
-	# Max step 0.2m, smaller than any inflated obstacle thickness. Axis slide.
+	# Max step 0.21336m, smaller than any inflated obstacle thickness. Axis slide.
 	var candidate: Vector2 = Vector2(clampf(position.x + displacement.x, -LIMIT + RADIUS, LIMIT - RADIUS), position.y)
 	if free_at(candidate):
 		position = candidate

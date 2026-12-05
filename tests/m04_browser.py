@@ -19,7 +19,7 @@ def move_z(page,z,finish_allowed=False):
     delta=z-state["authoritative"][1]
     if abs(delta)>0.12:
         m03.invoke(page,"yaw",0 if delta<0 else math.pi)
-        m03.drive(page,0,-1,max(1,round(abs(delta)/0.2)))
+        m03.drive(page,0,-1,max(1,round(abs(delta)/(7*0.9144/30))))
     final=m03.settled(page)
     pos=final["authoritative"]
     if finish_allowed and final["ctf"]["phase"]=="FINISHED":

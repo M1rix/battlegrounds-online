@@ -17,9 +17,9 @@ func _initialize() -> void:
 	var p: Vector2 = start
 	for i: int in range(30):
 		p = Rules.step(p, Vector2(1, 0), 0.0)
-	_check(is_equal_approx(p.distance_to(start), 6.0), "speed")
-	_check(Rules.step(start, Vector2(1, -1), 0.0).distance_to(start) <= 0.20001, "diagonal")
-	_check(is_equal_approx(Rules.step(start, Vector2(0, 1), 0).distance_to(start), 0.12), "backward")
+	_check(is_equal_approx(p.distance_to(start), 6.4008), "speed")
+	_check(Rules.step(start, Vector2(1, -1), 0.0).distance_to(start) <= 0.21337, "diagonal")
+	_check(is_equal_approx(Rules.step(start, Vector2(0, 1), 0).distance_to(start), 0.13716), "backward")
 	_check(Rules.step(start, Vector2(0, -1), PI / 2).x < 0.0, "yaw")
 	_check(Rules.step(start, Vector2(20, 0), 0) == start, "overspeed")
 	_check(Rules.step(start, Vector2(NAN, 0), 0) == start, "nan")
@@ -27,7 +27,7 @@ func _initialize() -> void:
 	p = Vector2(0, 6)
 	for i: int in range(100):
 		p = Rules.step(p, Vector2(0, -1), 0)
-	_check(p.y >= 1.3999 and p.y < 1.61 and Rules.free_at(p), "wall")
+	_check(p.y >= 1.3999 and p.y < 1.614 and Rules.free_at(p), "wall")
 	p = Vector2(16, 16)
 	for i: int in range(100):
 		p = Rules.step(p, Vector2(1, 1), 0)
@@ -39,12 +39,12 @@ func _initialize() -> void:
 	pred.reconcile(start, 0, 0)
 	pred.issue(Vector2(1, 0), 0)
 	pred.issue(Vector2(1, 0), 0)
-	_check(is_equal_approx(pred.position.x, 0.4), "prediction")
+	_check(is_equal_approx(pred.position.x, 0.42672), "prediction")
 	pred.reconcile(Vector2(0.1, 8), 0, 1)
-	_check(is_equal_approx(pred.position.x, 0.3) and pred.pending.size() == 1, "replay")
+	_check(is_equal_approx(pred.position.x, 0.31336) and pred.pending.size() == 1, "replay")
 	_check(pred.corrections == 1, "correction")
 	pred.reconcile(Vector2(0.2, 8), 0, 0)
-	_check(is_equal_approx(pred.position.x, 0.3), "stale ack")
+	_check(is_equal_approx(pred.position.x, 0.31336), "stale ack")
 	var accounts: Dictionary = {"a": {"peer": 2,"profile":{"username":"alice","race_id":1},"room":"one"},
 		"b":{"peer":3,"profile":{"username":"bob","race_id":5},"room":"one"},
 		"c":{"peer":4,"profile":{"username":"carol","race_id":1},"room":"two"}}
@@ -58,7 +58,7 @@ func _initialize() -> void:
 	_check(arena.enqueue("a", 13, Vector2(1,0), 0, 0) == "INPUT_QUEUE_FULL", "bounded")
 	_check(arena.enqueue("a", 12, Vector2.ZERO, 0, 0) == "INVALID_INPUT_FRAME", "replay frame")
 	arena.step()
-	_check(is_equal_approx(origin.distance_to(arena.players["a"]["position"]), 0.2), "one step per tick")
+	_check(is_equal_approx(origin.distance_to(arena.players["a"]["position"]), 0.21336), "one step per tick")
 	_check(arena.snapshot("a")["ack"] == 1, "ack only consumed")
 	_check(arena.select_target("a", "alice", false) == "INVALID_TARGET", "self target")
 	_check(arena.select_target("a", "", true) == "OK" and arena.snapshot("a")["target"] == "bob", "nearest enemy")
