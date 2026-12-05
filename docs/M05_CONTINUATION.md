@@ -48,3 +48,6 @@ SourceRules retains actual Fireball periodic coefficient from the pinned DBC row
 
 ## Restricted root lifecycle and aura DTO integration (2026-12-06)
 CombatEngine now has source-preview-only internal validated root-hit seam, CrowdControlState expiry/DR, root movement suppression (does not cancel casts just because movement input is pressed while rooted), and damage-budget break from actual resolved negative magic/periodic damage proc masks (SpellMgr.h 0x00020000/0x00080000). Unit.cpp:8698ff clears DR on JUST_DIED; active source control clears with combatant lifecycle. Only own/selected target primitive aura DTOs in match snapshots; no internal state or UUIDs. This is not the Frost Nova AoE cast implementation, does not grant any skill, and does not implement Polymorph movement/transform. SOURCE_LOCKED still rejects it. Tests distinguish explicit trusted hit seam from real casts.
+
+## Aura HUD read model (2026-12-06)
+Root lifecycle commit de29d34 passed 94/94 source runtime and Windows data/native. UnitFrame now renders server aura DTOs with timer, tooltip, buff/debuff border and overflow; no client-side aura creation. Native UI gate added to Windows/Linux and source-locked browser asserts zero fake auras. Active preview effects still not reachable from normal clients. All protected graphics excluded.

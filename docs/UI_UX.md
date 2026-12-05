@@ -31,3 +31,6 @@ Real CTF uses server slot metadata for names, cost and enabled state. SOURCE_LOC
 
 ## M05 spellbook
 Original dark/gold two-page read-only SpellbookPanel, P opens and Escape closes in match; list/details from authoritative server candidate metadata. Explicit blocked/required-level reasons; no invented cost or learned-state claim. Modal guards world input. Not yet full learned spellbook, drag/drop, aura icons or live CC feedback; owner visual acceptance and final browser gate required.
+
+## M05 aura frame extension
+UnitFrame includes a read-only aura strip (own/selected target). Icon/label, positive/debuff border, remaining server tick time, tooltip and overflow indicator; empty or expired DTO entries hidden. Original visual symbols remain placeholders, not original client art. Native UI test covers active/expired/empty aura DTOs; locked real browser gate asserts no fake player auras. Active source combat browser visuals cannot be accepted while SOURCE_LOCKED is active.

@@ -56,6 +56,9 @@ jobs:
           grep -q M05_COMBAT_PASS artifacts/m05-combat.log
           .tools/godot --headless --path . --script res://tests/m05_formulas.gd 2>&1 | tee artifacts/m05-formulas.log
           grep -q M05_FORMULA_PASS artifacts/m05-formulas.log
+          .tools/godot --headless --path . --script res://tests/m05_ui.gd 2>&1 | tee artifacts/m05-ui.log
+          grep -q M05_UI_PASS artifacts/m05-ui.log
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' artifacts/m05-ui.log; then exit 1; fi
           if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' artifacts/m05-formulas.log; then exit 1; fi
           if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' artifacts/m05-combat.log; then exit 1; fi
           if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' artifacts/m04-ctf.log; then exit 1; fi
@@ -153,4 +156,7 @@ jobs:
           & $env:GODOT_WIN --headless --path . --script res://tests/m05_formulas.gd 2>&1 | Tee-Object -FilePath windows-formulas.log
           if ($LASTEXITCODE -ne 0 -or (Select-String -Path windows-formulas.log -Pattern 'SCRIPT ERROR|Parse Error|ERROR:')) { throw 'Formula test failed' }
           if (-not (Select-String -Path windows-formulas.log -Pattern 'M05_FORMULA_PASS')) { throw 'Formula marker missing' }
+          & $env:GODOT_WIN --headless --path . --script res://tests/m05_ui.gd 2>&1 | Tee-Object -FilePath windows-ui.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path windows-ui.log -Pattern 'SCRIPT ERROR|Parse Error|ERROR:')) { throw 'Aura UI test failed' }
+          if (-not (Select-String -Path windows-ui.log -Pattern 'M05_UI_PASS')) { throw 'Aura UI marker missing' }
           Write-Output 'M05_WINDOWS_FORMULA_PASS'

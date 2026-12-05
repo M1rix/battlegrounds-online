@@ -22,8 +22,8 @@ def main():
         m02.command(a,"ready",value=1)
         m02.command(b,"ready",value=1)
         m02.command(a,"start")
-        m03.wait(a,"s.ctf && s.ctf.ruleset==='SOURCE_LOCKED' && s.wow_ui.player_visible && s.wow_ui.hp===187 && s.wow_ui.mana===456 && s.wow_ui.enabled_slots===0")
-        m03.wait(b,"s.ctf && s.ctf.ruleset==='SOURCE_LOCKED' && s.wow_ui.player_visible && s.wow_ui.hp===197 && s.wow_ui.mana===426 && s.wow_ui.enabled_slots===0")
+        m03.wait(a,"s.ctf && s.ctf.ruleset==='SOURCE_LOCKED' && s.wow_ui.player_visible && s.wow_ui.hp===187 && s.wow_ui.mana===456 && s.wow_ui.enabled_slots===0 && s.wow_ui.player_auras===0")
+        m03.wait(b,"s.ctf && s.ctf.ruleset==='SOURCE_LOCKED' && s.wow_ui.player_visible && s.wow_ui.hp===197 && s.wow_ui.mana===426 && s.wow_ui.enabled_slots===0 && s.wow_ui.player_auras===0")
         entries=m02.state(a)["snapshot"]["source_spellbook"]
         assert len(entries)==9
         by_id={x["id"]:x for x in entries}

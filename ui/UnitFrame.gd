@@ -1,5 +1,7 @@
 extends PanelContainer
 const WowStyle = preload("res://ui/WowTheme.gd")
+const AuraStrip = preload("res://ui/AuraStrip.gd")
+var _auras: AuraStrip
 var _name: Label
 var _portrait: Label
 var _hp: ProgressBar
@@ -12,9 +14,13 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_theme_stylebox_override("panel", WowStyle.frame(Color("#181613e8"), WowStyle.EDGE, 5, 2))
 	custom_minimum_size = Vector2(174, 74)
+	var frame_col: VBoxContainer = VBoxContainer.new()
+	frame_col.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	frame_col.add_theme_constant_override("separation",3)
+	add_child(frame_col)
 	var row: HBoxContainer = HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(row)
+	frame_col.add_child(row)
 	var portrait: PanelContainer = PanelContainer.new()
 	portrait.custom_minimum_size = Vector2(38, 60)
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -47,6 +53,8 @@ func _ready() -> void:
 	_state.add_theme_font_size_override("font_size", 12)
 	_state.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(_state)
+	_auras=AuraStrip.new()
+	frame_col.add_child(_auras)
 
 func _bar_label(bar: ProgressBar) -> Label:
 	var label: Label = Label.new()
@@ -58,7 +66,8 @@ func _bar_label(bar: ProgressBar) -> Label:
 	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	return label
 
-func show_unit(row: Dictionary) -> void:
+func show_unit(row: Dictionary,tick: int = 0) -> void:
+	_auras.set_auras(row.get("auras",[]),tick)
 	visible = not row.is_empty()
 	if row.is_empty():
 		return

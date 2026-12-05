@@ -396,8 +396,8 @@ func _refresh_chat() -> void:
 func _update_frames() -> void:
 	var own: Dictionary = _combat_rows.get(_self_id, {})
 	var enemy: Dictionary = _combat_rows.get(_target, {})
-	_player_frame.show_unit(own)
-	_enemy_frame.show_unit(enemy)
+	_player_frame.show_unit(own,_last_tick)
+	_enemy_frame.show_unit(enemy,_last_tick)
 	_minimap.update_map(_authoritative, _yaw, _ctf.get("flags", []))
 	if _ctf.is_empty():
 		_info.text = "ТРЕНИРОВКА"
@@ -696,7 +696,7 @@ func _publish_test() -> void:
 		"authoritative": [_authoritative.x, _authoritative.y], "ack": _prediction.acknowledged,
 		"seq": _prediction.sequence, "pending": _prediction.pending.size(), "corrections": _prediction.corrections,
 		"max_error": _prediction.max_error, "axis": [axis.x, axis.y], "yaw": _yaw,
-		"ctf": _ctf, "combat": _combat_rows, "wow_ui": {"player_visible": _player_frame.is_visible_in_tree(), "target_visible": _enemy_frame.is_visible_in_tree(), "hp": _player_frame._hp.value, "mana": _player_frame._mana.value, "minimap_visible": _minimap.is_visible_in_tree(), "cast_visible": _cast_bar.is_visible_in_tree(), "gcd": _gcd_bar.value, "cooldown4": _cooldown_labels[3].text, "chat_focus": _chat_input.has_focus(), "chat_text": _chat_view.text, "action_count": _actions.size(), "enabled_slots": _enabled_action_slots(), "spellbook_visible": _spellbook.is_visible_in_tree(), "spellbook_rows": _spellbook.row_count(), "layout_clear": _layout_clear()}, "result_visible": _result.is_visible_in_tree(), "result_text": _result.text, "drive_remaining": _test_remaining, "drive_end_seq": _test_end_seq, "actors": actors, "last_pick": _last_pick, "looking": _look, "viewport": [get_viewport().get_visible_rect().size.x, get_viewport().get_visible_rect().size.y]})
+		"ctf": _ctf, "combat": _combat_rows, "wow_ui": {"player_visible": _player_frame.is_visible_in_tree(), "target_visible": _enemy_frame.is_visible_in_tree(), "hp": _player_frame._hp.value, "mana": _player_frame._mana.value, "minimap_visible": _minimap.is_visible_in_tree(), "cast_visible": _cast_bar.is_visible_in_tree(), "gcd": _gcd_bar.value, "cooldown4": _cooldown_labels[3].text, "chat_focus": _chat_input.has_focus(), "chat_text": _chat_view.text, "action_count": _actions.size(), "enabled_slots": _enabled_action_slots(), "spellbook_visible": _spellbook.is_visible_in_tree(), "spellbook_rows": _spellbook.row_count(), "player_auras": _player_frame._auras.visible_count, "target_auras": _enemy_frame._auras.visible_count, "layout_clear": _layout_clear()}, "result_visible": _result.is_visible_in_tree(), "result_text": _result.text, "drive_remaining": _test_remaining, "drive_end_seq": _test_end_seq, "actors": actors, "last_pick": _last_pick, "looking": _look, "viewport": [get_viewport().get_visible_rect().size.x, get_viewport().get_visible_rect().size.y]})
 
 func _test_command(args: Array) -> void:
 	if args.is_empty():
