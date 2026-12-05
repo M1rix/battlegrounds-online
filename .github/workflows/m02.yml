@@ -73,6 +73,11 @@ jobs:
           set -o pipefail
           python tests/m03_browser.py | tee artifacts/m03-result.log
           grep -q M03_WEB_E2E_PASS artifacts/m03-result.log
+      - name: Full CTF match with two real WASM clients
+        run: |
+          set -o pipefail
+          python tests/m04_browser.py | tee artifacts/m04-result.log
+          grep -q M04_WEB_E2E_PASS artifacts/m04-result.log
       - name: Print runner-local logs
         if: always()
         run: |
