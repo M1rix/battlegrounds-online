@@ -26,3 +26,6 @@ Every new screen follows WoW WotLK composition and interactions (UI_UX.md); veri
 
 ## Source-only acceptance
 Every gameplay rule or definition requires pinned DBC/TDB/core provenance, joins and verified handlers, explicit blocked status for unsupported, golden tests and authoritative multiplayer checks. No production fallback to fixtures. Separate real-catalog source lock test and synthetic regressions; fail if unverified skill changes HP/mana/GCD/cooldown. Check export boundary excludes server combat rules and no Actions Artifacts. See SOURCE_DATA_POLICY.md.
+
+## M05 continuation evidence
+55/55 formula checks Windows and 48/48 real-source runtime/CC checks Linux at ced9bdc; native Windows data and foundation regression green. Strict source lock real-catalog two-browser E2E passed at b9d1cbd (47554972215). Latest combined browser regression and spellbook checks recorded separately; no live combat acceptance. No Actions Artifacts. See M05_CONTINUATION.md.

@@ -39,3 +39,6 @@ create command message allowlist CTF or PRACTICE (empty retains M03 regression m
 
 ## RPC v5 source-only contract
 Protocol bumped to 5. Match CTF snapshot adds ruleset and own action_slots (id/name/cost/cast/cooldown/enabled). Real source-only clients see SOURCE_LOCKED and disabled abilities; server rejects unaudited actions with SOURCE_NOT_VERIFIED, no resource/state mutation. Fixture hash and explicit --dev-fixture required for synthetic regression. Internal preview has no network entrypoint. Old clients rejected. See SOURCE_DATA_POLICY.md.
+
+## M05 continuation: protocol v5 additive metadata
+Lobby snapshot adds source_spellbook (nine audited candidate rows, no learned-state guarantee), not a per-tick combat payload or new RPC. Source lock remains authoritative. Runner-local ci_source_probe export feature plus loopback and explicit m02test query enables real catalog browser test automation without enabling combat or synthetic data. Normal real-catalog export cannot enable bridge from query alone. Both clients use same pinned build.

@@ -25,3 +25,10 @@ All implemented/future screens follow WoW WotLK 3.3.5a UI/UX. Retrofit login/lob
 
 ## Cross-cutting REQUIRED source-data gate
 [Source data policy](SOURCE_DATA_POLICY.md) applies to all milestones; no invented gameplay fields/IDs/formulas/effects. Real source-only CTF objective test can proceed with unaudited combat disabled. M05 remains IN_PROGRESS, M06 blocked until proper combat/data acceptance. Historical synthetic tests are regressions, not real-game fidelity.
+
+### M05 continuation (0.1.18)
+- M05.1: 62 historical world update blobs hash-verified; scoped direct-reference review complete; full dependency/effective-world verification remains open.
+- M05.2: restricted direct-magic formula composition, GT stats, resistance and mana regeneration primitives tested; live dispatch/modifier integration open.
+- M05.3: DR, breakable CC and pushback primitives tested; target selection, aura lifecycle integration, movement/transform and source spell acquisition open. No out-of-level interrupt/dispel spells granted.
+- M05.4: read-only source spellbook, actual server metadata; final browser and visual acceptance open. Buff/debuff feedback from live source combat open.
+- M05.5: strict real-catalog rejection E2E repaired and passed. Full live source-combat network acceptance open; SOURCE_LOCKED must not be removed yet. [Evidence](M05_CONTINUATION.md).

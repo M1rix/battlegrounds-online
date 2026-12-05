@@ -28,3 +28,6 @@ UI E2E failure in 47527608454 was a drop auto-return race in test timing; return
 
 ## Source-only HUD
 Real CTF uses server slot metadata for names, cost and enabled state. SOURCE_LOCKED banner indicates combat not yet verified; unavailable spells disabled with explicit reason, no fake tooltip stats. Fixture shows TEST FIXTURE. Unverified rank label removed. See SOURCE_DATA_POLICY.md.
+
+## M05 spellbook
+Original dark/gold two-page read-only SpellbookPanel, P opens and Escape closes in match; list/details from authoritative server candidate metadata. Explicit blocked/required-level reasons; no invented cost or learned-state claim. Modal guards world input. Not yet full learned spellbook, drag/drop, aura icons or live CC feedback; owner visual acceptance and final browser gate required.

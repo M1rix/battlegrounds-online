@@ -23,3 +23,6 @@ See [M05.md](M05.md). CTF uses decomposed independent CombatEngine; existing M04
 
 ## REQUIRED source-only override (2026-12-05)
 [Source data policy](SOURCE_DATA_POLICY.md) supersedes the M04 prototype balance for real play. Real server SOURCE_LOCKED with pinned source stats/metadata, blocks unaudited spells without side effects; no fallback. M04 fixture values only explicit synthetic test. Raw preview only internal tests, no actual full combat accepted. Item, aura, stat, profession and talent activation requires source proof and full relevant rule implementation.
+
+## 0.1.18: audited formula and CC primitives
+Restricted direct-magic resolver takes explicit context and rolls, including DBC coefficient, rank penalty, hit, crit, and resistance. GT crit/regen, five-second/fractional mana regeneration, DR, Nova damage budget, Poly damage break and heal helper, and pushback are tested separately. Not wired into live SpellExecutor; no complete modifier/absorb/reflection/resilience/periodic pipeline or live CC. SOURCE_LOCKED retained. Full references and caveats: [M05_CONTINUATION.md](M05_CONTINUATION.md).
