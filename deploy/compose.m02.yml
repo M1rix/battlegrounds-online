@@ -1,0 +1,32 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: battlegrounds
+      POSTGRES_USER: lobby
+      POSTGRES_PASSWORD: ${M02_DB_PASSWORD:?required}
+    volumes:
+      - m02_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lobby -d battlegrounds"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  adapter:
+    build: ../server/persistence
+    environment:
+      DATABASE_URL: postgresql://lobby:${M02_DB_PASSWORD:?required}@db:5432/battlegrounds
+      LOBBY_ADAPTER_TOKEN: ${LOBBY_ADAPTER_TOKEN:?required}
+      ADAPTER_BIND: 0.0.0.0
+    ports:
+      - "127.0.0.1:9082:9082"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9082/health', timeout=3)"]
+      interval: 3s
+      timeout: 4s
+      retries: 20
+volumes:
+  m02_db:
