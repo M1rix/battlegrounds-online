@@ -18,3 +18,6 @@ New ADR: context, options, decision, status, consequences, validation evidence, 
 
 ## M00 implementation decisions
 ADR-001 implementation pin: 4.3-stable + matching official templates. ADR-002/003: local loopback headless + WebSocketMultiplayerPeer, TLS proxy spike; production acceptance pending measurements. ADR-005 proposed baseline: server-local HTTP adapter to private PostgreSQL, transaction-oriented endpoints, implementation language/driver and authentication M02; no persistence in M00. Deployment target Linux x86_64 VM/container + Nginx same-origin HTTPS/WSS, exact production host TBD. Godot/WSS spike verified on CI; production readiness not implied. See [M00.md](M00.md).
+
+## Owner CI policy (REQUIRED)
+No GitHub Actions Artifacts: no upload/download. CI logs and exit codes, runner-local outputs only.

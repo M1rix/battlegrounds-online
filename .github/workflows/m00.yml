@@ -42,16 +42,11 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Real HTTPS WASM and WSS RPC smoke
         run: bash tests/web_smoke.sh
-      - uses: actions/upload-artifact@v4
+      - name: Print runner-local logs
         if: always()
-        with:
-          name: m00-godot-evidence
-          path: artifacts/
-      - uses: actions/upload-artifact@v4
-        if: success()
-        with:
-          name: m00-web
-          path: build/web/
+        run: |
+          for f in artifacts/*.log; do [ -f "$f" ] && { echo "--- $f"; tail -n 60 "$f"; }; done
+          true
   data-audit:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -64,8 +59,3 @@ jobs:
       - run: python tools/audit_data.py
         env:
           GITHUB_TOKEN: ${{ github.token }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: m00-data-inventory
-          path: artifacts/data-audit.json

@@ -1,5 +1,5 @@
 # Roadmap & milestones
-M00 DONE (technical acceptance) as of 2026-12-05; M01–M10 TODO. See [M00 evidence checklist](M00.md). No implied completion. Each milestone requires code, reproducible evidence, tests and updated SoT/ADR; partial work remains IN_PROGRESS. Dependencies sequential unless noted.
+M00 ACCEPTED (CI + owner 7/7); M01 IN_PROGRESS; M02–M10 TODO. See [M00 evidence checklist](M00.md). No implied completion. Each milestone requires code, reproducible evidence, tests and updated SoT/ADR; partial work remains IN_PROGRESS. Dependencies sequential unless noted.
 
 | ID | Deliverable | Acceptance gate |
 |---|---|---|
