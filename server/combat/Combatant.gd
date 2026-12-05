@@ -1,0 +1,34 @@
+extends RefCounted
+## Transitional adapter around existing authoritative player dictionary.
+## No second mutable HP/mana copy; migration to typed storage follows the audit.
+var id: String
+var state: Dictionary
+
+func _init(key: String, player: Dictionary, max_hp: int, max_mana: int) -> void:
+	id = key
+	state = player
+	state.merge({"hp":max_hp, "mana":max_mana, "max_hp":max_hp, "max_mana":max_mana,
+		"gcd":0, "cooldowns":{}, "cast":{}, "respawn":0, "kills":0, "deaths":0,
+		"slow":0, "burn":{}, "last_event":"", "spawn":player["position"]})
+
+func alive() -> bool:
+	return int(state["hp"]) > 0
+
+func online() -> bool:
+	return int(state["peer"]) != 0
+
+func clear_effects() -> void:
+	state["cast"] = {}
+	state["burn"] = {}
+	state["slow"] = 0
+
+func respawn() -> void:
+	state["hp"] = state["max_hp"]
+	state["mana"] = state["max_mana"]
+	state["position"] = state["spawn"]
+	state["respawn"] = 0
+	state["gcd"] = 0
+	state["cooldowns"] = {}
+	state["ack"] = state["received"]
+	state["queue"] = []
+	state["last_event"] = "RESPAWNED"
