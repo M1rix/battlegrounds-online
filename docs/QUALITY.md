@@ -29,3 +29,6 @@ Every gameplay rule or definition requires pinned DBC/TDB/core provenance, joins
 
 ## M05 continuation evidence
 55/55 formula checks Windows and 48/48 real-source runtime/CC checks Linux at ced9bdc; native Windows data and foundation regression green. Strict source lock real-catalog two-browser E2E passed at b9d1cbd (47554972215). Latest combined browser regression and spellbook checks recorded separately; no live combat acceptance. No Actions Artifacts. See M05_CONTINUATION.md.
+
+## M05 continuation 0.1.20
+94 source runtime checks verified on de29d34; six native aura UI checks verified Windows on 80e5149. Previous full network regression on 630c9d7 passed real catalog lock and synthetic M02–M04. Final-head runs recorded in M05_CONTINUATION.md. None constitutes active source combat acceptance. No Actions Artifacts.

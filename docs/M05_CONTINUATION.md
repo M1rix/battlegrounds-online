@@ -51,3 +51,13 @@ CombatEngine now has source-preview-only internal validated root-hit seam, Crowd
 
 ## Aura HUD read model (2026-12-06)
 Root lifecycle commit de29d34 passed 94/94 source runtime and Windows data/native. UnitFrame now renders server aura DTOs with timer, tooltip, buff/debuff border and overflow; no client-side aura creation. Native UI gate added to Windows/Linux and source-locked browser asserts zero fake auras. Active preview effects still not reachable from normal clients. All protected graphics excluded.
+
+## Current evidence and gates — SoT 0.1.20
+- 48b634f: source runtime 65/65, source policy 22/22 (47557494919).
+- 630c9d7: source runtime 76/76 (47557744402); full old-regression and real-catalog locked E2E success (47557744379, Linux job 145791751842); Windows native success.
+- 673661e: source runtime 84/84, Windows data success (47558042347).
+- de29d34: source runtime 94/94, Windows data/native success (47558257924 / 47558257900).
+- 80e5149be6d1c01910eaf4ed17fa89452941e350: Windows native UI 6/6 (145794204994). Final runs [47558527643](https://github.com/M1rix/battlegrounds-online/actions/runs/47558527643) M02 lobby, M03 arena and M04 CTF in_progress/pending; jobs windows-lobby=completed/success, lobby=in_progress/pending; [47558527627](https://github.com/M1rix/battlegrounds-online/actions/runs/47558527627) M01 data pipeline completed/success; jobs windows-data=completed/success, data=completed/success; [47558527664](https://github.com/M1rix/battlegrounds-online/actions/runs/47558527664) Foundation regression completed/success; jobs data-audit=completed/success, godot=completed/success.
+All three workflow definitions checked: no upload/download-artifact actions. Do not treat previous run as final-head acceptance.
+
+Remaining blockers: effective post-update SQL dependency reconstruction and racial/learned-spell context; actual Frost Nova AoE cast/hit/DR and Polymorph transform/movement/health lifecycle; full aura modifiers, immunity/absorb/resilience/procs, interrupt/pushback event pipeline and relevant dispel rules; production-authoritative source damage/regen context; active source-profile two-client multiplayer and manual Windows visual acceptance. Higher-level spells remain unavailable at level 10. SOURCE_LOCKED remains. M05 IN_PROGRESS, M06 blocked. Windows tests: existing setup-data.bat, pinned Godot console, --script res://tests/m05_source.gd and --script res://tests/m05_ui.gd. No data pack hashes or protocol changes in this continuation.
