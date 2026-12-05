@@ -8,17 +8,30 @@ const Auras = preload("res://server/combat/AuraEngine.gd")
 const Executor = preload("res://server/combat/SpellExecutor.gd")
 const Target = preload("res://server/combat/TargetValidator.gd")
 const Damage = preload("res://server/combat/DamageResolver.gd")
+const SourceAura = preload("res://server/combat/SourceAuraState.gd")
 const RESPAWN_TICKS: int = 300
 var players: Dictionary
 var units: Dictionary = {}
 var executor: Executor
 var enabled: bool = true
+var source_preview: bool = false
+var book: Book
 
-func _init(state: Dictionary, book: Book, obstacles: Array[Rect2]) -> void:
+func _init(state: Dictionary, spellbook: Book, obstacles: Array[Rect2]) -> void:
 	players = state
-	executor = Executor.new(book, Target.new(obstacles), _damage)
+	book = spellbook
+	source_preview = book.source_preview
+	executor = Executor.new(book,Target.new(obstacles),_damage)
 	for key: Variant in players:
-		units[key] = Combatant.new(str(key), players[key], 100, 250)
+		var p: Dictionary = players[key]
+		if source_preview:
+			var stats: Dictionary = book.source_rules.profiles[1 if int(p["team"])==1 else 5]
+			units[key] = Combatant.new(str(key),p,int(stats["max_hp"]),int(stats["max_mana"]))
+			p["base_armor"] = int(stats["armor"])
+			p["armor"] = int(stats["armor"])
+			p["source_auras"] = SourceAura.new()
+		else:
+			units[key] = Combatant.new(str(key),p,100,250)
 
 func synchronize() -> void:
 	for key: Variant in units.keys():
@@ -33,8 +46,13 @@ func movement(p: Dictionary, axis: Vector2, tick: int) -> Vector2:
 	if not enabled or int(p["hp"]) <= 0:
 		return Vector2.ZERO
 	if not axis.is_zero_approx():
+		if source_preview and not p["cast"].is_empty():
+			p["gcd"] = tick
 		Cast.cancel(p)
-	return axis.limit_length(1.0) * Auras.movement_scale(p, tick)
+	if source_preview:
+		var aura: SourceAura = p["source_auras"]
+		return axis.limit_length(1.0) * (1.0+float(aura.modifiers(tick)["movement_pct"])/100.0)
+	return axis.limit_length(1.0) * Auras.movement_scale(p,tick)
 
 func action(key: String, slot: int, tick: int) -> String:
 	if not enabled:
@@ -74,11 +92,18 @@ func step(tick: int) -> void:
 			if tick >= int(p["respawn"]) and unit.online():
 				unit.respawn()
 			continue
-		if tick % 30 == 0:
-			p["mana"] = mini(int(p["max_mana"]), int(p["mana"]) + 5)
-		var event: Dictionary = Auras.advance(p, tick)
-		if not event.is_empty():
-			_damage(str(key), int(event["amount"]), str(event["source"]), tick)
+		if source_preview:
+			# Source mana regeneration is not audited, so preview intentionally has none.
+			var aura: SourceAura = p["source_auras"]
+			for event: Dictionary in aura.advance(tick):
+				_damage(str(key),int(event["amount"]),str(event["source"]),tick)
+			p["armor"] = int(p["base_armor"])+int(aura.modifiers(tick)["armor"])
+		else:
+			if tick % 30 == 0:
+				p["mana"] = mini(int(p["max_mana"]),int(p["mana"])+5)
+			var event: Dictionary = Auras.advance(p,tick)
+			if not event.is_empty():
+				_damage(str(key),int(event["amount"]),str(event["source"]),tick)
 	for key: Variant in keys:
 		var unit: Combatant = units[key]
 		if not unit.alive() or not unit.online():
@@ -86,6 +111,7 @@ func step(tick: int) -> void:
 		var cast: Dictionary = Cast.take_due(unit.state, tick)
 		if not cast.is_empty():
 			executor.execute(players, str(key), str(cast["target"]), int(cast["id"]), tick)
+	executor.advance_impacts(players,tick)
 	for key: Variant in keys:
 		var p: Dictionary = players[key]
 		if not str(p["target"]).is_empty() and not Target.enemy(players, str(key), str(p["target"])):
@@ -93,6 +119,18 @@ func step(tick: int) -> void:
 
 func finish() -> void:
 	enabled = false
+	executor.impacts.clear()
 	for unit: Variant in units.values():
 		unit.clear_effects()
 		unit.state["target"] = ""
+
+func validated_melee_event(attacker: String,victim: String,event_mask: int,hit_mask: int,tick: int) -> bool:
+	# Internal event boundary only; current client has no melee RPC.
+	if not enabled or not source_preview or not Target.enemy(players,attacker,victim):
+		return false
+	var victim_aura: SourceAura = players[victim]["source_auras"]
+	var proc_id: int = victim_aura.proc_spell(event_mask,hit_mask,tick)
+	if proc_id==0 or not book.definitions.has(proc_id):
+		return false
+	var attacker_aura: SourceAura = players[attacker]["source_auras"]
+	return attacker_aura.apply(victim,proc_id,book.definitions[proc_id],tick,executor.rng)

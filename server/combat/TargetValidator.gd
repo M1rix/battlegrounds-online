@@ -31,6 +31,8 @@ func _line_clear(a: Vector2, b: Vector2) -> bool:
 	return true
 
 func validate(players: Dictionary, key: String, target: String, spell: Dictionary) -> String:
+	if bool(spell.get("self",false)):
+		return "OK" if key==target and players.has(key) and int(players[key]["hp"])>0 and int(players[key]["peer"])!=0 else "INVALID_TARGET"
 	if not enemy(players, key, target):
 		return "INVALID_TARGET"
 	var pos: Vector2 = players[key]["position"]

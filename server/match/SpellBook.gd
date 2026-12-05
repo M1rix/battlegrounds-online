@@ -3,12 +3,16 @@ extends RefCounted
 const CLIENT_SHA: String = "d423f72a258aefc650211a75e6b18352c80065e2a1a15008bf2e19f31c8cc6dc"
 const SERVER_SHA: String = "1ed4b103d3ef000102a19f1c5c2bc248cada4528b1027ca250ccc089105f9582"
 const BASE_MANA: int = 250
-const SLOT_IDS: Dictionary = {1: 116, 2: 133, 4: 2136}
+const SLOT_IDS: Dictionary = {1:116,2:133,3:168,4:2136}
+const SourceRules = preload("res://server/combat/SourceRules.gd")
 const EFFECTS: Dictionary = {116: [6, 2, 6], 133: [2, 6], 2136: [2]}
 const DAMAGE: Dictionary = {116: 45, 133: 60, 2136: 55}
 var definitions: Dictionary = {}
+var source_preview: bool = false
+var source_rules: SourceRules
 
 func load_real(client_hash: String) -> Error:
+	source_preview = false
 	if client_hash != CLIENT_SHA:
 		return ERR_INVALID_DATA
 	var path: String = "res://data/generated/server/catalog.json"
@@ -59,7 +63,22 @@ func load_real(client_hash: String) -> Error:
 	print("M04_REAL_SPELLBOOK_PASS")
 	return OK
 
+# Explicit preview/test entrypoint; existing CTF stays on M04 until fidelity gates pass.
+func load_verified_preview(client_hash: String) -> Error:
+	var result: Error = load_real(client_hash)
+	if result != OK:
+		return result
+	var verified: SourceRules = SourceRules.new()
+	result = verified.load_pinned()
+	if result != OK:
+		return result
+	source_rules = verified
+	definitions = verified.spells.duplicate(true)
+	source_preview = true
+	return OK
+
 func load_fixture() -> void:
+	source_preview = false
 	# Authored test balance, never distributed source records. Only explicit fixture server.
 	definitions = {
 		116: {"cast":45,"gcd":45,"cooldown":0,"range":25.0,"min_range":0.0,"cost":15,"damage":45},

@@ -21,6 +21,9 @@ func clear_effects() -> void:
 	state["cast"] = {}
 	state["burn"] = {}
 	state["slow"] = 0
+	if state.has("source_auras"):
+		state["source_auras"].instances.clear()
+		state["armor"] = state["base_armor"]
 
 func respawn() -> void:
 	state["hp"] = state["max_hp"]

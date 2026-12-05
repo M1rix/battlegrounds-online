@@ -1,6 +1,8 @@
 extends SceneTree
 const Source = preload("res://server/combat/SourceRules.gd")
 const Auras = preload("res://server/combat/SourceAuraState.gd")
+const Book = preload("res://server/match/SpellBook.gd")
+const CombatCore = preload("res://server/combat/CombatEngine.gd")
 var checks: int = 0
 var failures: int = 0
 
@@ -52,6 +54,25 @@ func _initialize() -> void:
 	var invalid: Dictionary = data.spells[168].duplicate(true)
 	invalid["effects"].append({"kind":6,"aura":999})
 	check(not own.apply("a",168,invalid,54001,rng) and own.instances.is_empty(),"unknown aura rejects atomically")
+	var book: Book = Book.new()
+	check(book.load_verified_preview(Book.CLIENT_SHA)==OK,"verified preview book")
+	var players: Dictionary = {"a":{"position":Vector2(-4,0),"peer":2,"team":1,"target":"b","received":0,"queue":[]},
+		"b":{"position":Vector2(-4,3),"peer":3,"team":2,"target":"a","received":0,"queue":[]}}
+	var core: CombatCore = CombatCore.new(players,book,[])
+	core.executor.rng.seed=12340
+	check(players["a"]["hp"]==187 and players["b"]["mana"]==426,"engine uses real stats")
+	check(core.action("a",3,1)=="OK" and players["a"]["armor"]==72 and players["a"]["mana"]==409,"Armor spell self")
+	check(core.validated_melee_event("b","a",8,1,2),"validated proc boundary")
+	check(is_equal_approx(core.movement(players["b"],Vector2(1,0),3).length(),0.7),"Chilled movement")
+	check(core.action("a",1,46)=="OK","Frostbolt cast")
+	core.step(91)
+	check(players["b"]["hp"]==197 and players["a"]["mana"]==398,"projectile delay and mana")
+	core.step(97)
+	check(int(players["b"]["hp"])>=175 and int(players["b"]["hp"])<=177,"raw impact bounds")
+	check(is_equal_approx(core.movement(players["b"],Vector2(1,0),97).length(),0.6),"Frostbolt slow")
+	check(core.action("a",5,98)=="UNSUPPORTED_SPELL","no unsupported ability")
+	core.finish()
+	check(core.action("a",3,100)=="MATCH_FINISHED","finish")
 	print("M05_SOURCE_RUNTIME_CHECKS ",checks," failures=",failures)
 	if failures==0:
 		print("M05_SOURCE_RUNTIME_PASS")
