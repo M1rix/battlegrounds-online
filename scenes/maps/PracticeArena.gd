@@ -1,4 +1,5 @@
 extends Node3D
+const FlagRules = preload("res://domain/ctf/FlagRules.gd")
 const Rules = preload("res://domain/movement/ArenaRules.gd")
 const Prediction = preload("res://domain/movement/Prediction.gd")
 const Hero = preload("res://scenes/hero/WoWHero.gd")
@@ -34,6 +35,15 @@ var _input_suppressed: bool = false
 var _pick_pending: bool = false
 var _pick_screen: Vector2 = Vector2.ZERO
 var _last_pick: String = ""
+var _ctf: Dictionary = {}
+var _combat_rows: Dictionary = {}
+var _flag_meshes: Dictionary = {}
+var _score: Label
+var _resources: Label
+var _notice: Label
+var _result: Label
+var _flag_button: Button
+var _motion_scale: float = 1.0
 
 func _ready() -> void:
 	_match_id = str(LobbySession.view()["snapshot"].get("match", ""))
@@ -120,6 +130,25 @@ func _build_hud() -> void:
 	hints.text = "WASD • ПКМ: камера / поворот • Tab / ЛКМ: цель • Esc: освободить мышь"
 	hints.add_theme_font_size_override("font_size", 14)
 	top.add_child(hints)
+	_score = Label.new()
+	_resources = Label.new()
+	_notice = Label.new()
+	top.add_child(_score)
+	top.add_child(_resources)
+	top.add_child(_notice)
+	_flag_button = Button.new()
+	_flag_button.text = "F • Флаг"
+	_flag_button.pressed.connect(func() -> void: LobbySession.send("interact"))
+	top.add_child(_flag_button)
+	_flag_button.hide()
+	_result = Label.new()
+	_result.add_theme_font_size_override("font_size", 28)
+	_result.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_result.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_result.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_result)
+	_result.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_result.hide()
 	var leave: Button = Button.new()
 	leave.text = "В лобби"
 	leave.pressed.connect(func() -> void: _clear_input(); LobbySession.send("leave"))
@@ -152,11 +181,14 @@ func _receive(snapshot: Dictionary) -> void:
 	_received_at = Time.get_ticks_msec()
 	_self_id = str(snapshot["self"])
 	_target = str(snapshot["target"])
+	_ctf = snapshot.get("ctf", {}).duplicate(true)
+	_combat_rows.clear()
 	var seen: Dictionary = {}
 	var frame: Dictionary = {"tick": _last_tick, "players": {}}
 	for row: Variant in snapshot["players"]:
 		var id: String = str(row["id"])
 		seen[id] = true
+		_combat_rows[id] = row.duplicate(true)
 		var pos: Vector2 = Vector2(float(row["x"]), float(row["z"]))
 		var angle: float = float(row["yaw"])
 		frame["players"][id] = {"position": pos, "yaw": angle}
@@ -170,9 +202,11 @@ func _receive(snapshot: Dictionary) -> void:
 		var actor: Hero = _heroes[id]
 		actor.set_selected(id == _target, id == _self_id)
 		actor.set_online(bool(row["online"]))
+		actor.visible = int(row.get("hp", 1)) > 0
 		if id == _self_id:
 			_team = int(row["team"])
 			_authoritative = pos
+			_motion_scale = 0.0 if int(row.get("hp", 1)) <= 0 or _ctf.get("phase", "ACTIVE") != "ACTIVE" else (0.6 if _last_tick < int(row.get("slow", 0)) else 1.0)
 			var first: bool = not _prediction.initialized
 			_prediction.reconcile(pos, angle, int(snapshot["ack"]))
 			if first:
@@ -186,6 +220,7 @@ func _receive(snapshot: Dictionary) -> void:
 	while _samples.size() > 8:
 		_samples.pop_front()
 	_target_info.text = "Цель: " + (_target if not _target.is_empty() else "—")
+	_update_ctf()
 
 func _physics_process(_delta: float) -> void:
 	if _pick_pending:
@@ -194,7 +229,7 @@ func _physics_process(_delta: float) -> void:
 	if not _prediction.initialized:
 		return
 	var axis: Vector2 = _axis()
-	var frame: Dictionary = _prediction.issue(axis, _yaw)
+	var frame: Dictionary = _prediction.issue(axis.limit_length(1.0) * _motion_scale, _yaw)
 	if not frame.is_empty():
 		LobbySession.submit_input(_match_id, int(frame["seq"]), axis, _yaw)
 		if _test_remaining > 0:
@@ -226,7 +261,7 @@ func _process(delta: float) -> void:
 	var offset: Vector3 = Vector3(sin(_yaw) * cos(_pitch), sin(_pitch), cos(_yaw) * cos(_pitch)) * _distance
 	_camera.position = focus + offset
 	_camera.look_at(focus)
-	_info.text = "PRACTICE ARENA • M03   |   %s   |   x %.1f  z %.1f   |   pending %d" % [_self_id, _prediction.position.x, _prediction.position.y, _prediction.pending.size()]
+	_info.text = ("PRACTICE ARENA • M03" if _ctf.is_empty() else "WARSONG GULCH • PLACEHOLDER • M04") + "   |   %s   |   x %.1f  z %.1f" % [_self_id, _prediction.position.x, _prediction.position.y]
 	if _test_window != null:
 		_test_elapsed += delta
 		if _test_elapsed >= 0.1:
@@ -269,6 +304,9 @@ func _input(event: InputEvent) -> void:
 		elif event.pressed and not event.echo:
 			if key == KEY_ESCAPE:
 				_clear_input()
+				get_viewport().set_input_as_handled()
+			elif key == KEY_F and not _ctf.is_empty():
+				LobbySession.send("interact")
 				get_viewport().set_input_as_handled()
 			elif key == KEY_TAB:
 				LobbySession.send("target", "", 0, 1)
@@ -320,6 +358,8 @@ func _action(slot: int) -> void:
 
 func _status_changed() -> void:
 	var status: String = str(LobbySession.view()["status"])
+	if not _ctf.is_empty():
+		_notice.text = status
 	if status == "ACTION_NOT_IMPLEMENTED":
 		_target_info.text = "Цель: " + _target + " • способность пока не реализована (M04–M05)"
 
@@ -349,7 +389,7 @@ func _publish_test() -> void:
 		"authoritative": [_authoritative.x, _authoritative.y], "ack": _prediction.acknowledged,
 		"seq": _prediction.sequence, "pending": _prediction.pending.size(), "corrections": _prediction.corrections,
 		"max_error": _prediction.max_error, "axis": [axis.x, axis.y], "yaw": _yaw,
-		"drive_remaining": _test_remaining, "drive_end_seq": _test_end_seq, "actors": actors, "last_pick": _last_pick, "looking": _look, "viewport": [get_viewport().get_visible_rect().size.x, get_viewport().get_visible_rect().size.y]})
+		"ctf": _ctf, "combat": _combat_rows, "drive_remaining": _test_remaining, "drive_end_seq": _test_end_seq, "actors": actors, "last_pick": _last_pick, "looking": _look, "viewport": [get_viewport().get_visible_rect().size.x, get_viewport().get_visible_rect().size.y]})
 
 func _test_command(args: Array) -> void:
 	if args.is_empty():
@@ -376,3 +416,56 @@ func _test_command(args: Array) -> void:
 			_notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
 		"target":
 			LobbySession.send("target", str(args[1]))
+
+func _update_ctf() -> void:
+	if _ctf.is_empty():
+		return
+	_flag_button.show()
+	for flag: Variant in _ctf["flags"]:
+		var team: int = int(flag["team"])
+		if not _flag_meshes.has(team):
+			var marker: Node3D = Node3D.new()
+			var pole: MeshInstance3D = MeshInstance3D.new()
+			var pole_mesh: CylinderMesh = CylinderMesh.new()
+			pole_mesh.top_radius = 0.06
+			pole_mesh.bottom_radius = 0.06
+			pole_mesh.height = 2.6
+			pole.mesh = pole_mesh
+			pole.position.y = 1.3
+			marker.add_child(pole)
+			var cloth: MeshInstance3D = MeshInstance3D.new()
+			var mesh: BoxMesh = BoxMesh.new()
+			mesh.size = Vector3(0.9, 0.65, 0.1)
+			cloth.mesh = mesh
+			cloth.position = Vector3(0.45, 2.2, 0)
+			var mat: StandardMaterial3D = StandardMaterial3D.new()
+			mat.albedo_color = Color("#49a6ff") if team == 1 else Color("#fa544d")
+			cloth.material_override = mat
+			marker.add_child(cloth)
+			add_child(marker)
+			_flag_meshes[team] = marker
+		var node: Node3D = _flag_meshes[team]
+		node.position = Vector3(float(flag["x"]), 0.0, float(flag["z"]))
+		node.visible = flag["state"] != "RESPAWNING"
+	var remaining: int = ceili(float(_ctf["remaining"]) / 30.0)
+	_score.text = "Alliance %d : %d Horde  •  %02d:%02d  •  A %s / H %s" % [
+		_ctf["score_a"], _ctf["score_h"], remaining / 60, remaining % 60, _ctf["flags"][0]["state"], _ctf["flags"][1]["state"]]
+	var own: Dictionary = _combat_rows.get(_self_id, {})
+	var enemy: Dictionary = _combat_rows.get(_target, {})
+	_resources.text = "HP %s/%s  •  Mana %s/%s  •  Target HP %s  •  K/D %s/%s" % [
+		own.get("hp", 0), own.get("max_hp", 100), own.get("mana", 0), own.get("max_mana", 250),
+		enemy.get("hp", "—"), own.get("kills", 0), own.get("deaths", 0)]
+	if int(own.get("hp", 1)) == 0:
+		_resources.text += " • Respawn %ds" % ceili(float(maxi(0, int(own["respawn"]) - _last_tick)) / 30.0)
+	elif int(own.get("cast", 0)) != 0:
+		_resources.text += " • Cast %d" % int(own["cast"])
+	_flag_button.disabled = int(own.get("hp", 0)) == 0 or _ctf["phase"] != "ACTIVE"
+	for index: int in range(_actions.size()):
+		_actions[index].disabled = index not in [0, 1, 3] or _ctf["phase"] != "ACTIVE" or int(own.get("hp", 0)) <= 0
+	if _ctf["phase"] == "FINISHED":
+		_result.show()
+		var winner: int = int(_ctf["winner"])
+		var title: String = "DRAW" if winner == 0 else ("VICTORY" if winner == _team else "DEFEAT")
+		_result.text = "%s  %d : %d\nВозврат в лобби через %d с" % [title, _ctf["score_a"], _ctf["score_h"],
+			ceili(float(maxi(0, int(_ctf["close_tick"]) - _last_tick)) / 30.0)]
+		_clear_input()

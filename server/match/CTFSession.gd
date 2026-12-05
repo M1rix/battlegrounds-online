@@ -43,7 +43,7 @@ func _move_player(p: Dictionary, frame: Dictionary) -> void:
 		p["cast"] = {}
 		p["last_event"] = "CAST_INTERRUPTED"
 	if tick < int(p["slow"]):
-		axis *= 0.6
+		axis = axis.limit_length(1.0) * 0.6
 	p["position"] = Rules.step(p["position"], axis, float(frame["yaw"]))
 	p["yaw"] = frame["yaw"]
 
@@ -105,7 +105,7 @@ func action(key: String, slot: int) -> String:
 		return "MATCH_FINISHED"
 	if not Book.SLOT_IDS.has(slot):
 		return "UNSUPPORTED_SPELL" if slot >= 1 and slot <= 9 else "INVALID_ACTION"
-	if not players.has(key) or int(players[key]["hp"]) <= 0:
+	if not players.has(key) or int(players[key]["hp"]) <= 0 or int(players[key]["peer"]) == 0:
 		return "NOT_ALIVE"
 	var p: Dictionary = players[key]
 	var spell_id: int = int(Book.SLOT_IDS[slot])
