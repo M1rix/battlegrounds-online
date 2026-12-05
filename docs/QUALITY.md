@@ -14,3 +14,6 @@ CI: actual Chromium exported WASM, HTTPS/WSS, UI mouse/keyboard registration, mu
 
 ## M03
 Shared motor/arena/prediction tests (60 checks on Windows/Linux). Actual browser WASM test uses authenticated sessions, physical keyboard/mouse for controls and synthetic fixture-gated bridge for reproducible motor/abuse/latency scenarios. TCP delay relay 75ms each direction, not network bandwidth/loss or production RTT benchmark. Test results and incomplete gates documented in M03.md. No Actions Artifacts.
+
+## M04 verification
+50 deterministic CTF/combat checks, native Windows/Linux, real server catalog/cast gate with normalized DBC mana percentages and matching cross-platform SHA-256. Full Chromium WASM two-client CTF scenario with synthetic fixture data; real F input, normal movement and command RPCs, no injected match state. End-to-end proof separately from unit gates; result screen shown on both clients and auto cleanup required. No GitHub Actions Artifacts. See M04.md for actual evidence.

@@ -32,3 +32,6 @@ M02 decisions implemented: separate legacy NetworkSession v1 vs LobbySession v2 
 
 ## M03 decisions (technical baseline)
 Shared fixed-step XZ motor rather than engine physics replay: deterministic and testable, current arena is flat with rectangular static obstacles and no player-player collision. Proposed speed 6 m/s, reverse 3.6 m/s, 36x36m practice area; not original WSG or WoW balance. Server 30Hz/15Hz snapshots, replay plus interpolation, protocol v3, explicit room-owner start, no midmatch joins. In-process reconnect preserves position. No reward or combat yet. Native Godot 4.3 unchanged. General 3D geometry/movement and benchmark gates deferred. Owner review pending.
+
+## M04 decisions
+Preserve Practice mode and use CTFSession specialization; explicit mode on create. Server-only catalog pin pair (client unchanged, server importer 1.2.0 adds ManaCostPct and ManaCostPerLevel); protocol v4. Prototype HP/mana/damage/effects documented in COMBAT.md; spell timings and range/cost metadata use real DBC. Unsupported Frost Armor fails closed. Explicit interaction key F, own flag prerequisite, death/disconnect drop, verified 10/23/1500s reference timings, simplified immediate active and 10s respawn; 15s result cleanup. No reward/ledger changes. Extract combat domain before adding complex auras/stats. Owner manual acceptance remains pending.

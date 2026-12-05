@@ -9,7 +9,7 @@ MVP: один deployable server, логически отдельные LobbyServ
 - project.godot, export_presets.cfg
 - autoload/DBCManager.gd — read-only facade нормализованных таблиц, индекс по ID, manifest compatibility; без gameplay side effects.
 - autoload/PlayerProfile.gd — клиентский read model и сигналы; не источник истины для денег, экипировки, stats.
-- autoload/NetworkSession.gd — legacy M00 probe v1; autoload/LobbySession.gd — fixed M03 RPC v3, transport/session lifecycle.
+- autoload/NetworkSession.gd — legacy M00 probe v1; autoload/LobbySession.gd — fixed M04 RPC v4, transport/session lifecycle.
 - server/lobby/LobbyState.gd — bounded domain state, injected clock; LobbyHost.gd — native server application adapter and private async HTTP auth orchestration.
 - server/persistence/adapter.py, schema.sql — account/profile transactions and password validation; deploy/compose.m02.yml + tools/start_lobby.py — local composition root.
 - scenes/lobby/MainLobby.tscn + LobbyController.gd — только presentation и отправка intent.
@@ -37,3 +37,6 @@ Native authority + private persistence preserves separation of responsibilities 
 
 ## M03 movement audit
 Shared pure domain/movement/ArenaRules.gd (planar XZ motor, fixed step and collision), Prediction.gd (bounded replay); server/match/ArenaSession.gd and MatchRegistry.gd own authoritative matches. LobbyHost orchestrates transitions and peer binding. PracticeArena scene only input/camera/HUD/rendering; Hero CharacterBody3D is visual/picking, not authoritative movement. No client coordinates or delta time accepted. Match state not persisted; reconnect retains in-process entity; leaving releases it. Full 3D physics/LOS and original geometry not implemented. See M03.md.
+
+## M04 audit
+MatchRegistry composes separate Practice ArenaSession and CTFSession. CTFSession owns match combat/score/clock; FlagState aggregate owns flag transitions/deadlines/generation; SpellBook loads pinned server-only data. LobbyHost orchestrates routing, authenticated command gates, lifecycle cleanup. PracticeArena presentation derives flag positions, HP/mana, casts, score/result from snapshots, not from client simulation. Shared FlagRules contains technical coordinates and timing only, never authoritative state. Single-threaded serial RPC/physics handling prevents double capture; fixed tick ordering (movement, timers, respawn, periodic damage, cast completion, captures, timeout), instant casts/interactions serialized in RPC order. CTFSession still mixes combat and objective orchestration; extract typed Combatant/SpellExecution/AuraScheduler before M05 expands scope. No new datastore, rewards or distributed locking. See M04.md.
