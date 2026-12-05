@@ -1,4 +1,4 @@
-name: M02 lobby and profile
+name: M02 lobby and M03 arena
 on:
   push:
   pull_request:
@@ -47,6 +47,9 @@ jobs:
           .tools/godot --headless --path . --script res://tests/m02_state.gd 2>&1 | tee artifacts/m02-state.log
           grep -q M02_STATE_PASS artifacts/m02-state.log
           if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' artifacts/m02-state.log; then exit 1; fi
+          .tools/godot --headless --path . --script res://tests/m03_motor.gd 2>&1 | tee artifacts/m03-motor.log
+          grep -q M03_MOTOR_PASS artifacts/m03-motor.log
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' artifacts/m03-motor.log; then exit 1; fi
       - name: Export synthetic test build (no third-party data)
         run: |
           python -m tools.import_data.fixture --out data/generated/client
@@ -56,16 +59,21 @@ jobs:
           python - <<'PY'
           from pathlib import Path
           pck=Path('build/web/index.pck').read_bytes()
-          for marker in (b'server/lobby/LobbyHost',b'server/lobby/LobbyState',b'server/persistence/',b'ci-local-password',b'ci-only-test-adapter-token'):
+          for marker in (b'server/lobby/LobbyHost',b'server/lobby/LobbyState',b'server/match/ArenaSession',b'server/match/MatchRegistry',b'server/persistence/',b'ci-local-password',b'ci-only-test-adapter-token'):
               assert marker not in pck, marker
           print('M02_CLIENT_BOUNDARY_PASS')
           PY
       - name: Real browser lobby and persistent profile
         run: bash tests/m02_web.sh
+      - name: Real multiplayer practice arena and delayed transport
+        run: |
+          set -o pipefail
+          python tests/m03_browser.py | tee artifacts/m03-result.log
+          grep -q M03_WEB_E2E_PASS artifacts/m03-result.log
       - name: Print runner-local logs
         if: always()
         run: |
-          for f in artifacts/m02-*.log; do [ -f "$f" ] && { echo "--- $f"; tail -n 50 "$f"; }; done
+          for f in artifacts/m02-*.log artifacts/m03-*.log; do [ -f "$f" ] && { echo "--- $f"; tail -n 50 "$f"; }; done
           true
 
   windows-lobby:
@@ -102,3 +110,7 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or (Select-String -Path windows-state.log -Pattern 'SCRIPT ERROR|Parse Error|ERROR:')) { throw 'State test failed' }
           if (-not (Select-String -Path windows-state.log -Pattern 'M02_STATE_PASS')) { throw 'State marker missing' }
           Write-Output 'M02_WINDOWS_NATIVE_PASS'
+          & $env:GODOT_WIN --headless --path . --script res://tests/m03_motor.gd 2>&1 | Tee-Object -FilePath windows-motor.log
+          if ($LASTEXITCODE -ne 0 -or (Select-String -Path windows-motor.log -Pattern 'SCRIPT ERROR|Parse Error|ERROR:')) { throw 'Motor test failed' }
+          if (-not (Select-String -Path windows-motor.log -Pattern 'M03_MOTOR_PASS')) { throw 'Motor marker missing' }
+          Write-Output 'M03_WINDOWS_MOTOR_PASS'
