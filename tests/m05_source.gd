@@ -491,22 +491,22 @@ func _initialize() -> void:
 	check(racial_core.preview_racial_action("b",7744,93)=="OK","WotF available after Poly")
 	# Existing root and snare removed, DR retained, subsequent damage not
 	# immunized. Fresh Nova root is suppressed during immunity.
-	var root_players: Dictionary = {"a":{"position":Vector2(0,0),"peer":2,"team":1,"target":"b","received":0,"queue":[]},
+	var racial_root_players: Dictionary = {"a":{"position":Vector2(0,0),"peer":2,"team":1,"target":"b","received":0,"queue":[]},
 		"b":{"position":Vector2(0,3),"peer":3,"team":2,"target":"a","received":0,"queue":[]}}
-	var root_core: CombatCore = CombatCore.new(root_players,rank_book,[])
+	var racial_root_core: CombatCore = CombatCore.new(racial_root_players,rank_book,[])
 	var root_owned: Dictionary = racial_owned.duplicate(true)
 	root_owned["b"]["known_ids"].append(122)
 	root_owned["b"]["known_ids"].append(116)
-	check(root_core.executor.configure_character_preview(root_players,inputs,root_owned,func() -> Dictionary: return {"hit":400,"crit":0.9,"resist":0.5}),"root racial context")
-	check(root_core.preview_cc_action("b",122,1)=="OK" and root_players["a"]["source_control"].rooted(),"root applied")
-	check(root_core.action("b",1,46)=="OK","snare cast")
-	root_core.step(91)
-	root_core.step(97)
-	check(float(root_players["a"]["source_auras"].modifiers(97)["movement_pct"])<0.0,"snare applied")
-	check(root_core.apply_validated_root("b","a",97)>0 and root_players["a"]["source_control"].rooted(),"root present before racial removal")
-	check(root_core.preview_racial_action("a",59752,98)=="OK" and not root_players["a"]["source_control"].rooted() and root_players["a"]["source_auras"].modifiers(98)["movement_pct"]==0,"Human removes root and snare")
-	check(root_core.apply_validated_root("b","a",99)==0,"active immunity rejects root")
-	check(root_core.apply_validated_root("b","a",101)>0 and root_players["a"]["source_control"].rooted(),"root after immunity expiry")
+	check(racial_root_core.executor.configure_character_preview(racial_root_players,inputs,root_owned,func() -> Dictionary: return {"hit":400,"crit":0.9,"resist":0.5}),"root racial context")
+	check(racial_root_core.preview_cc_action("b",122,1)=="OK" and racial_root_players["a"]["source_control"].rooted(),"root applied")
+	check(racial_root_core.action("b",1,46)=="OK","snare cast")
+	racial_root_core.step(91)
+	racial_root_core.step(97)
+	check(float(racial_root_players["a"]["source_auras"].modifiers(97)["movement_pct"])<0.0,"snare applied")
+	check(racial_root_core.apply_validated_root("b","a",97)>0 and racial_root_players["a"]["source_control"].rooted(),"root present before racial removal")
+	check(racial_root_core.preview_racial_action("a",59752,98)=="OK" and not racial_root_players["a"]["source_control"].rooted() and racial_root_players["a"]["source_auras"].modifiers(98)["movement_pct"]==0,"Human removes root and snare")
+	check(racial_root_core.apply_validated_root("b","a",99)==0,"active immunity rejects root")
+	check(racial_root_core.apply_validated_root("b","a",101)>0 and racial_root_players["a"]["source_control"].rooted(),"root after immunity expiry")
 	# Child crit snapshot and resistance in restricted resolver.
 	var crit_players: Dictionary = {"a":{"position":Vector2(0,0),"peer":2,"team":1,"target":"b","received":0,"queue":[]},
 		"b":{"position":Vector2(0,3),"peer":3,"team":2,"target":"a","received":0,"queue":[]}}

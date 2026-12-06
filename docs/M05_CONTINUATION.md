@@ -124,3 +124,5 @@ call setup-data.bat
 .tools\Godot_v4.3-stable_win64_console.exe --headless --path . --script res://tests/m05_formulas.gd
 ```
 Report exact M05_SOURCE_RUNTIME_CHECKS, M05_CHANNEL_CHECKS, M05_UI_CHECKS, M05_FORMULA_CHECKS and failures. Then start-lobby.bat, two updated native clients, Human/Undead Mage practice or CTF. Confirm both connect, movement/target/chat/P/Escape/CTF work, spell slots disabled and no fabricated damage/channel bar, no visual overlaps at 960x540 or normal viewport. Manual active-channel and racial gameplay acceptance is intentionally not possible in SOURCE_LOCKED; do not use synthetic fixtures as real-source proof. Owner acceptance of locked UX is separate from future active combat acceptance.
+
+CI follow-up: 812367b run 47620985686 and Foundation 47620985721 failed on duplicate local test variable root_players/root_core in m05_source.gd. Renamed new scenario locals, no production semantics changed; rerun required. Windows generated data passed. No acceptance claimed.
