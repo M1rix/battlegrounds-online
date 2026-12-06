@@ -448,6 +448,8 @@ func _update_frames() -> void:
 		_cast_bar.max_value = maxi(1, cast_end - cast_start)
 		_cast_bar.value = clampi(_last_tick - cast_start, 0, int(_cast_bar.max_value))
 		var names: Dictionary = {116:"Frostbolt",133:"Fireball",2136:"Fire Blast"}
+		for slot: Dictionary in own.get("conjure_spells",[]):
+			names[int(slot["id"])]=str(slot["name"])
 		for slot: Dictionary in own.get("action_slots",{}).values():
 			names[int(slot["id"])]=str(slot["name"])
 		_cast_label.text = "%s  %.1fс" % [names.get(cast_id, "Заклинание"), maxf(0.0, float(cast_end-_last_tick)/30.0)]
@@ -803,6 +805,7 @@ func _update_ctf() -> void:
 	_flag_button.disabled = int(own.get("hp", 0)) == 0 or _ctf["phase"] != "ACTIVE"
 	var entries: Array = LobbySession.view()["snapshot"].get("source_spellbook",[])
 	var slots: Dictionary = own.get("action_slots",{})
+	_spellbook.set_utility(own.get("conjure_spells",[]),own.get("backpack",[]),_ctf["phase"]=="ACTIVE" and int(own.get("hp",0))>0)
 	var test_training: bool = bool(_ctf.get("test_training",false))
 	var test_persisted: bool = bool(_ctf.get("test_persisted",false))
 	if test_training or test_persisted:

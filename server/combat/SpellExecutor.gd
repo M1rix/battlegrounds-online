@@ -13,6 +13,8 @@ const Channel = preload("res://server/combat/ChannelController.gd")
 const Racial = preload("res://server/combat/RacialControl.gd")
 const Cannibalize=preload("res://server/combat/CannibalizeController.gd")
 var _cannibalize: Cannibalize
+const Backpack=preload("res://server/combat/ConjuredBackpack.gd")
+var _backpack: Backpack
 var book: Book
 var validator: Target
 var damage: Callable
@@ -82,8 +84,71 @@ func configure_utility_preview() -> bool:
 	var model: Cannibalize=Cannibalize.new()
 	if model.load_pinned()!=OK:
 		return false
+	var backpack: Backpack=Backpack.new()
+	if backpack.load_pinned(int(book.source_rules.profiles[1]["base_mana"]))!=OK:
+		return false
+	_backpack=backpack
 	_cannibalize=model
 	return true
+
+func initialize_backpack(p: Dictionary) -> void:
+	if _backpack!=null and not p.has("source_backpack"):
+		p["source_backpack"]=_backpack.new_bag()
+
+func backpack_view(p: Dictionary) -> Array[Dictionary]:
+	return _backpack.view(p.get("source_backpack",[])) if _backpack!=null else []
+
+func conjure_view(key: String) -> Array[Dictionary]:
+	var result: Array[Dictionary]=[]
+	if _backpack==null or _learned==null:
+		return result
+	for id: Variant in _backpack.spells:
+		if _learned.knows(key,int(id)):
+			var d: Dictionary=_backpack.spells[id]
+			result.append({"id":int(id),"name":d["name"],"cost":d["cost"],"cast_ticks":d["cast"]})
+	return result
+
+func preview_conjure_action(players: Dictionary,key: String,id: int,tick: int) -> String:
+	if book.ruleset!="SOURCE_PREVIEW" or _backpack==null or _learned==null:
+		return "SOURCE_NOT_VERIFIED"
+	if not _backpack.spells.has(id):
+		return "INVALID_ACTION"
+	if not _learned.knows(key,id):
+		return "NOT_LEARNED"
+	if not players.has(key) or int(players[key]["hp"])<=0 or int(players[key]["peer"])==0:
+		return "NOT_ALIVE"
+	var p: Dictionary=players[key]
+	if p["source_control"].disoriented():
+		return "CONTROLLED"
+	if not p["cast"].is_empty() or _missiles_active(p):
+		return "CASTING"
+	var status: String=Cooldowns.validate(p,id,tick)
+	if status!="OK":
+		return status
+	var d: Dictionary=_backpack.spells[id]
+	if int(p["mana"])<int(d["cost"]):
+		return "NO_MANA"
+	if not _backpack.valid(p.get("source_backpack",[])):
+		return "UNVERIFIED_CONTEXT"
+	interrupt_utility(p,0x4)
+	Cooldowns.start(p,d,tick)
+	Cast.start(p,id,key,int(d["cast"]),tick)
+	return "OK"
+
+func _finish_conjure(players: Dictionary,key: String,target: String,id: int,tick: int) -> void:
+	if book.ruleset!="SOURCE_PREVIEW" or _learned==null or not _learned.knows(key,id) or key!=target or not players.has(key):
+		return
+	var p: Dictionary=players[key]
+	var d: Dictionary=_backpack.spells[id]
+	if int(p["hp"])<=0 or int(p["peer"])==0 or p["source_control"].disoriented() or int(p["mana"])<int(d["cost"]) or not _backpack.valid(p.get("source_backpack",[])):
+		p["last_event"]="CAST_FAILED"
+		return
+	p["mana"]=int(p["mana"])-int(d["cost"])
+	if int(d["cost"])>0:
+		p["last_mana_use_tick"]=tick
+	Cooldowns.commit(p,id,d,tick)
+	var created: int=_backpack.store_conjured(p["source_backpack"],id)
+	p["last_event"]="CONJURED_%d" % int(d["item"]) if created>0 else "INVENTORY_FULL"
 
 func utility_definition() -> Dictionary:
 	return _cannibalize.definition.duplicate(true) if _cannibalize!=null else {}
@@ -413,6 +478,9 @@ func _action_spell(players: Dictionary,key: String,spell_id: int,tick: int,expli
 	return "OK"
 
 func execute(players: Dictionary, key: String, target: String, spell_id: int, tick: int) -> void:
+	if _backpack!=null and _backpack.spells.has(spell_id):
+		_finish_conjure(players,key,target,spell_id,tick)
+		return
 	if not book.can_execute(spell_id):
 		return
 	if _learned!=null and not _learned.knows(key,spell_id):
@@ -629,12 +697,15 @@ func apply_cast_damage(p: Dictionary,key: String,source_spell: int,tick: int) ->
 	if not _allows_damage_pushback(source_spell):
 		return
 	var cast_id: int = int(p["cast"]["id"])
-	if not book.definitions.has(cast_id):
+	var definition: Dictionary=book.definitions.get(cast_id,{})
+	if definition.is_empty() and _backpack!=null:
+		definition=_backpack.spells.get(cast_id,{})
+	if definition.is_empty():
 		return
 	var reduce: int = _resolution.pushback_reduction(key)
 	if reduce<0:
 		return
-	Cast.on_direct_damage(p,tick,int(book.definitions[cast_id]["interrupt_flags"]),reduce)
+	Cast.on_direct_damage(p,tick,int(definition["interrupt_flags"]),reduce)
 
 func refresh_stats(players: Dictionary,key: String,tick: int,force: bool = false) -> void:
 	if book.ruleset!="SOURCE_PREVIEW" or not _stat_bases.has(key) or not players.has(key):

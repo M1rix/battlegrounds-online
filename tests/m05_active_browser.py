@@ -194,14 +194,10 @@ def main():
             # CI database. No public training API or production economy grant.
             import psycopg
             from psycopg.rows import dict_row
-            from server.persistence import training
             with psycopg.connect(os.environ["DATABASE_URL"],row_factory=dict_row) as db:
                 row=db.execute("SELECT p.account_id,p.gold,p.revision FROM profiles p JOIN accounts a ON a.id=p.account_id WHERE a.username=%s",("m05test_b",)).fetchone()
                 assert row["gold"]==0 and row["revision"]==1
-                db.execute("UPDATE profiles SET gold=300 WHERE account_id=%s",(row["account_id"],))
-                assert training.purchase(db,row["account_id"],16,116,1,wallet_is_copper=True)["code"]=="OK"
-                assert training.purchase(db,row["account_id"],16,205,2,wallet_is_copper=True)["code"]=="OK"
-                assert db.execute("SELECT gold FROM profiles WHERE account_id=%s",(row["account_id"],)).fetchone()["gold"]==0
+                db.execute("UPDATE profiles SET copper=855 WHERE account_id=%s",(row["account_id"],))
         os.environ["M05_PERSISTED_TEST"]="1"
         server=m02.start("m05-active-persisted-server",[m02.GODOT,"--headless","--path",".","--script","res://tests/m05_active_server.gd"])
         m02.wait_log(server,"m05-active-persisted-server","M05_ACTIVE_TEST_SERVER_READY")
@@ -209,6 +205,23 @@ def main():
         cb,b,_=m02.page_for(browser)
         m02.auth(a,"login","m05test_a",1)
         m02.auth(b,"login","m05test_b",5)
+        if os.environ.get("M05_TRAINING_DB_FIXTURE")=="1":
+            m02.command(b,"train",room="328",value=116,message="1",expected="WRONG_TRAINER")
+            m02.command(b,"train",room="2128",value=205,message="1",expected="REQUIRES_SPELL")
+            for rev,spell in enumerate([116,205,587,5504,5505],start=1):
+                m02.command(b,"train",room="2128",value=spell,message=str(rev))
+                m02.wait(b,"s.snapshot.profile.revision===arg",rev+1)
+            assert m02.state(b)["snapshot"]["profile"]["copper"]==0
+            m02.command(b,"train",room="2128",value=1459,message="6",expected="NOT_ENOUGH_MONEY")
+            m02.invoke(b,"disconnect")
+            m02.wait(b,"!s.authenticated")
+            cb.close()
+            time.sleep(1)
+            cb,b,_=m02.page_for(browser)
+            m02.auth(b,"login","m05test_b",5)
+            profile=m02.state(b)["snapshot"]["profile"]
+            assert {116,205,587,5504,5505}.issubset(profile["known_ids"]) and profile["revision"]==6
+            print("M05_CITY_TRAINING_WEB_PASS",flush=True)
         m02.command(a,"create",team=1,value=1,message="CTF")
         m02.wait(b,"s.snapshot.rooms.length===1")
         room=m02.state(b)["snapshot"]["rooms"][0]["id"]
@@ -226,6 +239,13 @@ def main():
             m04.cast(b,1)
             m03.wait(b,"(s.cast_seen?.['205'] ?? -1)>arg",before)
             print("M05_PAID_RANK_WEB_PASS",flush=True)
+            m02.command(a,"conjure",value=587,expected="NOT_LEARNED")
+            m02.command(b,"conjure",value=7268,expected="INVALID_ACTION")
+            ready(b,"m05test_b")
+            m02.command(b,"conjure",value=587)
+            m03.wait(b,"s.combat.m05test_b.backpack.some(x=>x.id===5349 && x.count===10)")
+            assert "backpack" not in m03.arena(a)["combat"]["m05test_b"]
+            print("M05_CONJURE_WEB_PASS",flush=True)
         m02.command(a,"action",value=7,expected="NOT_LEARNED")
         m04.cast(a,3)
         aura(a,"m05test_a",168)

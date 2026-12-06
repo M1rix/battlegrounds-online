@@ -58,6 +58,8 @@ func configure_profiles(accounts: Dictionary,cannibalize_slot: bool=false) -> bo
 	if not combat.configure_naked_preview(snapshots,tick):
 		return _reject_context("SOURCE_COMBAT_CONTEXT_INVALID")
 	_slots=next_slots
+	for key: Variant in players:
+		combat.executor.initialize_backpack(players[key])
 	combat.enabled=true
 	_configured=true
 	activation_error=""
@@ -82,6 +84,11 @@ func action(key: String,slot: int) -> String:
 		59752,7744: return combat.preview_racial_action(key,spell_id,tick)
 		20577: return combat.preview_cannibalize_action(key,tick)
 	return "UNSUPPORTED_SPELL"
+
+func conjure(key: String,spell_id: int) -> String:
+	if phase!="ACTIVE" or not combat.enabled:
+		return "MATCH_FINISHED"
+	return combat.executor.preview_conjure_action(players,key,spell_id,tick)
 
 func snapshot(key: String) -> Dictionary:
 	var result: Dictionary = super.snapshot(key)
@@ -121,6 +128,8 @@ func snapshot(key: String) -> Dictionary:
 				end=active.cooldown_end(spell_id) if active!=null else 0
 			slots[str(i+1)]={"id":spell_id,"name":name,"enabled":combat.enabled,"cost":cost,"cast_ticks":cast_ticks,"cooldown_ticks":cooldown}
 			cooldowns[str(i+1)]=end
+		row["conjure_spells"]=combat.executor.conjure_view(key)
+		row["backpack"]=combat.executor.backpack_view(p)
 		row["action_slots"]=slots
 		row["cooldown_end"]=cooldowns
 	return result

@@ -111,6 +111,8 @@ def generate(root,sql_path,out):
     tmp.write_bytes(data)
     tmp.replace(out)
     print("M05_UTILITY_DEPENDENCIES",json.dumps({"conjure":creation,"cannibalize":core_rows[20578],"spell_ids":dependencies},sort_keys=True),flush=True)
+    for row in report["spells"]:
+        print("M05_UTILITY_DBC",json.dumps(row,sort_keys=True),flush=True)
     print("M05_UTILITY_AUDIT_PASS",hashlib.sha256(data).hexdigest(),flush=True)
 
 def main():

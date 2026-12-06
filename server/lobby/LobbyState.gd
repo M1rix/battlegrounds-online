@@ -170,7 +170,7 @@ func apply(key: String, seq: int, op: String, room_id: String, team: int, value:
 			return "OK"
 		"start":
 			return can_start(key)
-		"target", "action", "interact":
+		"target", "action", "interact", "conjure":
 			return "OK" if not str(entry["room"]).is_empty() and not str(rooms[entry["room"]].get("match", "")).is_empty() else "NOT_IN_MATCH"
 		"chat":
 			if room_id not in ["general", "lfg"]:

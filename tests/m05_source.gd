@@ -679,6 +679,23 @@ func _initialize() -> void:
 	check(utility_model.advance(utility_player,663)==1 and utility_player["hp"]==197,"heal capped at max HP")
 	utility_model.interrupt(utility_player,0x8)
 	check(not utility_model.active(utility_player),"movement interrupts utility")
+	var bag_model=preload("res://server/combat/ConjuredBackpack.gd").new()
+	check(bag_model.load_pinned(196)==OK,"conjured source inventory pack")
+	var bag: Array=bag_model.new_bag()
+	check(bag_model.store_conjured(bag,587)==10 and bag_model.count(bag,5349)==10,"source ten muffins")
+	check(bag_model.store_conjured(bag,5504)==14 and bag_model.count(bag,5350)==14,"source fourteen waters")
+	check(bag_model.store_conjured(bag,5505)==2 and bag_model.count(bag,2288)==2,"source two fresh waters")
+	check(bag_model.take_one(bag,5350) and bag_model.count(bag,5350)==13,"consume one stack item")
+	check(bag_model.store_conjured(bag,587)==10 and bag_model.count(bag,5349)==20,"merge existing stack")
+	check(bag_model.store_conjured(bag,7268)==0 and not bag_model.take_one(bag,35),"unsupported item and payload rejected")
+	var full: Array=bag_model.new_bag()
+	for i: int in range(16):
+		full[i]={"id":5349,"count":20}
+	full[0]["count"]=19
+	check(bag_model.store_conjured(full,587)==1 and bag_model.count(full,5349)==320,"source partial capacity")
+	check(bag_model.store_conjured(full,587)==0,"full inventory bounded")
+	full[0]["count"]=21
+	check(not bag_model.valid(full) and bag_model.store_conjured(full,587)==0,"invalid bag rejected")
 	print("M05_SOURCE_RUNTIME_CHECKS ",checks," failures=",failures)
 	if failures==0:
 		print("M05_SOURCE_RUNTIME_PASS")

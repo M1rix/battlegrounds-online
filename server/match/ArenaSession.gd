@@ -81,6 +81,9 @@ func _move_player(p: Dictionary, frame: Dictionary) -> void:
 func action(_key: String, slot: int) -> String:
 	return "ACTION_NOT_IMPLEMENTED" if slot >= 1 and slot <= 9 else "INVALID_ACTION"
 
+func conjure(_key: String,_spell_id: int) -> String:
+	return "SOURCE_NOT_VERIFIED"
+
 func interact(_key: String) -> String:
 	return "NOT_CTF"
 

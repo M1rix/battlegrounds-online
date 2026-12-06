@@ -6,6 +6,9 @@ var _detail: Label
 var _entries: Array = []
 var _selected: int = -1
 var _subtitle: Label
+var _utility: HBoxContainer
+var _utility_buttons: Dictionary={}
+var _bag_label: Label
 
 func _ready() -> void:
 	mouse_filter=Control.MOUSE_FILTER_STOP
@@ -46,6 +49,13 @@ func _ready() -> void:
 	_detail.vertical_alignment=VERTICAL_ALIGNMENT_TOP
 	_detail.custom_minimum_size.x=205
 	detail_panel.add_child(_detail)
+	_utility=HBoxContainer.new()
+	col.add_child(_utility)
+	_bag_label=Label.new()
+	_bag_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(_bag_label)
+	_utility.hide()
+	_bag_label.hide()
 	var footer: Label = Label.new()
 	footer.text="P / Esc — закрыть"
 	footer.add_theme_font_size_override("font_size",12)
@@ -113,6 +123,35 @@ func _select(index: int) -> void:
 	lines.append("")
 	lines.append("Требуется более высокий уровень" if row["reason"]=="REQUIRES_LEVEL" else "Боевые правила ещё не прошли приёмку")
 	_detail.text="\n".join(lines)
+
+func _conjure(id: int) -> void:
+	LobbySession.send("conjure","",0,id)
+	hide()
+
+func set_utility(spells: Array,bag: Array,enabled: bool) -> void:
+	var seen: Dictionary={}
+	for row: Dictionary in spells:
+		var id: int=int(row["id"])
+		seen[id]=true
+		if not _utility_buttons.has(id):
+			var button: Button=Button.new()
+			button.text=str(row["name"])
+			button.tooltip_text="%d маны" % int(row["cost"])
+			button.focus_mode=Control.FOCUS_NONE
+			button.pressed.connect(_conjure.bind(id))
+			_utility.add_child(button)
+			_utility_buttons[id]=button
+		_utility_buttons[id].disabled=not enabled
+	for id: Variant in _utility_buttons.keys():
+		if not seen.has(id):
+			_utility_buttons[id].queue_free()
+			_utility_buttons.erase(id)
+	_utility.visible=not spells.is_empty()
+	var parts: PackedStringArray=[]
+	for row: Dictionary in bag:
+		parts.append("%s ×%d" % [row["name"],int(row["count"])])
+	_bag_label.text="Сумка матча: "+", ".join(parts)
+	_bag_label.visible=not parts.is_empty()
 
 func row_count() -> int:
 	return _entries.size()
