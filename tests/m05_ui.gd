@@ -52,8 +52,15 @@ func _run() -> void:
 	check(spellbook._utility_buttons.size()==1 and spellbook._bag_label.text.contains("×10"),"utility DTO projection")
 	spellbook._utility_buttons[587].pressed.emit()
 	check(requested==[587],"utility emits intent without network dependency")
+	var consumed: Array[int]=[]
+	spellbook.consume_requested.connect(func(id: int) -> void: consumed.append(id))
+	check(spellbook._bag_buttons.is_empty(),"old DTO cannot enable item use")
+	spellbook.set_utility([],[{"id":5349,"name":"Conjured Muffin","count":10,"usable":true}],true)
+	check(spellbook._bag_buttons.size()==1 and not spellbook._bag_buttons[5349].disabled,"server item DTO enables use")
+	spellbook._bag_buttons[5349].pressed.emit()
+	check(consumed==[5349],"item use emits intent only")
 	spellbook.set_utility([],[],false)
-	check(spellbook._utility_buttons.is_empty() and not spellbook._bag_label.visible,"utility clears stale DTO")
+	check(spellbook._utility_buttons.is_empty() and spellbook._bag_buttons.is_empty() and not spellbook._bag_label.visible,"utility clears stale DTO")
 	spellbook.queue_free()
 	frame.queue_free()
 	await process_frame

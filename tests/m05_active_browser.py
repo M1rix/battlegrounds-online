@@ -234,11 +234,7 @@ def main():
         m03.wait(b,"s.ctf && s.ctf.test_persisted && !s.ctf.test_training && s.wow_ui.enabled_slots===arg",expected_b)
         if expected_b==4:
             assert m03.arena(b)["combat"]["m05test_b"]["action_slots"]["1"]["id"]==205
-            m04.target(b,"m05test_a")
-            before=m03.arena(b)["tick"]
-            m04.cast(b,1)
-            m03.wait(b,"(s.cast_seen?.['205'] ?? -1)>arg",before)
-            print("M05_PAID_RANK_WEB_PASS",flush=True)
+            m02.command(a,"consume",value=5349,expected="ITEM_NOT_OWNED")
             m02.command(a,"conjure",value=587,expected="NOT_LEARNED")
             m02.command(b,"conjure",value=7268,expected="INVALID_ACTION")
             ready(b,"m05test_b")
@@ -246,6 +242,25 @@ def main():
             m03.wait(b,"s.combat.m05test_b.backpack.some(x=>x.id===5349 && x.count===10)")
             assert "backpack" not in m03.arena(a)["combat"]["m05test_b"]
             print("M05_CONJURE_WEB_PASS",flush=True)
+            ready(b,"m05test_b")
+            m02.command(b,"conjure",value=5504)
+            m03.wait(b,"s.combat.m05test_b.backpack.some(x=>x.id===5350 && x.count===14)")
+            m02.command(b,"consume",value=5349)
+            m03.wait(b,"s.combat.m05test_b.backpack.some(x=>x.id===5349 && x.count===9)")
+            aura(b,"m05test_b",433)
+            m02.command(b,"consume",value=5350)
+            m03.wait(b,"s.combat.m05test_b.backpack.some(x=>x.id===5350 && x.count===13)")
+            aura(b,"m05test_b",430)
+            assert any(x["id"]==433 for x in m03.arena(b)["combat"]["m05test_b"]["auras"])
+            m03.drive(b,0,-1,6)
+            m03.wait(b,"!s.combat.m05test_b.auras.some(x=>x.id===433 || x.id===430)")
+            print("M05_CONSUMPTION_WEB_PASS",flush=True)
+            ready(b,"m05test_b")
+            m04.target(b,"m05test_a")
+            before=m03.arena(b)["tick"]
+            m04.cast(b,1)
+            m03.wait(b,"(s.cast_seen?.['205'] ?? -1)>arg",before)
+            print("M05_PAID_RANK_WEB_PASS",flush=True)
         m02.command(a,"action",value=7,expected="NOT_LEARNED")
         m04.cast(a,3)
         aura(a,"m05test_a",168)

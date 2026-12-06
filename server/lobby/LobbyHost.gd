@@ -177,7 +177,7 @@ func command(peer: int, seq: int, op: String, room: String, team: int, value: in
 				return
 		elif op == "start":
 			_matches.start(_state.rooms[_state.accounts[key]["room"]], _state.accounts)
-		elif op in ["target", "action", "interact", "conjure"]:
+		elif op in ["target", "action", "interact", "conjure", "consume"]:
 			var arena: Arena = _matches.for_account(key, _state.accounts)
 			if arena == null:
 				code = "NOT_IN_MATCH"
@@ -187,11 +187,13 @@ func command(peer: int, seq: int, op: String, room: String, team: int, value: in
 				code = arena.action(key, value)
 			elif op == "conjure":
 				code=arena.conjure(key,value)
+			elif op == "consume":
+				code=arena.consume(key,value)
 			else:
 				code = arena.interact(key)
 	LobbySession.send_result(peer, seq, code)
 	if code == "OK":
-		if op in ["target", "action", "interact", "conjure"]:
+		if op in ["target", "action", "interact", "conjure", "consume"]:
 			pass # Match snapshot carries selection, not lobby broadcast.
 		elif op == "list":
 			LobbySession.send_snapshot(peer, _view(key))

@@ -84,6 +84,9 @@ func action(_key: String, slot: int) -> String:
 func conjure(_key: String,_spell_id: int) -> String:
 	return "SOURCE_NOT_VERIFIED"
 
+func consume(_key: String,_item_id: int) -> String:
+	return "SOURCE_NOT_VERIFIED"
+
 func interact(_key: String) -> String:
 	return "NOT_CTF"
 

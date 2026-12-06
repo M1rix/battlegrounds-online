@@ -43,6 +43,7 @@ def main():
         for slot in (1,2,3,4):
             m02.command(a,"action",value=slot,expected="SOURCE_NOT_VERIFIED")
         m02.command(a,"action",value=9,expected="UNSUPPORTED_SPELL")
+        m02.command(a,"consume",value=5349,expected="SOURCE_NOT_VERIFIED")
         m03.wait(a,"s.combat.source_a.gcd===0 && s.combat.source_a.cast===0 && s.combat.source_a.mana===456 && s.combat.source_b.hp===197")
         m03.wait(b,"s.combat.source_b.hp===197 && s.combat.source_a.mana===456")
         m02.command(a,"leave")

@@ -1,6 +1,7 @@
 extends PanelContainer
 ## WoW-inspired read-only catalog; only the authoritative server DTO is rendered.
 signal conjure_requested(spell_id: int)
+signal consume_requested(item_id: int)
 const WowStyle = preload("res://ui/WowTheme.gd")
 var _list: ItemList
 var _detail: Label
@@ -10,6 +11,8 @@ var _subtitle: Label
 var _utility: HBoxContainer
 var _utility_buttons: Dictionary={}
 var _bag_label: Label
+var _bag_actions: HFlowContainer
+var _bag_buttons: Dictionary={}
 
 func _ready() -> void:
 	mouse_filter=Control.MOUSE_FILTER_STOP
@@ -55,6 +58,9 @@ func _ready() -> void:
 	_bag_label=Label.new()
 	_bag_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(_bag_label)
+	_bag_actions=HFlowContainer.new()
+	col.add_child(_bag_actions)
+	_bag_actions.hide()
 	_utility.hide()
 	_bag_label.hide()
 	var footer: Label = Label.new()
@@ -129,6 +135,10 @@ func _conjure(id: int) -> void:
 	conjure_requested.emit(id)
 	hide()
 
+func _consume(id: int) -> void:
+	consume_requested.emit(id)
+	hide()
+
 func set_utility(spells: Array,bag: Array,enabled: bool) -> void:
 	var seen: Dictionary={}
 	for row: Dictionary in spells:
@@ -153,6 +163,26 @@ func set_utility(spells: Array,bag: Array,enabled: bool) -> void:
 		parts.append("%s ×%d" % [row["name"],int(row["count"])])
 	_bag_label.text="Сумка матча: "+", ".join(parts)
 	_bag_label.visible=not parts.is_empty()
+	var item_ids: Dictionary={}
+	for row: Dictionary in bag:
+		if not row.has("usable"):
+			continue
+		var item_id: int=int(row["id"])
+		item_ids[item_id]=true
+		if not _bag_buttons.has(item_id):
+			var button: Button=Button.new()
+			button.focus_mode=Control.FOCUS_NONE
+			button.pressed.connect(_consume.bind(item_id))
+			_bag_actions.add_child(button)
+			_bag_buttons[item_id]=button
+		var use_button: Button=_bag_buttons[item_id]
+		use_button.text="%s ×%d" % [str(row["name"]),int(row["count"])]
+		use_button.disabled=not enabled or not bool(row["usable"])
+	for id: Variant in _bag_buttons.keys():
+		if not item_ids.has(id):
+			_bag_buttons[id].queue_free()
+			_bag_buttons.erase(id)
+	_bag_actions.visible=not item_ids.is_empty()
 
 func row_count() -> int:
 	return _entries.size()

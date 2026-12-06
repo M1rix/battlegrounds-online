@@ -7,6 +7,7 @@ const Context=preload("res://server/combat/NakedMageContext.gd")
 const Catalog=preload("res://server/combat/AcquisitionCatalog.gd")
 const Channel=preload("res://server/combat/ChannelController.gd")
 const Racial=preload("res://server/combat/RacialControl.gd")
+const ConsumptionState=preload("res://server/combat/ConsumptionState.gd")
 var _slots: Dictionary={}
 var _configured: bool=false
 var activation_error: String=""
@@ -65,7 +66,14 @@ func configure_profiles(accounts: Dictionary,cannibalize_slot: bool=false) -> bo
 	activation_error=""
 	return true
 
+# Accepted ordinary spell input implies standing in this client adaptation.
 func action(key: String,slot: int) -> String:
+	var result: String=_dispatch_action(key,slot)
+	if result=="OK":
+		ConsumptionState.stand(players[key])
+	return result
+
+func _dispatch_action(key: String,slot: int) -> String:
 	if phase!="ACTIVE" or not combat.enabled:
 		return "MATCH_FINISHED"
 	if not _slots.has(key) or not players.has(key):
@@ -88,7 +96,30 @@ func action(key: String,slot: int) -> String:
 func conjure(key: String,spell_id: int) -> String:
 	if phase!="ACTIVE" or not combat.enabled:
 		return "MATCH_FINISHED"
-	return combat.executor.preview_conjure_action(players,key,spell_id,tick)
+	var result: String=combat.executor.preview_conjure_action(players,key,spell_id,tick)
+	if result=="OK":
+		ConsumptionState.stand(players[key])
+	return result
+
+func consume(key: String,item_id: int) -> String:
+	if phase!="ACTIVE" or not combat.enabled:
+		return "MATCH_FINISHED"
+	return combat.executor.preview_consume_action(players,key,item_id,tick)
+
+func step() -> void:
+	for p: Dictionary in players.values():
+		p["source_moving"]=false
+	super.step()
+
+func _move_player(p: Dictionary,frame: Dictionary) -> void:
+	var previous_yaw: float=float(p["yaw"])
+	var axis: Vector2=frame["axis"]
+	var moving: bool=not axis.is_zero_approx() and combat.motion_scale(p,tick)>0.0
+	super._move_player(p,frame)
+	if phase=="ACTIVE" and int(p["hp"])>0:
+		p["source_moving"]=moving or not is_equal_approx(previous_yaw,float(p["yaw"]))
+		if bool(p["source_moving"]):
+			ConsumptionState.stand(p)
 
 func snapshot(key: String) -> Dictionary:
 	var result: Dictionary = super.snapshot(key)
@@ -130,6 +161,8 @@ func snapshot(key: String) -> Dictionary:
 			cooldowns[str(i+1)]=end
 		row["conjure_spells"]=combat.executor.conjure_view(key)
 		row["backpack"]=combat.executor.backpack_view(p)
+		for item: Dictionary in row["backpack"]:
+			item["usable"]=phase=="ACTIVE" and combat.enabled and int(p["hp"])>0
 		row["action_slots"]=slots
 		row["cooldown_end"]=cooldowns
 	return result

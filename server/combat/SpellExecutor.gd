@@ -15,6 +15,9 @@ const Cannibalize=preload("res://server/combat/CannibalizeController.gd")
 var _cannibalize: Cannibalize
 const Backpack=preload("res://server/combat/ConjuredBackpack.gd")
 var _backpack: Backpack
+const Consumption = preload("res://server/combat/SourceConsumption.gd")
+const ConsumptionState = preload("res://server/combat/ConsumptionState.gd")
+var _consumption: Consumption
 var book: Book
 var validator: Target
 var damage: Callable
@@ -87,6 +90,10 @@ func configure_utility_preview() -> bool:
 	var backpack: Backpack=Backpack.new()
 	if backpack.load_pinned(int(book.source_rules.profiles[1]["base_mana"]))!=OK:
 		return false
+	var consumption: Consumption=Consumption.new()
+	if not consumption.configure(backpack):
+		return false
+	_consumption=consumption
 	_backpack=backpack
 	_cannibalize=model
 	return true
@@ -97,6 +104,23 @@ func initialize_backpack(p: Dictionary) -> void:
 
 func backpack_view(p: Dictionary) -> Array[Dictionary]:
 	return _backpack.view(p.get("source_backpack",[])) if _backpack!=null else []
+
+func preview_consume_action(players: Dictionary,key: String,id: int,tick: int) -> String:
+	if book.ruleset!="SOURCE_PREVIEW" or _consumption==null or _learned==null or combat_refs==null:
+		return "SOURCE_NOT_VERIFIED"
+	if not players.has(key):
+		return "NOT_IN_MATCH"
+	var p: Dictionary=players[key]
+	if int(p["hp"])<=0 or int(p["peer"])==0:
+		return "NOT_ALIVE"
+	if not p["cast"].is_empty() or channel_active(p):
+		return "CASTING"
+	var cc: SourceControl=p["source_control"]
+	cc.advance(SourceMana.tick_ms(tick))
+	var result: String=_consumption.consume(p,id,tick,10,combat_refs.in_combat(key,SourceMana.tick_ms(tick)),bool(p.get("source_moving",false)),cc.disoriented())
+	if result=="OK":
+		p["last_event"]="CONSUMED_%d" % id
+	return result
 
 func conjure_view(key: String) -> Array[Dictionary]:
 	var result: Array[Dictionary]=[]
@@ -674,6 +698,7 @@ func _apply_cc(players: Dictionary,source: String,target: String,spell_id: int,t
 	_engage(players,source,target,spell,tick)
 	if result["status"]!="HIT":
 		return
+	ConsumptionState.stand(players[target])
 	if spell_id==122:
 		damage.call(target,int(result["damage"]),source,tick,spell_id,0x00020000)
 	if int(players[target]["hp"])<=0:

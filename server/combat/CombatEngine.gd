@@ -15,6 +15,7 @@ const NakedContext = preload("res://server/combat/NakedMageContext.gd")
 const Racial = preload("res://server/combat/RacialControl.gd")
 var _mana_schedule: SourceMana
 const HealthSchedule = preload("res://server/combat/SourceHealthSchedule.gd")
+const ConsumptionState = preload("res://server/combat/ConsumptionState.gd")
 const PvpRefs = preload("res://server/combat/PvpCombatReferences.gd")
 var _health_schedule: HealthSchedule
 var _combat_refs: PvpRefs
@@ -146,6 +147,7 @@ func movement(p: Dictionary, axis: Vector2, tick: int) -> Vector2:
 	if scale<=0.0:
 		return Vector2.ZERO
 	if not axis.is_zero_approx():
+		ConsumptionState.stand(p)
 		executor.channel_movement(p)
 		if source_preview and not p["cast"].is_empty():
 			p["gcd"] = tick
@@ -194,6 +196,8 @@ func _damage(key: String, amount: int, source: String, tick: int,spell_id: int =
 	if not unit.alive():
 		return
 	var p: Dictionary = unit.state
+	if book.ruleset=="SOURCE_PREVIEW" and amount>0:
+		ConsumptionState.stand(p)
 	if book.ruleset=="SOURCE_PREVIEW" and proc_mask!=0:
 		executor.interrupt_utility(p,0x2)
 		var cc: SourceControl = p["source_control"]
@@ -227,6 +231,9 @@ func step(tick: int) -> void:
 	channel_events.clear()
 	if not enabled:
 		return
+	if book.ruleset=="SOURCE_PREVIEW":
+		for p: Dictionary in players.values():
+			ConsumptionState.advance(p,tick)
 	if book.ruleset=="SOURCE_PREVIEW" and _mana_schedule!=null:
 		_mana_schedule.advance(players,tick)
 	if _health_schedule!=null:
@@ -327,4 +334,5 @@ func aura_view(key: String,tick: int) -> Array[Dictionary]:
 		names[int(id)]=str(book.definitions[id]["name"])
 	var rows: Array[Dictionary] = aura.view(tick,names)
 	rows.append_array(cc.view(tick,names))
+	rows.append_array(ConsumptionState.view(p,tick))
 	return rows

@@ -315,6 +315,7 @@ func _build_hud() -> void:
 	_spellbook=SpellBookPanel.new()
 	root.add_child(_spellbook)
 	_spellbook.conjure_requested.connect(func(spell_id: int) -> void: LobbySession.send("conjure","",0,spell_id))
+	_spellbook.consume_requested.connect(func(item_id: int) -> void: LobbySession.send("consume","",0,item_id))
 	_spellbook.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_spellbook.offset_left=-244
 	_spellbook.offset_right=244
