@@ -1,5 +1,6 @@
 extends RefCounted
 ## Explicit supported aura subset; no unknown aura may mutate state.
+const ArmorProc = preload("res://server/combat/FrostArmorProc.gd")
 var instances: Dictionary = {}
 
 func apply(source: String, spell_id: int, spell: Dictionary, tick: int, rng: RandomNumberGenerator, periodic_context: Callable = Callable()) -> bool:
@@ -33,7 +34,8 @@ func apply(source: String, spell_id: int, spell: Dictionary, tick: int, rng: Ran
 		if (str(existing["source"])==source or spell_id==1459) and int(existing.get("rank_chain",existing["spell"]))==chain:
 			instances.erase(key)
 	instances["%d:%s" % [spell_id,source]]={"spell":spell_id,"rank_chain":chain,"source":source,"end":tick+int(spell["duration"]),
-		"dispel":int(spell["dispel"]),"positive":bool(spell["self"]) or bool(spell.get("friendly",false)),"effects":effects}
+		"dispel":int(spell["dispel"]),"positive":bool(spell["self"]) or bool(spell.get("friendly",false)),"effects":effects,
+		"proc_rule":spell.get("proc_rule",{}).duplicate(true)}
 	return true
 
 func modifiers(tick: int) -> Dictionary:
@@ -70,12 +72,11 @@ func advance(tick: int) -> Array[Dictionary]:
 			instances.erase(key)
 	return events
 
-func proc_spell(event_mask: int, hit_mask: int, tick: int) -> int:
-	# Frost Armor DBC mask 0x28; TDB rank-chain proc HitMask 0x403.
-	if event_mask not in [8,32] or (hit_mask & 1027)==0:
-		return 0
+func proc_spell(event_mask: int,hit_mask: int,tick: int,spell_type_mask: int = 1,triggered: bool = false) -> int:
 	for aura: Variant in instances.values():
 		if int(aura.get("rank_chain",aura["spell"]))==168 and int(aura["end"])>tick:
+			if not ArmorProc.matches(aura["proc_rule"],event_mask,hit_mask,spell_type_mask,triggered):
+				continue
 			for effect: Variant in aura["effects"]:
 				if int(effect["kind"])==42:
 					return int(effect["trigger"])

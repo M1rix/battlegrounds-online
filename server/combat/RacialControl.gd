@@ -97,6 +97,31 @@ static func mechanics_for_spell(id: int) -> Array[int]:
 		122: return [7]
 	return []
 
+# Unit::IsImmunedToSpell checks the spell's own mechanic before individual
+# effects. For the audited subset, 118 and 6136 have a nonzero spell
+# mechanic. Frostbolt/Nova only have an effect mechanic; damage survives.
+func blocks_whole_spell(id: int,tick: int) -> bool:
+	match id:
+		118: return immune_to(17,tick)
+		6136: return immune_to(11,tick)
+	return false
+
+# Preserve nonimmune effects on newly applied spells. Existing aura removal
+# is intentionally whole-aura and is handled by immune_to_spell below.
+func filter_fresh_spell(id: int,spell: Dictionary,tick: int) -> Dictionary:
+	if blocks_whole_spell(id,tick):
+		return {}
+	var remaining: Dictionary=spell.duplicate(true)
+	var effects: Array[Dictionary]=[]
+	for effect: Dictionary in spell["effects"]:
+		if id in [116,205] and int(effect["aura"])==33 and immune_to(11,tick):
+			continue
+		if id==122 and int(effect["aura"])==26 and immune_to(7,tick):
+			continue
+		effects.append(effect)
+	remaining["effects"]=effects
+	return remaining
+
 func immune_to_spell(id: int,tick: int) -> bool:
 	for mechanic: int in mechanics_for_spell(id):
 		if immune_to(mechanic,tick):

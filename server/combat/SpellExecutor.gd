@@ -470,18 +470,9 @@ func _apply_source(players: Dictionary,source: String,target: String,spell_id: i
 			aura.apply(source,spell_id,spell,tick,rng,func(raw: int) -> Dictionary: return _resolution.periodic_snapshot(source,target,spell_id,spell,raw))
 		else:
 			var racial: Racial = players[target].get("source_racial") as Racial
-			if spell_id in [116,205] and racial!=null and racial.immune_to(11,tick):
-				# DBC effect0 is snare; direct damage is already resolved.
-				# Retain any other source effect (e.g. aura118) separately.
-				var remaining: Dictionary=spell.duplicate(true)
-				var effects: Array[Dictionary]=[]
-				for effect: Dictionary in spell["effects"]:
-					if int(effect["aura"])!=33:
-						effects.append(effect)
-				remaining["effects"]=effects
+			var remaining: Dictionary=spell if racial==null else racial.filter_fresh_spell(spell_id,spell,tick)
+			if not remaining.is_empty():
 				aura.apply(source,spell_id,remaining,tick,rng)
-			else:
-				aura.apply(source,spell_id,spell,tick,rng)
 		players[target]["armor"]=int(players[target]["base_armor"])+int(aura.modifiers(tick)["armor"])
 		refresh_stats(players,target,tick)
 
@@ -505,6 +496,14 @@ func _apply_cc(players: Dictionary,source: String,target: String,spell_id: int,t
 	if not has_resolved_context() or not book.can_execute(spell_id) or not Target.enemy(players,source,target):
 		return
 	var spell: Dictionary = book.definitions[spell_id]
+	var racial: Racial=players[target].get("source_racial") as Racial
+	# Full spell mechanic immunity precedes hit/crit RNG (Unit.cpp:7664;
+	# WorldObject::SpellHitResult). Do not report HIT for an immune Poly.
+	if racial!=null and racial.blocks_whole_spell(spell_id,tick):
+		last_resolution={"status":"IMMUNE","damage":0,"critical":false,"resisted":0,"spell":spell_id,"source":source,"target":target,"raw":0,"tick":tick}
+		players[source]["last_event"]="IMMUNE"
+		_engage(players,source,target,spell,tick)
+		return
 	var raw: int = 0
 	for effect: Variant in spell["effects"]:
 		if int(effect["kind"])==2:
@@ -521,7 +520,6 @@ func _apply_cc(players: Dictionary,source: String,target: String,spell_id: int,t
 	if int(players[target]["hp"])<=0:
 		return
 	var cc: SourceControl = players[target]["source_control"]
-	var racial: Racial = players[target].get("source_racial") as Racial
 	if racial!=null and racial.immune_to_spell(spell_id,tick):
 		return
 	var duration: int = cc.apply(book.source_rules.cc_metadata[spell_id],int(players[target]["max_hp"]),SourceMana.tick_ms(tick))

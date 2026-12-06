@@ -256,16 +256,16 @@ func finish() -> void:
 		executor.refresh_stats(players,unit.id,0)
 		unit.state["target"] = ""
 
-func validated_melee_event(attacker: String,victim: String,event_mask: int,hit_mask: int,tick: int) -> bool:
+func validated_melee_event(attacker: String,victim: String,event_mask: int,hit_mask: int,tick: int,spell_type_mask: int = 1,triggered: bool = false) -> bool:
 	# Internal event boundary only; current client has no melee RPC.
 	if not enabled or book.ruleset!="SOURCE_PREVIEW" or not Target.enemy(players,attacker,victim):
 		return false
 	var victim_aura: SourceAura = players[victim]["source_auras"]
-	var proc_id: int = victim_aura.proc_spell(event_mask,hit_mask,tick)
+	var proc_id: int = victim_aura.proc_spell(event_mask,hit_mask,tick,spell_type_mask,triggered)
 	if proc_id==0 or not book.definitions.has(proc_id):
 		return false
 	var racial: Racial = players[attacker].get("source_racial") as Racial
-	if racial!=null and racial.immune_to_spell(proc_id,tick):
+	if racial!=null and racial.blocks_whole_spell(proc_id,tick):
 		return false
 	var attacker_aura: SourceAura = players[attacker]["source_auras"]
 	return attacker_aura.apply(victim,proc_id,book.definitions[proc_id],tick,executor.rng)

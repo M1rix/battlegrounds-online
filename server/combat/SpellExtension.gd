@@ -4,6 +4,7 @@ const SHA: String = "fa94865e8dafb5ad3a843efa27ddf24f4bf5915d18a26a38098f1070c1b
 const Damage = preload("res://server/combat/DamageResolver.gd")
 const Stats = preload("res://server/combat/StatCalculator.gd")
 const Rules = preload("res://server/combat/SourceRules.gd")
+const ArmorProc = preload("res://server/combat/FrostArmorProc.gd")
 const SIGNATURES: Dictionary = {143:[[2,0],[6,3]],205:[[6,33],[2,0],[6,118]],7300:[[6,22],[6,42]],1459:[[6,29]]}
 var definitions: Dictionary = {}
 var metadata: Dictionary = {}
@@ -64,6 +65,11 @@ func load_pinned(base_mana: int) -> Error:
 			"initial_aggro":(int(row["attributes"][1]) & 0x400)==0 and (int(row["attributes"][3]) & 0x20000)==0,
 			"max_level":int(row["max_level"]),"direct_coefficient":direct,"periodic_coefficient":periodic,
 			"direct_can_crit":id in [143,205],"direct_binary":false}
+		if id==7300:
+			var rule: Dictionary=ArmorProc.derive(row,data["sql"]["spell_proc"])
+			if rule.is_empty():
+				return ERR_INVALID_DATA
+			next[id]["proc_rule"]=rule
 	if next.size()!=SIGNATURES.size():
 		return ERR_INVALID_DATA
 	definitions=next

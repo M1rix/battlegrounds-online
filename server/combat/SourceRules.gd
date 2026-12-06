@@ -3,6 +3,7 @@ extends RefCounted
 const SHA: String = "f367640cad549ba81348e1776589b74c7af8d55fad894dabcd1e7f19366a32e4"
 const Stats = preload("res://server/combat/StatCalculator.gd")
 const Damage = preload("res://server/combat/DamageResolver.gd")
+const ArmorProc = preload("res://server/combat/FrostArmorProc.gd")
 const SIGNATURES: Dictionary = {
 	116:[[6,33],[2,0],[6,118]],133:[[2,0],[6,3]],
 	168:[[6,22],[6,42]],2136:[[2,0]],6136:[[6,33],[6,138],[6,118]]
@@ -125,6 +126,11 @@ func load_pinned() -> Error:
 			"self":id==168,"interrupt_flags":int(row["interrupt"]),
 			"initial_aggro":(int(row["attributes"][1]) & 0x400)==0 and (int(row["attributes"][3]) & 0x20000)==0,
 			"damage_pushback":(int(row["attributes"][7]) & 0x40)==0 and (int(row["attributes"][3]) & 0x02000000)==0}
+		if id==168:
+			var rule: Dictionary=ArmorProc.derive(row,sql["spell_proc"])
+			if rule.is_empty():
+				return ERR_INVALID_DATA
+			next_spells[id]["proc_rule"]=rule
 		if id in [116,133,2136]:
 			# Pinned DBC signatures and SpellMgr.cpp:2670ff,2760ff,2914ff.
 			# Frostbolt exception; Fireball periodic-damage aura is excluded from
