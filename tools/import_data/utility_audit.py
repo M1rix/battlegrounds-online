@@ -18,6 +18,41 @@ from .wdbc import WDBC, DataError
 CONJURE=(587,5504,5505)
 CANNIBALIZE=(20577,20578)
 
+# Closed item-use signatures, from the pinned item_template rows.
+# SpellHistory::GetCooldownDurations (core SpellHistory.cpp:641) uses the
+# item overrides unless BOTH cooldown fields are negative. In particular
+# an explicit zero spell cooldown is not a missing value.
+CONSUMPTION_ITEMS = {
+    5349: (433, 11, 1),
+    5350: (430, 59, 1),
+    2288: (431, 59, 5),
+}
+
+def consumption_item_signature(item_id, item):
+    """Validate the audited single-use item shape; not an execution grant."""
+    if item_id not in CONSUMPTION_ITEMS:
+        raise DataError("Unsupported consumption item")
+    spell, category, level = CONSUMPTION_ITEMS[item_id]
+    expected = {
+        "class": 0, "subclass": 5, "Flags": 2097154, "FlagsExtra": 0,
+        "duration": 0, "maxcount": 0, "stackable": 20,
+        "RequiredLevel": level, "spellid_1": spell, "spelltrigger_1": 0,
+        "spellcharges_1": -1, "spellcooldown_1": 0,
+        "spellcategory_1": category, "spellcategorycooldown_1": 1000,
+    }
+    for slot in range(2, 6):
+        for field in ("spellid", "spelltrigger", "spellcharges", "spellcategory"):
+            expected[f"{field}_{slot}"] = 0
+        for field in ("spellcooldown", "spellcategorycooldown"):
+            expected[f"{field}_{slot}"] = 0 if item_id == 5349 else -1
+    for key, value in expected.items():
+        if item.get(key) != value:
+            raise DataError(f"Unverified consumption item {item_id}: {key}")
+    return {"item_id": item_id, "spell_id": spell,
+            "category": category, "cooldown_ms": item["spellcooldown_1"],
+            "category_cooldown_ms": item["spellcategorycooldown_1"],
+            "charges": item["spellcharges_1"], "required_level": level}
+
 def creation_bounds(effect,level,base_level,spell_level,max_level,stack):
     if stack<=0:
         raise DataError("Unverified item stack limit")
@@ -73,6 +108,12 @@ def generate(root,sql_path,out):
             raise DataError("Unexpected Conjure effect")
         item_by_spell[sid]=record.u(107)
     templates=items(sql_path,set(item_by_spell.values()))
+    # Enforce the closed consumption signatures without modifying the
+    # runtime pack or authorizing item execution.
+    signatures = [consumption_item_signature(iid, item)
+                  for iid, item in sorted(templates.items())]
+    print("M05_CONSUMPTION_ITEM_SIGNATURE_PASS",
+          json.dumps(signatures, sort_keys=True), flush=True)
     # Keep the existing pinned utility report byte-identical. Emit exact
     # item-side cooldown/expiry fields for the consumption release gate.
     for iid,item in sorted(templates.items()):
