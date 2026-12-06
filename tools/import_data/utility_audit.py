@@ -14,6 +14,7 @@ from .combat_audit import inspect_dbc, inspect_sql
 from .world_rows import CREATE, COLUMN, INSERT, rows
 from .pipeline import canonical
 from .wdbc import WDBC, DataError
+from server.persistence import inventory_rules
 
 CONJURE=(587,5504,5505)
 CANNIBALIZE=(20577,20578)
@@ -141,6 +142,13 @@ def generate(root,sql_path,out):
         creation.append({"spell_id":sid,"item_id":iid,"item_name":item["name"],"stack_limit":item["stackable"],
                          "required_level":item["RequiredLevel"],"item_uses":uses,
                          "quantity_level_10_before_specialization":creation_bounds(row["effects"][0],10,row["base_level"],row["level"],row["max_level"],item["stackable"])})
+    # Both persistence and runtime must agree with the original quantities
+    # and exact stack limits; never accept a duplicate invented projection.
+    if ({row["spell_id"]:(row["item_id"],row["quantity_level_10_before_specialization"][0]) for row in creation}
+            !=inventory_rules.CONJURE_RULES or
+            {row["item_id"]:row["stack_limit"] for row in creation}!=inventory_rules.STACK_LIMITS or
+            any(row["quantity_level_10_before_specialization"][0]!=row["quantity_level_10_before_specialization"][1] for row in creation)):
+        raise DataError("Inventory persistence source projection mismatch")
     dependencies=sorted(set(CONJURE+CANNIBALIZE)|consumption)
     sql=inspect_sql(sql_path,tuple(dependencies))
     if (20577,"spell_gen_cannibalize") not in {(x["spell_id"],x["ScriptName"]) for x in sql["spell_script_names"]}:
@@ -152,6 +160,8 @@ def generate(root,sql_path,out):
             "cannibalize_parent":20577,"cannibalize_payload":20578,
             "spell_ids":dependencies,"spells":inspect_dbc(root,tuple(dependencies)),"sql":sql}
     data=canonical(report)
+    if inventory_rules.SOURCE_COMMIT!=DBC_COMMIT or hashlib.sha256(data).hexdigest()!=inventory_rules.UTILITY_SHA:
+        raise DataError("Inventory provenance mismatch")
     out.parent.mkdir(parents=True,exist_ok=True)
     tmp=out.with_suffix(".tmp")
     tmp.write_bytes(data)

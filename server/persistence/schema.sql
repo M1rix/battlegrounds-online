@@ -55,3 +55,40 @@ CREATE TABLE IF NOT EXISTS profile_city_spells (
     learned_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY(account_id,spell_id)
 );
+
+-- Private Mage-10 conjured inventory; independent revision and single-writer lease.
+CREATE TABLE IF NOT EXISTS profile_inventory_state (
+    account_id uuid PRIMARY KEY REFERENCES profiles(account_id) ON DELETE RESTRICT,
+    revision bigint NOT NULL DEFAULT 0 CHECK(revision>=0),
+    session_id uuid,
+    last_seen timestamptz,
+    offline_since timestamptz,
+    CHECK((session_id IS NULL AND last_seen IS NULL) OR
+          (session_id IS NOT NULL AND last_seen IS NOT NULL AND offline_since IS NULL))
+);
+CREATE TABLE IF NOT EXISTS profile_inventory_slots (
+    account_id uuid NOT NULL REFERENCES profile_inventory_state(account_id) ON DELETE RESTRICT,
+    slot smallint NOT NULL CHECK(slot BETWEEN 0 AND 15),
+    item_id integer NOT NULL CHECK(item_id IN (2288,5349,5350)),
+    quantity smallint NOT NULL CHECK(quantity BETWEEN 1 AND 20),
+    source_commit char(40) NOT NULL CHECK(source_commit ~ '^[0-9a-f]{40}$'),
+    utility_sha char(64) NOT NULL CHECK(utility_sha ~ '^[0-9a-f]{64}$'),
+    PRIMARY KEY(account_id,slot)
+);
+CREATE TABLE IF NOT EXISTS profile_inventory_operations (
+    account_id uuid NOT NULL REFERENCES profile_inventory_state(account_id) ON DELETE RESTRICT,
+    operation_id uuid NOT NULL,
+    session_id uuid NOT NULL,
+    base_revision bigint NOT NULL CHECK(base_revision>=0),
+    kind text NOT NULL CHECK(kind IN ('conjure','consume')),
+    source_id integer NOT NULL,
+    status text NOT NULL CHECK(status IN ('OK','INVENTORY_FULL','ITEM_NOT_OWNED')),
+    quantity integer NOT NULL CHECK(quantity BETWEEN 0 AND 14),
+    result_revision bigint NOT NULL CHECK(result_revision>=base_revision),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY(account_id,operation_id),
+    CHECK((kind='conjure' AND source_id IN (587,5504,5505)) OR
+          (kind='consume' AND source_id IN (2288,5349,5350))),
+    CHECK((status='OK' AND quantity>0 AND result_revision=base_revision+1) OR
+          (status<>'OK' AND quantity=0 AND result_revision=base_revision))
+);

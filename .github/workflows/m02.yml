@@ -40,6 +40,8 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Isolated PostgreSQL training transaction tests
         run: PYTHONPATH=. python tests/m05_training_postgres.py
+      - name: Isolated PostgreSQL inventory transaction tests
+        run: PYTHONPATH=. python tests/m05_inventory_postgres.py
       - name: Godot import and state tests
         run: |
           mkdir -p artifacts build/web

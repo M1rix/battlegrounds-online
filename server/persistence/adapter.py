@@ -12,10 +12,11 @@ import uuid
 import psycopg
 from psycopg.rows import dict_row
 try:
-    from . import learned, city_training
+    from . import learned, city_training, inventory
 except ImportError:
     import learned
     import city_training
+    import inventory
 
 NAME = re.compile(r"[a-z0-9_]{3,24}\Z")
 MAX_BODY = 2048
@@ -125,7 +126,7 @@ class Handler(BaseHTTPRequestHandler):
         except psycopg.Error:
             self.reply(503,{"code":"UNAVAILABLE"})
     def do_POST(self):
-        if self.path not in ("/auth","/train"):
+        if self.path not in ("/auth","/train","/inventory"):
             self.reply(404,{"code":"NOT_FOUND"})
             return
         token=self.headers.get("X-Adapter-Token","")
@@ -138,7 +139,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(400,{"code":"INVALID_AUTH"})
                 return
             payload=json.loads(self.rfile.read(size))
-            self.reply(200,auth(payload) if self.path=="/auth" else train(payload))
+            if self.path=="/inventory":
+                with connect() as db:
+                    response=inventory.dispatch(db,payload)
+            else:
+                response=auth(payload) if self.path=="/auth" else train(payload)
+            self.reply(200,response)
         except (ValueError,UnicodeError):
             self.reply(400,{"code":"INVALID_AUTH"})
         except (psycopg.Error,RuntimeError):
