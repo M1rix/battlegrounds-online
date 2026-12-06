@@ -65,7 +65,7 @@ func configure_character_preview(players: Dictionary,inputs: Dictionary,snapshot
 	_stat_bases.clear()
 	for key: Variant in players:
 		_stat_bases[key]=profiles[1 if int(players[key]["team"])==1 else 5].duplicate(true)
-		refresh_stats(players,str(key),0)
+		refresh_stats(players,str(key),0,true)
 	return true
 
 func has_resolved_context() -> bool:
@@ -275,11 +275,14 @@ func apply_cast_damage(p: Dictionary,key: String,source_spell: int,tick: int) ->
 		return
 	Cast.on_direct_damage(p,tick,int(book.definitions[cast_id]["interrupt_flags"]),reduce)
 
-func refresh_stats(players: Dictionary,key: String,tick: int) -> void:
+func refresh_stats(players: Dictionary,key: String,tick: int,force: bool = false) -> void:
 	if book.ruleset!="SOURCE_PREVIEW" or not _stat_bases.has(key) or not players.has(key):
 		return
 	var p: Dictionary = players[key]
 	var aura: SourceAura = p["source_auras"]
-	var projected: Dictionary = Stats.project_intellect(_stat_bases[key],int(aura.modifiers(tick)["intellect"]),book.source_rules.coefficients)
+	var intellect_delta: int = int(aura.modifiers(tick)["intellect"])
+	if not force and p.has("source_stats") and int(p["source_stats"]["intellect"])==int(_stat_bases[key]["intellect"])+intellect_delta and int(p["source_stats"]["spirit"])==int(_stat_bases[key]["spirit"]):
+		return
+	var projected: Dictionary = Stats.project_intellect(_stat_bases[key],intellect_delta,book.source_rules.coefficients)
 	Stats.apply_projection(p,projected)
 	_resolution.update_profile(key,projected)

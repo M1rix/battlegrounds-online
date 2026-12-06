@@ -354,6 +354,29 @@ func _initialize() -> void:
 	buff_core.step(54304)
 	check(buff_players["c"]["mana"]==456 and buff_players["c"]["max_mana"]==456,"respawn base mana")
 	check(locked.preview_buff_action("a","a",1)=="SOURCE_NOT_VERIFIED","lock rejects stat buff")
+	# Check actual crit outcome between old/new thresholds, not only stat DTOs.
+	var stat_players: Dictionary = {"a":{"position":Vector2(0,0),"peer":2,"team":1,"target":"b","received":0,"queue":[]},
+		"b":{"position":Vector2(0,3),"peer":3,"team":2,"target":"a","received":0,"queue":[]}}
+	var stat_core: CombatCore = CombatCore.new(stat_players,rank_book,[])
+	var stat_owned: Dictionary = {"a":{"race":1,"class_id":8,"level":10,"known_ids":[133,168,1459,2136],"base_skills":{}},
+		"b":{"race":5,"class_id":8,"level":10,"known_ids":[133,168],"base_skills":{}}}
+	var gt = rank_book.source_rules.coefficients
+	var between: float = (gt.spell_crit_pct(36)+gt.spell_crit_pct(38))/200.0
+	check(stat_core.executor.configure_character_preview(stat_players,inputs,stat_owned,func() -> Dictionary: return {"hit":400,"crit":between,"resist":0.5}),"stat test context")
+	check(stat_core.action("a",4,1)=="OK" and not stat_core.executor.last_resolution["critical"],"unbuffed hit not critical")
+	check(stat_core.preview_buff_action("a","a",46)=="OK","stat test buff")
+	check(stat_core.action("a",4,241)=="OK" and stat_core.executor.last_resolution["critical"],"buff changes actual crit outcome")
+	var stat_rates: Dictionary = {"a":{"world_rate":1.0,"spirit_multiplier":1.0,"mp5":0.0,"interrupt_pct":0.0},
+		"b":{"world_rate":1.0,"spirit_multiplier":1.0,"mp5":0.0,"interrupt_pct":0.0}}
+	check(stat_core.configure_racial_preview_regeneration(stat_rates,400),"dynamic regen schedule")
+	stat_players["a"]["mana"]=100
+	stat_players["a"]["last_mana_use_tick"]=-1
+	stat_core.step(430)
+	var expected: int = floori(gt.spirit_mana_per_second(38,35)*(2.066-10.0*0.066))
+	check(stat_players["a"]["mana"]==100+expected,"actual scheduler uses buffed intellect")
+	check(stat_players["a"]["source_auras"].remove_by_dispel(1,true,430),"internal validated removal primitive")
+	stat_core.executor.refresh_stats(stat_players,"a",430)
+	check(stat_players["a"]["max_mana"]==456 and stat_players["a"]["source_stats"]["intellect"]==36,"removal restores projection")
 	print("M05_SOURCE_RUNTIME_CHECKS ",checks," failures=",failures)
 	if failures==0:
 		print("M05_SOURCE_RUNTIME_PASS")

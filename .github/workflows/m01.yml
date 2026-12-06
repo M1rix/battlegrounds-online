@@ -85,6 +85,7 @@ jobs:
           if ($extension -ne "fa94865e8dafb5ad3a843efa27ddf24f4bf5915d18a26a38098f1070c1b70563") { throw "Spell extension hash mismatch" }
           Write-Output "M05_WINDOWS_EXTENSION_SHA $extension"
           $triggers = (Get-FileHash "data/generated/server/spell_triggers.json" -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($triggers -ne "740157fbec34a152a374db033ab62a702c2f59fb3c38ab502dc5d7f58d379047") { throw "Spell trigger catalog hash mismatch" }
           Write-Output "M05_WINDOWS_TRIGGER_SHA $triggers"
           foreach ($kind in $expected.Keys) {
             $actual = (Get-FileHash "data/generated/$kind/catalog.json" -Algorithm SHA256).Hash.ToLowerInvariant()
