@@ -103,6 +103,63 @@ jobs:
           grep -q SOURCE_POLICY_WEB_E2E_PASS artifacts/source-result.log
           grep -q M05_SOURCE_SPELLBOOK_WEB_PASS artifacts/source-result.log
           python -c 'from pathlib import Path; data=Path("build/web/index.pck").read_bytes(); assert b"health_coefficients.json" not in data and b"spell_triggers.json" not in data and b"spell_extension.json" not in data and b"acquisition.json" not in data and b"combat_coefficients.json" not in data and b"combat.json" not in data and b"utility_audit.json" not in data and b"server/combat/" not in data'
+      - name: Print runner-local logs
+        if: always()
+        run: |
+          for f in artifacts/m02-*.log artifacts/m03-*.log artifacts/m04-*.log artifacts/source-*.log; do [ -f "$f" ] && { echo "--- $f"; tail -n 50 "$f"; }; done
+          true
+
+  active-source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: battlegrounds
+          POSTGRES_USER: lobby
+          POSTGRES_PASSWORD: ci-local-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U lobby -d battlegrounds"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://lobby:ci-local-password@127.0.0.1:5432/battlegrounds
+      LOBBY_ADAPTER_TOKEN: ci-only-test-adapter-token-not-a-production-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: |
+          python -m pip install -r server/persistence/requirements.txt playwright==1.51.0
+          bash tools/install_godot.sh
+          sudo apt-get update
+          sudo apt-get install -y nginx
+          python -m playwright install --with-deps chromium
+      - name: Prepare real source test export
+        run: |
+          set -o pipefail
+          mkdir -p artifacts build/web
+          python -m tools.import_data.setup
+          .tools/godot --headless --path . --editor --import 2>&1 | tee artifacts/source-import.log
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' artifacts/source-import.log; then exit 1; fi
+          cp export_presets.cfg build/export_presets.original
+          trap 'cp build/export_presets.original export_presets.cfg' EXIT
+          python -c 'from pathlib import Path; p=Path("export_presets.cfg"); s=p.read_text(); assert "custom_features=\"\"" in s; p.write_text(s.replace("custom_features=\"\"", "custom_features=\"ci_source_probe\""))'
+          .tools/godot --headless --path . --export-release Web build/web/index.html 2>&1 | tee artifacts/source-export.log
+          cp build/export_presets.original export_presets.cfg
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' artifacts/source-export.log; then exit 1; fi
+          python -c 'from pathlib import Path; data=Path("build/web/index.pck").read_bytes(); assert b"utility_audit.json" not in data and b"server/combat/" not in data and b"server/match/SourceCTFSession" not in data and b"tests/support/" not in data'
+      - name: Prepare isolated browser TLS
+        run: |
+          mkdir -p /tmp/battlegrounds-smoke
+          ln -sfn "$PWD/build/web" /tmp/battlegrounds-smoke/web
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' -keyout /tmp/battlegrounds-smoke/key.pem -out /tmp/battlegrounds-smoke/cert.pem >/dev/null 2>&1
       - name: Isolated active source combat (two WASM clients)
         env:
           M05_ACTIVE_TEST: '1'
@@ -121,11 +178,6 @@ jobs:
           grep -q M05_INSTANT_COOLDOWN_WEB_PASS artifacts/m05-active-result.log
           grep -q M05_NOVA_WEB_PASS artifacts/m05-active-result.log
           python -c 'from pathlib import Path; assert b"M05ActiveRegistry" not in Path("build/web/index.pck").read_bytes()'
-      - name: Print runner-local logs
-        if: always()
-        run: |
-          for f in artifacts/m02-*.log artifacts/m03-*.log artifacts/m04-*.log artifacts/source-*.log; do [ -f "$f" ] && { echo "--- $f"; tail -n 50 "$f"; }; done
-          true
 
   windows-lobby:
     runs-on: windows-latest

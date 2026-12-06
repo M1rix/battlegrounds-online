@@ -52,13 +52,17 @@ def direct_combat(a,b,an,bn):
     # A direct cast that has already consumed GCD but is interrupted
     # by actual movement before completion must not launch a projectile.
     m04.target(a,bn)
-    before=m03.arena(a)
-    m04.cast(a,2)
-    m03.wait(a,"s.combat[arg].cast===143",an)
-    m03.invoke(a,"axis",0,-1)
-    m03.wait(a,"s.combat[arg].cast===0 && s.combat[arg].event==='CAST_INTERRUPTED'",an)
-    m03.invoke(a,"stop")
-    assert m03.arena(a).get("projectile_seen",{}).get("143",-1)<=before["tick"]
+    before=m03.settled(a)
+    seq=m02.state(a)["result_seq"]+1
+    # Both are existing ordinary reliable RPC paths. Send the action and
+    # finite input intent in one JS evaluation, not two remote Playwright
+    # round trips after observing an almost-completed cast.
+    a.evaluate("() => { window.m02Command('send','action','',0,2,''); window.m03Command('drive',0,-1,6); }")
+    m02.wait(a,"s.result_seq===arg && s.status==='OK'",seq)
+    m03.wait(a,"s.drive_remaining===0 && s.drive_end_seq>arg && s.ack>=s.drive_end_seq",before["seq"])
+    stopped=m03.wait(a,"s.combat[arg].cast===0 && s.combat[arg].event==='CAST_INTERRUPTED'",an)
+    assert stopped.get("projectile_seen",{}).get("143",-1)==before.get("projectile_seen",{}).get("143",-1)
+    assert abs(stopped["authoritative"][1]-before["authoritative"][1])>0.1
     print("M05_MOVEMENT_CANCEL_WEB_PASS",flush=True)
     # Fire Blast requires no cast; test cooldown even on a legitimate miss.
     ready(a,an)
