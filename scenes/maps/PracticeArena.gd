@@ -438,6 +438,8 @@ func _update_frames() -> void:
 		_cast_bar.max_value = maxi(1, cast_end - cast_start)
 		_cast_bar.value = clampi(_last_tick - cast_start, 0, int(_cast_bar.max_value))
 		var names: Dictionary = {116:"Frostbolt",133:"Fireball",2136:"Fire Blast"}
+		for slot: Dictionary in own.get("action_slots",{}).values():
+			names[int(slot["id"])]=str(slot["name"])
 		_cast_label.text = "%s  %.1fс" % [names.get(cast_id, "Заклинание"), maxf(0.0, float(cast_end-_last_tick)/30.0)]
 		_target_info.hide()
 	else:
@@ -764,6 +766,8 @@ func _update_ctf() -> void:
 	_info.text = "УЩЕЛЬЕ ПЕСНИ ВОЙНЫ"
 	if _ctf.get("ruleset") == "SOURCE_LOCKED":
 		_info.text = "CTF • БОЙ ЗАБЛОКИРОВАН"
+	elif _ctf.get("ruleset") == "SOURCE_PREVIEW":
+		_info.text = "CTF • SOURCE TEST PREVIEW"
 	elif _ctf.get("ruleset") == "FIXTURE":
 		_info.text = "CTF • TEST FIXTURE"
 	_score.text = "Альянс %d : %d Орда  •  %02d:%02d" % [_ctf["score_a"], _ctf["score_h"], remaining / 60, remaining % 60]
@@ -786,6 +790,8 @@ func _update_ctf() -> void:
 			if not bool(slot["enabled"]):
 				tooltip += "\nБоевые правила ещё не прошли аудит"
 			_actions[index].tooltip_text = tooltip
+		if _ctf.get("test_training",false):
+			_actions[index].text = ["FB","Fire","FA","Blast","Nova","Poly","AM","AI","R"][index] if index>=4 else ""
 	if _ctf["phase"] == "FINISHED":
 		_spellbook.hide()
 		_result_panel.show()

@@ -101,6 +101,14 @@ jobs:
           grep -q SOURCE_POLICY_WEB_E2E_PASS artifacts/source-result.log
           grep -q M05_SOURCE_SPELLBOOK_WEB_PASS artifacts/source-result.log
           python -c 'from pathlib import Path; data=Path("build/web/index.pck").read_bytes(); assert b"spell_triggers.json" not in data and b"spell_extension.json" not in data and b"acquisition.json" not in data and b"combat_coefficients.json" not in data and b"combat.json" not in data and b"server/combat/" not in data'
+      - name: Isolated active source combat (two WASM clients)
+        env:
+          M05_ACTIVE_TEST: '1'
+        run: |
+          set -o pipefail
+          python tests/m05_active_browser.py | tee artifacts/m05-active-result.log
+          grep -q M05_ACTIVE_WEB_E2E_PASS artifacts/m05-active-result.log
+          python -c 'from pathlib import Path; assert b"M05ActiveRegistry" not in Path("build/web/index.pck").read_bytes()'
       - name: Print runner-local logs
         if: always()
         run: |
