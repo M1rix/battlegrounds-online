@@ -5,7 +5,7 @@ extends RefCounted
 const Damage = preload("res://server/combat/DamageResolver.gd")
 const Racials = preload("res://server/combat/RacialModifiers.gd")
 const REQUIRED: Array[String] = ["spell_power","integer_hit_mod","hit_pct","crit_mod_pct",
-	"mechanic_resist_bp","deflect_bp","effective_resistance","ignored_resistance_pct","periodic_crit_pct","pushback_reduce_pct"]
+	"mechanic_resist_bp","deflect_bp","effective_resistance","ignored_resistance_pct","periodic_crit_pct","pushback_reduce_pct","resilience_pct"]
 var _inputs: Dictionary = {}
 var _profiles: Dictionary = {}
 
@@ -22,7 +22,7 @@ func configure(players: Dictionary, profiles: Dictionary, inputs: Dictionary) ->
 		for field: String in REQUIRED:
 			if typeof(row[field]) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(float(row[field])):
 				return false
-		if int(row["spell_power"])<0 or float(row["effective_resistance"])<0.0 or float(row["periodic_crit_pct"])<0.0 or float(row["periodic_crit_pct"])>100.0:
+		if float(row["resilience_pct"])<0.0 or int(row["spell_power"])<0 or float(row["effective_resistance"])<0.0 or float(row["periodic_crit_pct"])<0.0 or float(row["periodic_crit_pct"])>100.0:
 			return false
 		if int(row["mechanic_resist_bp"])<0 or int(row["mechanic_resist_bp"])>10000 or int(row["deflect_bp"])<0 or int(row["deflect_bp"])>10000:
 			return false
@@ -58,7 +58,7 @@ func prepare_direct(source: String,target: String,spell_id: int,spell: Dictionar
 		"mechanic_resist_bp":int(victim["mechanic_resist_bp"]),"deflect_bp":int(victim["deflect_bp"]),
 		"binary":bool(spell["direct_binary"]),"effective_resistance":float(victim["effective_resistance"]),
 		"can_crit":bool(spell["direct_can_crit"]),"crit_pct":float(_profiles[source]["base_spell_crit_pct"])+float(attacker["crit_mod_pct"]),
-		"ignored_resistance_pct":int(attacker["ignored_resistance_pct"])}
+		"ignored_resistance_pct":int(attacker["ignored_resistance_pct"]),"resilience_pct":float(victim["resilience_pct"])}
 	if spell_id==7268 and inherited_crit>0.0:
 		context["crit_pct"]=inherited_crit
 	return Damage.prepare_direct_magic(context,rolls)
@@ -66,7 +66,7 @@ func prepare_direct(source: String,target: String,spell_id: int,spell: Dictionar
 func finish_direct(source: String,target: String,prepared: Dictionary,rolls: Dictionary) -> Dictionary:
 	if not _inputs.has(source) or not _inputs.has(target) or not rolls.has("resist"):
 		return {"status":"UNVERIFIED_CONTEXT"}
-	return Damage.finish_direct_magic(prepared,float(_inputs[target]["effective_resistance"]),10,10,int(_inputs[source]["ignored_resistance_pct"]),float(rolls["resist"]))
+	return Damage.finish_direct_magic(prepared,float(_inputs[target]["effective_resistance"]),10,10,int(_inputs[source]["ignored_resistance_pct"]),float(rolls["resist"]),float(_inputs[target]["resilience_pct"]))
 
 func resolve(source: String,target: String,spell_id: int,spell: Dictionary,raw: int,rolls: Dictionary,inherited_crit: float = -1.0) -> Dictionary:
 	return finish_direct(source,target,prepare_direct(source,target,spell_id,spell,raw,rolls,inherited_crit),rolls)
@@ -89,9 +89,11 @@ func resolve_periodic(target: String,snapshot: Dictionary,rolls: Dictionary) -> 
 	if not is_finite(crit_roll) or not is_finite(resist_roll) or crit_roll<0.0 or crit_roll>=1.0 or resist_roll<0.0 or resist_roll>=1.0:
 		return {"status":"INVALID_ROLL"}
 	var amount: int = int(snapshot["damage"])
-	var crit: bool = crit_roll<float(snapshot["crit_pct"])/100.0
+	var resilience: float=float(_inputs[target]["resilience_pct"])
+	var crit: bool = crit_roll<clampf((float(snapshot["crit_pct"])-resilience)/100.0,0.0,1.0)
 	if crit:
 		amount=Damage.unmodified_magic_crit(amount)
+	amount=Damage.resilience_damage(amount,crit,resilience)
 	var average: float = Damage.average_resist(float(_inputs[target]["effective_resistance"]),10,10,false)
 	var resisted: int = Damage.resisted_damage(amount,average,resist_roll,int(snapshot["ignored_resistance_pct"]))
 	return {"status":"HIT","damage":amount-resisted,"critical":crit,"resisted":resisted}

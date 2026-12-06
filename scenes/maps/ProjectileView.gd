@@ -20,17 +20,7 @@ func sync(rows: Array,tick: int) -> void:
 		seen[id]=true
 		_rows[id]=row.duplicate(true)
 		if not _nodes.has(id):
-			var node: MeshInstance3D=MeshInstance3D.new()
-			var sphere: SphereMesh=SphereMesh.new()
-			sphere.radius=0.18
-			sphere.height=0.36
-			sphere.radial_segments=8
-			sphere.rings=4
-			node.mesh=sphere
-			var material: StandardMaterial3D=StandardMaterial3D.new()
-			material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-			material.albedo_color=COLORS[spell]
-			node.material_override=material
+			var node: Node3D=_make_visual(spell)
 			node.hide()
 			add_child(node)
 			_nodes[id]=node
@@ -41,10 +31,29 @@ func sync(rows: Array,tick: int) -> void:
 			_nodes.erase(id)
 			_rows.erase(id)
 
+func _make_visual(spell: int) -> Node3D:
+	# Godot 4.3 dummy renderer cannot own/free real mesh resources.
+	# Headless tests exercise identical synchronization and transform math
+	# using an ordinary Node3D; WASM exercises real mesh rendering.
+	if DisplayServer.get_name()=="headless":
+		return Node3D.new()
+	var node: MeshInstance3D=MeshInstance3D.new()
+	var sphere: SphereMesh=SphereMesh.new()
+	sphere.radius=0.18
+	sphere.height=0.36
+	sphere.radial_segments=8
+	sphere.rings=4
+	node.mesh=sphere
+	var material: StandardMaterial3D=StandardMaterial3D.new()
+	material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color=COLORS[spell]
+	node.material_override=material
+	return node
+
 func render(render_tick: float,heroes: Dictionary) -> void:
 	for id: Variant in _nodes:
 		var row: Dictionary=_rows[id]
-		var node: MeshInstance3D=_nodes[id]
+		var node: Node3D=_nodes[id]
 		var target: String=str(row["target"])
 		if not heroes.has(target) or render_tick>=float(row["due_tick"]):
 			node.hide()

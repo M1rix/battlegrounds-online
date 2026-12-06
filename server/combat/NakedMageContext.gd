@@ -56,7 +56,7 @@ static func build(players: Dictionary,snapshots: Dictionary) -> Dictionary:
 		damage[key]={"spell_power":0,"integer_hit_mod":0,"hit_pct":0.0,
 			"crit_mod_pct":0.0,"mechanic_resist_bp":0,"deflect_bp":0,
 			"effective_resistance":0.0,"ignored_resistance_pct":0,
-			"periodic_crit_pct":0.0,"pushback_reduce_pct":0}
+			"periodic_crit_pct":0.0,"pushback_reduce_pct":0,"resilience_pct":0.0}
 		# worldserver.conf.dist Rate.Mana=1; no regen multiplier or MP5 aura.
 		regen[key]={"world_rate":1.0,"spirit_multiplier":1.0,"mp5":0.0,"interrupt_pct":0.0}
 	return {"damage":damage,"regen":regen}

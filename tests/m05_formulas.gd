@@ -43,7 +43,7 @@ func _initialize() -> void:
 	check(Damage.resisted_damage(100,0.05,0.9,50)==10,"ignore half resistance")
 	var context: Dictionary = {"raw":21,"spell_power":0,"coefficient":0.172,"level":10,"spell_max_level":8,"target_level":10,
 		"hit_bp":9600,"mechanic_resist_bp":0,"deflect_bp":0,"binary":false,"effective_resistance":0.0,
-		"can_crit":true,"crit_pct":5.0,"ignored_resistance_pct":0}
+		"can_crit":true,"crit_pct":5.0,"ignored_resistance_pct":0,"resilience_pct":0.0}
 	check(Damage.resolve_direct_magic({},{"hit":500,"crit":0.1,"resist":0.5})["status"]=="UNVERIFIED_CONTEXT","missing inputs fail closed")
 	check(Damage.resolve_direct_magic(context,{"hit":399,"crit":0.0,"resist":0.5})["damage"]==0,"miss zero damage")
 	var direct: Dictionary = Damage.resolve_direct_magic(context,{"hit":400,"crit":0.5,"resist":0.5})
@@ -85,6 +85,12 @@ func _initialize() -> void:
 	check(Cast.pushback_ms(500,1500,2,15,0)==0,"no third pushback")
 	check(Cast.pushback_ms(500,1500,0,1,0)==0,"flag required")
 	check(Cast.pushback_ms(500,1500,0,15,50)==250,"pushback resistance")
+	# Source resilience: separate truncation, crit reduction then all damage.
+	check(Damage.resilience_damage(1000,false,10.0)==800,"resilience normal reduction")
+	check(Damage.resilience_damage(1500,true,10.0)==936,"resilience critical then normal reduction")
+	check(Damage.resilience_damage(100,true,20.0)==41,"critical reduction capped at 33 percent")
+	check(Damage.resilience_damage(100,false,100.0)==0,"all damage reduction capped at 100 percent")
+	check(Damage.resilience_damage(23,true,0.0)==23,"naked player zero resilience")
 	print("M05_FORMULA_CHECKS ",checks," failures=",failures)
 	if failures==0:
 		print("M05_FORMULA_PASS")

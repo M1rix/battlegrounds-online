@@ -112,7 +112,7 @@ func _initialize() -> void:
 		"b":{"position":Vector2(-4,3),"peer":3,"team":2,"target":"a","received":0,"queue":[]}}
 	var resolved: CombatCore = CombatCore.new(resolved_players,resolved_book,[])
 	var zero: Dictionary = {"spell_power":0,"integer_hit_mod":0,"hit_pct":0.0,"crit_mod_pct":0.0,
-		"mechanic_resist_bp":0,"deflect_bp":0,"effective_resistance":0.0,"ignored_resistance_pct":0,"periodic_crit_pct":0.0,"pushback_reduce_pct":0}
+		"mechanic_resist_bp":0,"deflect_bp":0,"effective_resistance":0.0,"ignored_resistance_pct":0,"periodic_crit_pct":0.0,"pushback_reduce_pct":0,"resilience_pct":0.0}
 	var modifiers: Dictionary = {"a":zero.duplicate(true),"b":zero.duplicate(true)}
 	check(not resolved.executor.configure_resolved_preview(resolved_players,{}),"missing context rejected")
 	check(resolved.executor.configure_resolved_preview(resolved_players,modifiers,func() -> Dictionary: return {"hit":399,"crit":0.0,"resist":0.5}),"resolved context")
