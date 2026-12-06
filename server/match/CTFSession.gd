@@ -57,10 +57,12 @@ func interact(key: String) -> String:
 	var enemy: Flag = flags[3-team]
 	var pos: Vector2 = p["position"]
 	if own.state == "DROPPED" and pos.distance_to(own.position) <= CTF.RADIUS:
+		combat.executor.interrupt_utility(p,0x800)
 		own.reset()
 		p["returns"] = int(p["returns"]) + 1
 		return "OK"
 	if enemy.state in ["AT_BASE", "DROPPED"] and pos.distance_to(enemy.position) <= CTF.RADIUS:
+		combat.executor.interrupt_utility(p,0x800)
 		enemy.transition("CARRIED", pos, key)
 		return "OK"
 	return "FLAG_NOT_IN_RANGE"

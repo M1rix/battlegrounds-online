@@ -81,7 +81,7 @@ func configure_naked_preview(snapshots: Dictionary,tick: int,rolls: Callable = C
 		return false
 	var context: Dictionary = NakedContext.build(players,snapshots)
 	var health: HealthSchedule=HealthSchedule.new()
-	if context.is_empty() or health.load_pinned(tick)!=OK or not executor.configure_character_preview(players,context.get("damage",{}),snapshots,rolls) or not configure_racial_preview_regeneration(context.get("regen",{}),tick):
+	if context.is_empty() or health.load_pinned(tick)!=OK or not executor.configure_character_preview(players,context.get("damage",{}),snapshots,rolls) or not configure_racial_preview_regeneration(context.get("regen",{}),tick) or not executor.configure_utility_preview():
 		enabled=false
 		return false
 	_health_schedule=health
@@ -172,6 +172,11 @@ func preview_racial_action(key: String,id: int,tick: int) -> String:
 		return "MATCH_FINISHED"
 	return executor.preview_racial_action(players,key,id,tick)
 
+func preview_cannibalize_action(key: String,tick: int) -> String:
+	if not enabled:
+		return "MATCH_FINISHED"
+	return executor.preview_cannibalize_action(players,key,tick)
+
 func preview_buff_action(key: String,target: String,tick: int) -> String:
 	if not enabled:
 		return "MATCH_FINISHED"
@@ -190,6 +195,7 @@ func _damage(key: String, amount: int, source: String, tick: int,spell_id: int =
 		return
 	var p: Dictionary = unit.state
 	if book.ruleset=="SOURCE_PREVIEW" and proc_mask!=0:
+		executor.interrupt_utility(p,0x2)
 		var cc: SourceControl = p["source_control"]
 		cc.damage_event(amount,spell_id,SourceMana.tick_ms(tick),true,true,proc_mask)
 	p["hp"] = Damage.remaining_health(int(p["hp"]), amount)

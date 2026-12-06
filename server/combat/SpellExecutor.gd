@@ -11,6 +11,8 @@ const SourceControl = preload("res://server/combat/CrowdControlState.gd")
 const SourceMana = preload("res://server/combat/SourceManaSchedule.gd")
 const Channel = preload("res://server/combat/ChannelController.gd")
 const Racial = preload("res://server/combat/RacialControl.gd")
+const Cannibalize=preload("res://server/combat/CannibalizeController.gd")
+var _cannibalize: Cannibalize
 var book: Book
 var validator: Target
 var damage: Callable
@@ -73,6 +75,48 @@ func configure_character_preview(players: Dictionary,inputs: Dictionary,snapshot
 		refresh_stats(players,str(key),0,true)
 	return true
 
+func configure_utility_preview() -> bool:
+	if book.ruleset!="SOURCE_PREVIEW" or _learned==null or _resolution==null:
+		return false
+	var model: Cannibalize=Cannibalize.new()
+	if model.load_pinned()!=OK:
+		return false
+	_cannibalize=model
+	return true
+
+func utility_definition() -> Dictionary:
+	return _cannibalize.definition.duplicate(true) if _cannibalize!=null else {}
+
+func preview_cannibalize_action(players: Dictionary,key: String,tick: int) -> String:
+	if book.ruleset!="SOURCE_PREVIEW" or _cannibalize==null or _learned==null:
+		return "SOURCE_NOT_VERIFIED"
+	if not players.has(key) or int(players[key]["hp"])<=0 or int(players[key]["peer"])==0:
+		return "NOT_ALIVE"
+	var p: Dictionary=players[key]
+	if int(p["team"])!=2 or not _learned.knows(key,20577):
+		return "NOT_LEARNED"
+	if p["source_control"].disoriented():
+		return "CONTROLLED"
+	if not p["cast"].is_empty() or channel_active(p):
+		return "CASTING"
+	var status: String=Cooldowns.validate(p,20577,tick)
+	if status!="OK":
+		return status
+	if int(p["source_auras"].modifiers(tick)["healing_pct"])!=0:
+		return "UNVERIFIED_CONTEXT"
+	if not _cannibalize.corpse_near(players,key):
+		return "NO_EDIBLE_CORPSES"
+	if not _cannibalize.start(p,tick):
+		return "INVALID_ACTION"
+	Cooldowns.start(p,_cannibalize.definition,tick)
+	Cooldowns.commit(p,20577,_cannibalize.definition,tick)
+	p["last_event"]="CHANNEL_STARTED"
+	return "OK"
+
+func interrupt_utility(p: Dictionary,flags: int) -> void:
+	if _cannibalize!=null:
+		_cannibalize.interrupt(p,flags)
+
 func has_resolved_context() -> bool:
 	return book.ruleset=="SOURCE_PREVIEW" and _resolution!=null
 
@@ -121,7 +165,7 @@ func preview_channel_action(players: Dictionary,key: String,tick: int,parent_hit
 	var p: Dictionary = players[key]
 	if p["source_control"].disoriented():
 		return "CONTROLLED"
-	if not p["cast"].is_empty() or channel_active(p):
+	if not p["cast"].is_empty() or _missiles_active(p):
 		return "CASTING"
 	if tick<0:
 		return "INVALID_ACTION"
@@ -147,6 +191,7 @@ func preview_channel_action(players: Dictionary,key: String,tick: int,parent_hit
 		return "UNVERIFIED_CONTEXT"
 	if parent_hit and not channel.start_after_validated_hit(target,tick,crit):
 		return "INVALID_ACTION"
+	interrupt_utility(p,0x4)
 	p["source_channel"]=channel
 	p["resolved_channel"]=false
 	p["mana"]=int(p["mana"])-int(spell["cost"])
@@ -188,6 +233,7 @@ func preview_racial_action(players: Dictionary,key: String,id: int,tick: int) ->
 	var result: String = racial.activate(id,1 if int(p["team"])==1 else 5,tick)
 	if result!="OK":
 		return result
+	interrupt_utility(p,0x4)
 	p["source_racial"]=racial
 	# Unit::RemoveAurasWithMechanic removes the matching aura, not
 	# unrelated positive buffs or DoTs. DR removal keeps its reset timer.
@@ -201,21 +247,29 @@ func preview_racial_action(players: Dictionary,key: String,id: int,tick: int) ->
 	return "OK"
 
 func channel_view(p: Dictionary,tick: int) -> Dictionary:
+	if book.ruleset=="SOURCE_PREVIEW" and _cannibalize!=null and _cannibalize.active(p):
+		return _cannibalize.view(p,tick)
 	var channel: Channel = p.get("source_channel") as Channel
 	if book.ruleset!="SOURCE_PREVIEW" or channel==null:
 		return {}
 	return channel.view(tick)
 
-func channel_active(p: Dictionary) -> bool:
+func _missiles_active(p: Dictionary) -> bool:
 	var channel: Channel = p.get("source_channel") as Channel
 	return channel!=null and channel.active()
 
+func channel_active(p: Dictionary) -> bool:
+	return _missiles_active(p) or (_cannibalize!=null and _cannibalize.active(p))
+
 func cancel_channel(p: Dictionary) -> void:
+	if _cannibalize!=null:
+		_cannibalize.cancel(p)
 	var channel: Channel = p.get("source_channel") as Channel
 	if channel!=null:
 		channel.cancel()
 
 func channel_movement(p: Dictionary) -> void:
+	interrupt_utility(p,0x8)
 	var channel: Channel = p.get("source_channel") as Channel
 	if channel!=null:
 		channel.cancel_on_movement()
@@ -234,6 +288,8 @@ func advance_channels(players: Dictionary,tick: int) -> Array[Dictionary]:
 	keys.sort()
 	for key: Variant in keys:
 		var p: Dictionary = players[key]
+		if _cannibalize!=null:
+			_cannibalize.advance(p,tick)
 		var channel: Channel = p.get("source_channel") as Channel
 		if channel==null or not channel.active():
 			continue
@@ -332,7 +388,7 @@ func _action_spell(players: Dictionary,key: String,spell_id: int,tick: int,expli
 		return "UNVERIFIED_CONTEXT"
 	if book.ruleset=="SOURCE_PREVIEW" and p["source_control"].disoriented():
 		return "CONTROLLED"
-	if not p["cast"].is_empty() or channel_active(p):
+	if not p["cast"].is_empty() or _missiles_active(p):
 		return "CASTING"
 	var status: String = Cooldowns.validate(p, spell_id, tick)
 	if status != "OK":
@@ -347,6 +403,7 @@ func _action_spell(players: Dictionary,key: String,spell_id: int,tick: int,expli
 	var valid: String = validator.validate(players, key, target, spell)
 	if valid != "OK":
 		return valid
+	interrupt_utility(p,0x4)
 	Cooldowns.start(p, spell, tick)
 	if int(spell["cast"]) > 0:
 		Cast.start(p, spell_id, target, int(spell["cast"]), tick)

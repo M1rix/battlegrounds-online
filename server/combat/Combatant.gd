@@ -19,6 +19,7 @@ func online() -> bool:
 
 func clear_effects() -> void:
 	state["cast"] = {}
+	state.erase("source_cannibalize")
 	state["burn"] = {}
 	state["slow"] = 0
 	if state.has("source_auras"):

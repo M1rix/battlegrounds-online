@@ -84,6 +84,24 @@ func _initialize() -> void:
 	accounts["a"]["profile"]["known_ids"].erase(116)
 	registry.start({"id":"bad_rank","mode":"CTF","members":["a","b"]},accounts)
 	check(registry.matches["bad_rank"].snapshot("a")["ctf"]["ruleset"]=="SOURCE_LOCKED","missing prerequisite fails closed")
+	OS.set_environment("M05_CANNIBALIZE_TEST","1")
+	accounts["a"]["profile"]["known_ids"]=Context.STARTERS[1].duplicate()
+	registry.start({"id":"utility","mode":"CTF","members":["a","b"]},accounts)
+	var utility=registry.matches["utility"]
+	check(utility.snapshot("b")["ctf"]["test_cannibalize"],"utility test explicit opt-in")
+	check(utility.action("b",9)=="NO_EDIBLE_CORPSES","living enemy cannot be cannibalized")
+	check(utility.action("b",20578)=="INVALID_ACTION","payload cannot be directly cast")
+	utility.players["a"]["position"]=utility.players["b"]["position"]+Vector2(0,3)
+	utility.combat._damage("a",999,"b",0,133,0x00020000)
+	utility.players["b"]["hp"]=100
+	check(utility.action("b",9)=="OK","source corpse channel start")
+	check(utility.combat.executor.channel_view(utility.players["b"],0)["id"]==20578 and utility.players["b"]["cooldowns"][20577]==3600,"payload DTO and source cooldown")
+	for i: int in range(60):
+		utility.step()
+	check(int(utility.players["b"]["hp"])>=113,"source channel heals actual combatant")
+	utility.combat.movement(utility.players["b"],Vector2(1,0),61)
+	check(not utility.combat.executor.channel_active(utility.players["b"]) and utility.players["b"]["cooldowns"][20577]==3600,"movement cancels but cooldown retained")
+	OS.set_environment("M05_CANNIBALIZE_TEST","0")
 	OS.set_environment("M05_PERSISTED_TEST","0")
 	print("M05_ACTIVE_REGISTRY_CHECKS ",checks," failures=",failures)
 	if failures==0:

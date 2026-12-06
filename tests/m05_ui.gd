@@ -37,6 +37,7 @@ func _run() -> void:
 	channel["end_tick"]=69
 	check(model.view(channel,31)["remaining"]==38,"pushback drains sooner")
 	check(model.view(channel,69).is_empty() and model.view({},1).is_empty(),"channel expired or absent hidden")
+	check(model.view({"id":20578,"start_tick":1,"end_tick":301,"duration_ticks":300},61)["remaining"]==240,"Cannibalize channel model")
 	var spellbook = preload("res://ui/SpellBookPanel.gd").new()
 	root.add_child(spellbook)
 	await process_frame

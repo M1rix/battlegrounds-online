@@ -2,6 +2,7 @@ extends SceneTree
 ## Explicit native loopback test server. Not a normal launcher option.
 const Registry = preload("res://tests/support/M05ActiveRegistry.gd")
 const HealthSchedule = preload("res://server/combat/SourceHealthSchedule.gd")
+const Cannibalize=preload("res://server/combat/CannibalizeController.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -14,6 +15,11 @@ func _run() -> void:
 	var health: HealthSchedule = HealthSchedule.new()
 	if health.load_pinned(0)!=OK:
 		printerr("M05_ACTIVE_TEST_HEALTH_DATA_INVALID: run setup-data.bat")
+		quit(1)
+		return
+	var utility: Cannibalize=Cannibalize.new()
+	if utility.load_pinned()!=OK:
+		printerr("M05_ACTIVE_TEST_UTILITY_DATA_INVALID: run setup-data.bat")
 		quit(1)
 		return
 	var registry: Registry = Registry.new()

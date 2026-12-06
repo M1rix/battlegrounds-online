@@ -99,6 +99,7 @@ jobs:
           if ($triggers -ne "740157fbec34a152a374db033ab62a702c2f59fb3c38ab502dc5d7f58d379047") { throw "Spell trigger catalog hash mismatch" }
           Write-Output "M05_WINDOWS_TRIGGER_SHA $triggers"
           $utility = (Get-FileHash "data/generated/server/utility_audit.json" -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($utility -ne "6e4b58e1c9fdfb4dfd9521bed05c4f475fae4f95d08906386df53b53dcfd3a7d") { throw "Utility source hash mismatch" }
           Write-Output "M05_WINDOWS_UTILITY_SHA $utility"
           foreach ($kind in $expected.Keys) {
             $actual = (Get-FileHash "data/generated/$kind/catalog.json" -Algorithm SHA256).Hash.ToLowerInvariant()

@@ -8,6 +8,7 @@ const TrainerPlan = preload("res://server/combat/TrainerPlan.gd")
 var _slots: Dictionary = {}
 var _test_training_cost: Dictionary = {}
 var persisted_only: bool = false
+var cannibalize_test: bool=false
 var activation_error: String = ""
 var _catalog: Catalog = Catalog.new()
 var _channel: Channel = Channel.new()
@@ -27,6 +28,7 @@ func configure_test(accounts: Dictionary) -> bool:
 		activation_error="TEST_SOURCE_DATA_INVALID"
 		return false
 	persisted_only=OS.get_environment("M05_PERSISTED_TEST")=="1"
+	cannibalize_test=OS.get_environment("M05_CANNIBALIZE_TEST")=="1"
 	var snapshots: Dictionary = {}
 	for key: Variant in players:
 		var p: Dictionary = accounts[key]["profile"]
@@ -60,7 +62,7 @@ func configure_test(accounts: Dictionary) -> bool:
 		# Choose highest owned rank, not highest catalog candidate.
 		_slots[key]=[205 if 205 in known else (116 if 116 in known else 0),143 if 143 in known else 133,7300 if 7300 in known else 168,
 			2136 if 2136 in known else 0,122 if 122 in known else 0,118 if 118 in known else 0,
-			5143 if 5143 in known else 0,1459 if 1459 in known else 0,59752 if race==1 else 7744]
+			5143 if 5143 in known else 0,1459 if 1459 in known else 0,59752 if race==1 else (20577 if cannibalize_test else 7744)]
 	if not combat.configure_naked_preview(snapshots,tick):
 		activation_error="TEST_COMBAT_CONTEXT_INVALID"
 		return false
@@ -84,12 +86,14 @@ func action(key: String,slot: int) -> String:
 		5143: return combat.preview_missiles_action(key,tick)
 		1459: return combat.preview_buff_action(key,key,tick)
 		59752,7744: return combat.preview_racial_action(key,spell_id,tick)
+		20577: return combat.preview_cannibalize_action(key,tick)
 	return "UNSUPPORTED_SPELL"
 
 func snapshot(key: String) -> Dictionary:
 	var result: Dictionary = super.snapshot(key)
 	result["ctf"]["test_training"]=not persisted_only
 	result["ctf"]["test_persisted"]=persisted_only
+	result["ctf"]["test_cannibalize"]=cannibalize_test
 	result["ctf"]["test_training_base_cost_copper"]=int(_test_training_cost.get(key,0))
 	for row: Dictionary in result["players"]:
 		if row["id"]!=result["self"]:
@@ -113,6 +117,10 @@ func snapshot(key: String) -> Dictionary:
 				name=str(_catalog.trainer(spell_id)["name"])
 				cost=int(parent["cost"])
 				cooldown=int(parent["cooldown"])
+			elif spell_id==20577:
+				var utility: Dictionary=combat.executor.utility_definition()
+				name=str(utility["name"])
+				cooldown=int(utility["cooldown"])
 			elif spell_id in [59752,7744]:
 				name=str(_catalog.racial(race,spell_id)["name"])
 				var rd: Dictionary = _racial._spells[spell_id]

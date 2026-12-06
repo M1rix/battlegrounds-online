@@ -657,6 +657,22 @@ func _initialize() -> void:
 	resume_core.step(100)
 	check(resume_core.executor.impacts.is_empty() and resume_players["b"]["hp"]==197,"old projectile discarded across reconnect")
 	check(int(resume_players["a"]["mana"])==spent,"disconnect does not refund launched cast")
+	var utility_model=preload("res://server/combat/CannibalizeController.gd").new()
+	check(utility_model.load_pinned()==OK and utility_model.definition["heal_pct"]==7,"pinned Cannibalize source")
+	var utility_player: Dictionary={"hp":100,"max_hp":197,"peer":3,"source_control":ControlState.new(),"source_auras":Auras.new()}
+	check(utility_model.start(utility_player,1),"utility clock starts")
+	check(utility_model.advance(utility_player,60)==0,"no early heal")
+	check(utility_model.advance(utility_player,61)==13,"first exact seven percent heal")
+	check(utility_model.advance(utility_player,61)==0,"no duplicate heal")
+	check(utility_model.advance(utility_player,301)==52 and utility_player["hp"]==165 and not utility_model.active(utility_player),"five total ticks and expiry")
+	check(utility_model.start(utility_player,302),"restart utility clock")
+	utility_model.interrupt(utility_player,0x2)
+	check(not utility_model.active(utility_player) and utility_model.advance(utility_player,602)==0,"damage cancels utility without residual ticks")
+	utility_player["hp"]=196
+	check(utility_model.start(utility_player,603),"utility cap case")
+	check(utility_model.advance(utility_player,663)==1 and utility_player["hp"]==197,"heal capped at max HP")
+	utility_model.interrupt(utility_player,0x8)
+	check(not utility_model.active(utility_player),"movement interrupts utility")
 	print("M05_SOURCE_RUNTIME_CHECKS ",checks," failures=",failures)
 	if failures==0:
 		print("M05_SOURCE_RUNTIME_PASS")

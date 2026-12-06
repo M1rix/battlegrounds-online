@@ -434,7 +434,9 @@ func _update_frames() -> void:
 	if _cast_bar.visible and not channel.is_empty():
 		_cast_bar.max_value=float(channel["max"])
 		_cast_bar.value=float(channel["remaining"])
-		_cast_label.text="Arcane Missiles  %.1fс" % (float(channel["remaining"])/30.0)
+		var channel_id: int=int(own["channel"]["id"])
+		var channel_name: String="Cannibalize" if channel_id==20578 else "Arcane Missiles"
+		_cast_label.text="%s  %.1fс" % [channel_name,float(channel["remaining"])/30.0]
 		_target_info.hide()
 	elif _cast_bar.visible:
 		var cast_start: int = int(own.get("cast_start", _last_tick))
