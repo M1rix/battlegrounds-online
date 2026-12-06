@@ -46,6 +46,14 @@ func _run() -> void:
 	check(spellbook._detail.text.contains("Доступно в тестовом матче"),"active book not falsely locked")
 	spellbook.set_entries([{"id":5143,"name":"Arcane Missiles","required_level":8,"cast_ms":0,"cooldown_ms":0,"range_yards":30,"duration_ms":3000,"cost":60,"available":false,"reason":"SOURCE_NOT_VERIFIED"}])
 	check(spellbook._detail.text.contains("ещё не прошли приёмку"),"normal catalog remains locked")
+	var requested: Array[int]=[]
+	spellbook.conjure_requested.connect(func(id: int) -> void: requested.append(id))
+	spellbook.set_utility([{"id":587,"name":"Conjure Food","cost":78}],[{"id":5349,"name":"Conjured Muffin","count":10}],true)
+	check(spellbook._utility_buttons.size()==1 and spellbook._bag_label.text.contains("×10"),"utility DTO projection")
+	spellbook._utility_buttons[587].pressed.emit()
+	check(requested==[587],"utility emits intent without network dependency")
+	spellbook.set_utility([],[],false)
+	check(spellbook._utility_buttons.is_empty() and not spellbook._bag_label.visible,"utility clears stale DTO")
 	spellbook.queue_free()
 	frame.queue_free()
 	await process_frame

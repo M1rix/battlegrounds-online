@@ -1,5 +1,6 @@
 extends PanelContainer
 ## WoW-inspired read-only catalog; only the authoritative server DTO is rendered.
+signal conjure_requested(spell_id: int)
 const WowStyle = preload("res://ui/WowTheme.gd")
 var _list: ItemList
 var _detail: Label
@@ -125,7 +126,7 @@ func _select(index: int) -> void:
 	_detail.text="\n".join(lines)
 
 func _conjure(id: int) -> void:
-	LobbySession.send("conjure","",0,id)
+	conjure_requested.emit(id)
 	hide()
 
 func set_utility(spells: Array,bag: Array,enabled: bool) -> void:

@@ -73,6 +73,11 @@ def generate(root,sql_path,out):
             raise DataError("Unexpected Conjure effect")
         item_by_spell[sid]=record.u(107)
     templates=items(sql_path,set(item_by_spell.values()))
+    # Keep the existing pinned utility report byte-identical. Emit exact
+    # item-side cooldown/expiry fields for the consumption release gate.
+    for iid,item in sorted(templates.items()):
+        use_fields={k:v for k,v in item.items() if k.lower().startswith(("spellid_","spelltrigger_","spellcharges_","spellcooldown_","spellcategory_","spellcategorycooldown_")) or k.lower() in ("flags","flagsextra","duration","maxcount","stackable","requiredlevel","class","subclass")}
+        print("M05_CONSUMABLE_ITEM_SOURCE",iid,json.dumps(use_fields,sort_keys=True),flush=True)
     creation=[]
     consumption=set()
     for sid,iid in item_by_spell.items():

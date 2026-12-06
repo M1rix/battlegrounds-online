@@ -23,9 +23,15 @@ SUITES=(
 )
 
 def run(godot,args,marker=None):
-    result=subprocess.run([godot,"--headless","--path",str(ROOT),*args],cwd=ROOT,
-                          stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
-                          text=True,encoding="utf-8",errors="replace",timeout=180)
+    try:
+        result=subprocess.run([godot,"--headless","--path",str(ROOT),*args],cwd=ROOT,
+                              stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
+                              text=True,encoding="utf-8",errors="replace",timeout=180)
+    except subprocess.TimeoutExpired as exc:
+        # TimeoutExpired.output can be bytes even with text=True.
+        output=exc.output or b""
+        print(output.decode("utf-8",errors="replace") if isinstance(output,bytes) else output,flush=True)
+        raise
     print(result.stdout,flush=True,end="" if result.stdout.endswith("\n") else "\n")
     if result.returncode!=0 or re.search(r"SCRIPT ERROR|Parse Error|ERROR:",result.stdout):
         raise ValueError("Native check failed: "+" ".join(args))
