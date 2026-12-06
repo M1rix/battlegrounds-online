@@ -23,6 +23,7 @@ func _initialize() -> void:
 	OS.set_environment("M05_ACTIVE_TEST","0")
 	registry.start(room,accounts)
 	check(registry.matches["test"].snapshot("a")["ctf"]["ruleset"]=="SOURCE_LOCKED","explicit opt-in required")
+	check(registry.matches["test"].snapshot("a")["ctf"]["preview_block_reason"]=="TEST_OPT_IN_REQUIRED","opt-in rejection diagnostic")
 	OS.set_environment("M05_ACTIVE_TEST","1")
 	room={"id":"active","mode":"CTF","members":["a","b"]}
 	registry.start(room,accounts)
@@ -34,16 +35,20 @@ func _initialize() -> void:
 		return
 	check(snapshot["ctf"]["test_training"],"explicit test marker")
 	check(snapshot["players"][0]["action_slots"].size()==9,"nine owned slots")
+	for slot: Dictionary in snapshot["players"][0]["action_slots"].values():
+		check(bool(slot["enabled"]),"owned slot enabled")
 	check(accounts["a"]["profile"]["known_ids"]==Context.STARTERS[1],"starter ownership unchanged")
 	check(session.action("a",7268)=="INVALID_ACTION","child direct cast rejected")
 	check(session.action("a",3)=="OK","source armor action")
 	accounts["a"]["profile"]["username"]="normal"
 	registry.start({"id":"normal","mode":"CTF","members":["a","b"]},accounts)
 	check(registry.matches["normal"].snapshot("a")["ctf"]["ruleset"]=="SOURCE_LOCKED","normal account locked")
+	check(registry.matches["normal"].snapshot("a")["ctf"]["preview_block_reason"]=="TEST_ACCOUNT_PREFIX_REQUIRED","prefix rejection diagnostic")
 	accounts["a"]["profile"]["username"]="m05test_a"
 	accounts["a"]["profile"]["known_ids"].append(5143)
 	registry.start({"id":"invalid","mode":"CTF","members":["a","b"]},accounts)
 	check(registry.matches["invalid"].snapshot("a")["ctf"]["ruleset"]=="SOURCE_LOCKED","unexpected persistent training locked")
+	check(registry.matches["invalid"].snapshot("a")["ctf"]["preview_block_reason"]=="TEST_STARTER_OWNERSHIP_INVALID","ownership rejection diagnostic")
 	print("M05_ACTIVE_REGISTRY_CHECKS ",checks," failures=",failures)
 	if failures==0:
 		print("M05_ACTIVE_REGISTRY_PASS")

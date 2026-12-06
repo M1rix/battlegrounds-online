@@ -16,8 +16,12 @@ func start(room: Dictionary,accounts: Dictionary) -> void:
 		var locked: Book = Book.new()
 		if locked.load_real(Book.CLIENT_SHA)!=OK:
 			return
-		matches[room_id]=CTF.new(id,room["members"],accounts,locked)
+		var fallback: CTF = CTF.new(id,room["members"],accounts,locked)
+		fallback.preview_block_reason=session.activation_error
+		matches[room_id]=fallback
+		print("M05_ACTIVE_MATCH_LOCKED ",id," ",session.activation_error)
 	else:
 		matches[room_id]=session
+		print("M05_ACTIVE_MATCH_READY ",id," slots=9")
 	_next_match+=1
 	room["match"]=id

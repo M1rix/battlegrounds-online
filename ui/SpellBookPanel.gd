@@ -5,6 +5,7 @@ var _list: ItemList
 var _detail: Label
 var _entries: Array = []
 var _selected: int = -1
+var _subtitle: Label
 
 func _ready() -> void:
 	mouse_filter=Control.MOUSE_FILTER_STOP
@@ -25,10 +26,10 @@ func _ready() -> void:
 	close.focus_mode=Control.FOCUS_NONE
 	close.pressed.connect(hide)
 	header.add_child(close)
-	var sub: Label = Label.new()
-	sub.text="Маг • проверенный каталог (не список изученных)"
-	sub.add_theme_color_override("font_color",WowStyle.MUTED)
-	col.add_child(sub)
+	_subtitle=Label.new()
+	_subtitle.text="Маг • проверенный каталог"
+	_subtitle.add_theme_color_override("font_color",WowStyle.MUTED)
+	col.add_child(_subtitle)
 	var pages: HBoxContainer = HBoxContainer.new()
 	pages.size_flags_vertical=Control.SIZE_EXPAND_FILL
 	col.add_child(pages)
@@ -51,13 +52,31 @@ func _ready() -> void:
 	col.add_child(footer)
 	hide()
 
-func set_entries(entries: Array) -> void:
+# Preview projection uses only the server-authoritative own action slots.
+# It deliberately omits unprovided DBC metadata rather than inventing it.
+func set_test_slots(slots: Dictionary) -> void:
+	var entries: Array = []
+	for slot: int in range(1,10):
+		var row: Dictionary = slots.get(str(slot),{})
+		if row.is_empty():
+			continue
+		entries.append({"id":int(row["id"]),"name":str(row["name"]),"slot":slot,
+			"cost":int(row["cost"]),"cast_ticks":int(row["cast_ticks"]),
+			"cooldown_ticks":int(row["cooldown_ticks"]),
+			"available":bool(row["enabled"]),"reason":"TEST_TRAINING"})
+	set_entries(entries,true)
+
+func set_entries(entries: Array,test_training: bool = false) -> void:
+	_subtitle.text="Тестовые способности • только в этом матче" if test_training else "Маг • проверенный каталог (не список изученных)"
 	if _entries==entries:
 		return
 	_entries=entries.duplicate(true)
 	_list.clear()
 	for row: Variant in _entries:
-		_list.add_item("%s • ур. %d" % [row["name"],int(row["required_level"])])
+		if row.has("slot"):
+			_list.add_item("[%d] %s" % [int(row["slot"]),str(row["name"])])
+		else:
+			_list.add_item("%s • ур. %d" % [row["name"],int(row["required_level"])])
 		_list.set_item_custom_fg_color(_list.item_count-1,WowStyle.MUTED if not bool(row["available"]) else WowStyle.GOLD)
 	if not _entries.is_empty():
 		_list.select(0)
@@ -71,6 +90,14 @@ func _select(index: int) -> void:
 		return
 	_selected=index
 	var row: Dictionary = _entries[index]
+	if row.get("reason")=="TEST_TRAINING":
+		var test_lines: PackedStringArray = PackedStringArray([str(row["name"]),"",
+			"Клавиша: %d" % int(row["slot"]),"Мана: %d" % int(row["cost"]),
+			"Каст: %.1f с" % (float(row["cast_ticks"])/30.0),
+			"Восстановление: %.1f с" % (float(row["cooldown_ticks"])/30.0),"",
+			"Доступно в тестовом матче" if bool(row["available"]) else "Недоступно в этом матче"])
+		_detail.text="\n".join(test_lines)
+		return
 	var lines: PackedStringArray = PackedStringArray([
 		str(row["name"]),"", "Требуемый уровень: %d" % int(row["required_level"]),
 		"Каст: %.1f с" % (float(row["cast_ms"])/1000.0),

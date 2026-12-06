@@ -42,6 +42,7 @@ var _pick_pending: bool = false
 var _pick_screen: Vector2 = Vector2.ZERO
 var _last_pick: String = ""
 var _ctf: Dictionary = {}
+var _last_combat_mode_diagnostic: String = ""
 var _combat_rows: Dictionary = {}
 var _flag_meshes: Dictionary = {}
 var _score: Label
@@ -766,6 +767,9 @@ func _update_ctf() -> void:
 	_info.text = "УЩЕЛЬЕ ПЕСНИ ВОЙНЫ"
 	if _ctf.get("ruleset") == "SOURCE_LOCKED":
 		_info.text = "CTF • БОЙ ЗАБЛОКИРОВАН"
+		var blocked: String = str(_ctf.get("preview_block_reason",""))
+		if not blocked.is_empty():
+			_info.tooltip_text=blocked
 	elif _ctf.get("ruleset") == "SOURCE_PREVIEW":
 		_info.text = "CTF • SOURCE TEST PREVIEW"
 	elif _ctf.get("ruleset") == "FIXTURE":
@@ -777,9 +781,13 @@ func _update_ctf() -> void:
 		_notice.text = "Возрождение через %d с" % ceili(float(maxi(0, int(own["respawn"]) - _last_tick)) / 30.0)
 	_flag_button.disabled = int(own.get("hp", 0)) == 0 or _ctf["phase"] != "ACTIVE"
 	var entries: Array = LobbySession.view()["snapshot"].get("source_spellbook",[])
-	_spellbook.set_entries(entries)
-	_spellbook_button.visible = not entries.is_empty() and _ctf["phase"]=="ACTIVE"
 	var slots: Dictionary = own.get("action_slots",{})
+	var test_training: bool = bool(_ctf.get("test_training",false))
+	if test_training:
+		_spellbook.set_test_slots(slots)
+	else:
+		_spellbook.set_entries(entries)
+	_spellbook_button.visible = (not slots.is_empty() if test_training else not entries.is_empty()) and _ctf["phase"]=="ACTIVE"
 	for index: int in range(_actions.size()):
 		var slot: Dictionary = slots.get(str(index+1),{})
 		_actions[index].disabled = not bool(slot.get("enabled",false)) or _ctf["phase"]!="ACTIVE" or int(own.get("hp",0))<=0
@@ -790,8 +798,13 @@ func _update_ctf() -> void:
 			if not bool(slot["enabled"]):
 				tooltip += "\nБоевые правила ещё не прошли аудит"
 			_actions[index].tooltip_text = tooltip
-		if _ctf.get("test_training",false):
+		if test_training:
 			_actions[index].text = ["FB","Fire","FA","Blast","Nova","Poly","AM","AI","R"][index] if index>=4 else ""
+	var diagnostic: String = "%s slots=%d/%d reason=%s" % [str(_ctf.get("ruleset","")), _enabled_action_slots(), _actions.size(), str(_ctf.get("preview_block_reason","NONE"))]
+	if diagnostic!=_last_combat_mode_diagnostic:
+		_last_combat_mode_diagnostic=diagnostic
+		if _ctf.get("ruleset") in ["SOURCE_LOCKED","SOURCE_PREVIEW"]:
+			print("M05_CLIENT_COMBAT_MODE ",diagnostic)
 	if _ctf["phase"] == "FINISHED":
 		_spellbook.hide()
 		_result_panel.show()

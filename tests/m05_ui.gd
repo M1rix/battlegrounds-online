@@ -37,6 +37,15 @@ func _run() -> void:
 	channel["end_tick"]=69
 	check(model.view(channel,31)["remaining"]==38,"pushback drains sooner")
 	check(model.view(channel,69).is_empty() and model.view({},1).is_empty(),"channel expired or absent hidden")
+	var spellbook = preload("res://ui/SpellBookPanel.gd").new()
+	root.add_child(spellbook)
+	await process_frame
+	spellbook.set_test_slots({"7":{"id":5143,"name":"Arcane Missiles","cost":60,"cast_ticks":0,"cooldown_ticks":0,"enabled":true}})
+	check(spellbook.row_count()==1 and spellbook._list.get_item_text(0)=="[7] Arcane Missiles","active book uses owned slots")
+	check(spellbook._detail.text.contains("Доступно в тестовом матче"),"active book not falsely locked")
+	spellbook.set_entries([{"id":5143,"name":"Arcane Missiles","required_level":8,"cast_ms":0,"cooldown_ms":0,"range_yards":30,"duration_ms":3000,"cost":60,"available":false,"reason":"SOURCE_NOT_VERIFIED"}])
+	check(spellbook._detail.text.contains("ещё не прошли приёмку"),"normal catalog remains locked")
+	spellbook.queue_free()
 	frame.queue_free()
 	await process_frame
 	print("M05_UI_CHECKS ",checks," failures=",failures)

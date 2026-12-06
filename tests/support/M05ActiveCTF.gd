@@ -5,6 +5,7 @@ const Catalog = preload("res://server/combat/AcquisitionCatalog.gd")
 const Channel = preload("res://server/combat/ChannelController.gd")
 const Racial = preload("res://server/combat/RacialControl.gd")
 var _slots: Dictionary = {}
+var activation_error: String = ""
 var _catalog: Catalog = Catalog.new()
 var _channel: Channel = Channel.new()
 var _racial: Racial = Racial.new()
@@ -13,26 +14,40 @@ func _init(match_id: String,members: Array,accounts: Dictionary,spellbook: Book)
 	super(match_id,members,accounts,spellbook)
 
 func configure_test(accounts: Dictionary) -> bool:
-	if OS.get_environment("M05_ACTIVE_TEST")!="1" or book.ruleset!="SOURCE_PREVIEW" or players.size()!=2:
+	if OS.get_environment("M05_ACTIVE_TEST")!="1" or book.ruleset!="SOURCE_PREVIEW":
+		activation_error="TEST_OPT_IN_REQUIRED"
+		return false
+	if players.size()!=2:
+		activation_error="TEST_REQUIRES_TWO_PLAYERS"
 		return false
 	if _catalog.load_pinned()!=OK or _channel.load_pinned()!=OK or _racial.load_pinned()!=OK:
+		activation_error="TEST_SOURCE_DATA_INVALID"
 		return false
 	var snapshots: Dictionary = {}
 	for key: Variant in players:
 		var p: Dictionary = accounts[key]["profile"]
 		var race: int = int(p["race_id"])
-		if not str(p["username"]).begins_with("m05test_") or not Context.STARTERS.has(race):
+		if not str(p["username"]).begins_with("m05test_"):
+			activation_error="TEST_ACCOUNT_PREFIX_REQUIRED"
+			return false
+		if not Context.STARTERS.has(race):
+			activation_error="TEST_RACE_UNSUPPORTED"
 			return false
 		var known: Array = p.get("known_ids",[]).duplicate()
 		known.sort()
 		var expected: Array = Context.STARTERS[race].duplicate()
 		expected.sort()
 		if known!=expected:
+			activation_error="TEST_STARTER_OWNERSHIP_INVALID"
 			return false
 		known.append_array(Context.TRAINED)
 		snapshots[key]={"race":race,"class_id":int(p["class_id"]),"level":int(p["level"]),"known_ids":known,"base_skills":{},"equipment":[],"talents":[],"external_auras":[]}
 		_slots[key]=[205,143,7300,2136,122,118,5143,1459,59752 if race==1 else 7744]
-	return combat.configure_naked_preview(snapshots,tick)
+	if not combat.configure_naked_preview(snapshots,tick):
+		activation_error="TEST_COMBAT_CONTEXT_INVALID"
+		return false
+	activation_error=""
+	return true
 
 func action(key: String,slot: int) -> String:
 	if phase!="ACTIVE" or not combat.enabled:

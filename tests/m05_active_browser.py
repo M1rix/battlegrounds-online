@@ -48,6 +48,12 @@ def main():
         m02.command(a,"start")
         for page in (a,b):
             m03.wait(page,"s.ctf && s.ctf.ruleset==='SOURCE_PREVIEW' && s.ctf.test_training && s.wow_ui.enabled_slots===9")
+        a.bring_to_front()
+        a.locator("canvas").focus()
+        a.keyboard.press("p")
+        m03.wait(a,"s.wow_ui.spellbook_visible && s.wow_ui.spellbook_rows===9")
+        a.keyboard.press("Escape")
+        m03.wait(a,"!s.wow_ui.spellbook_visible")
         m04.target(a,"m05test_b")
         m04.target(b,"m05test_a")
         m04.cast(a,3)
