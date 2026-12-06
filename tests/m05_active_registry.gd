@@ -40,6 +40,22 @@ func _initialize() -> void:
 	check(accounts["a"]["profile"]["known_ids"]==Context.STARTERS[1],"starter ownership unchanged")
 	check(session.action("a",7268)=="INVALID_ACTION","child direct cast rejected")
 	check(session.action("a",3)=="OK","source armor action")
+	# Forced movement uses server ticks even with no incoming frames.
+	var origin: Vector2=session.players["b"]["position"]
+	var cc = session.players["b"]["source_control"]
+	check(cc.apply(registry.book.source_rules.cc_metadata[118],197,0)>0,"test Poly state")
+	session.combat._confused.rng.seed=1234
+	for i: int in range(40):
+		session.step()
+	var moved: Vector2=session.players["b"]["position"]
+	check(moved.distance_to(origin)>0.01 and moved.distance_to(origin)<=2.0*0.9144+0.001,"server wander near origin without input")
+	var controlled_row: Dictionary=session.snapshot("b")["players"].filter(func(row): return row["id"]=="m05test_b")[0]
+	check(controlled_row["motion_scale"]==0.0 and controlled_row["forced_motion"] and controlled_row["transform_entry"]==16372,"authoritative transform and control DTO")
+	cc.remove(118,1334)
+	for i: int in range(10):
+		session.step()
+	check(session.players["b"]["position"]==moved,"no forced movement after removal")
+	check(not session.combat.forced_motion(session.players["b"]) and session.combat.transform_entry(session.players["b"])==0,"transform clears")
 	accounts["a"]["profile"]["username"]="normal"
 	registry.start({"id":"normal","mode":"CTF","members":["a","b"]},accounts)
 	check(registry.matches["normal"].snapshot("a")["ctf"]["ruleset"]=="SOURCE_LOCKED","normal account locked")

@@ -41,6 +41,8 @@ func _move_player(p: Dictionary, frame: Dictionary) -> void:
 	if phase != "ACTIVE" or int(p["hp"]) == 0:
 		return
 	axis = combat.movement(p, axis, tick)
+	if combat.forced_motion(p):
+		return
 	p["position"] = Rules.step(p["position"], axis, float(frame["yaw"]))
 	p["yaw"] = frame["yaw"]
 
@@ -90,6 +92,7 @@ func step() -> void:
 	for flag: Variant in flags.values():
 		flag.expire(tick)
 	combat.step(tick)
+	combat.advance_forced_motion(tick)
 	var keys: Array = players.keys()
 	keys.sort()
 	for key: Variant in keys:
@@ -146,6 +149,9 @@ func snapshot(key: String) -> Dictionary:
 			"respawn":p["respawn"],"cast":int(p["cast"].get("id",0)), "cast_end":int(p["cast"].get("end",0)),
 			"gcd":p["gcd"],"slow":p["slow"],"kills":p["kills"],"deaths":p["deaths"],
 			"captures":p["captures"],"returns":p["returns"],"event":p["last_event"]})
+		if book.ruleset=="SOURCE_PREVIEW":
+			row["transform_entry"]=combat.transform_entry(p)
+			row["forced_motion"]=combat.forced_motion(p)
 		if row["id"] in [result["self"],result["target"]]:
 			# Keys remain server-owned; only own/selected-target aura DTO is sent.
 			var actor_key: String = ""

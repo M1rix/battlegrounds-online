@@ -76,7 +76,8 @@ func load_pinned() -> Error:
 				return ERR_INVALID_DATA
 			next_cc[id]={"id":id,"group":"DISORIENT" if id==118 else "CONTROLLED_ROOT",
 				"duration_ms":int(row["duration"][0]),"limit_ms":10000,
-				"proc_flags":int(row["proc"][0]),"interrupt_flags":int(row["aura_interrupt"])}
+				"proc_flags":int(row["proc"][0]),"interrupt_flags":int(row["aura_interrupt"]),
+				"transform_entry":int(row["effects"][1]["misc"]) if id==118 else 0}
 			# Pinned DBC CC rows, no invented radius or transform ID.
 			var cc_effects: Array[Dictionary] = []
 			var radius: float = 0.0

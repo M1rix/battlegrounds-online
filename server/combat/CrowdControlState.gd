@@ -21,7 +21,8 @@ func apply(definition: Dictionary,max_hp: int,now_ms: int) -> int:
 		remove(id,now_ms)
 	var budget: int = floori(float(max_hp)*0.1) if int(definition["proc_flags"])!=0 else 0
 	active[id]={"group":group,"end":now_ms+duration,"applied":now_ms,"budget":budget,
-		"proc_flags":int(definition["proc_flags"]),"interrupt_flags":int(definition["interrupt_flags"])}
+		"proc_flags":int(definition["proc_flags"]),"interrupt_flags":int(definition["interrupt_flags"]),
+		"transform_entry":int(definition.get("transform_entry",0))}
 	return duration
 
 func remove(id: int,now_ms: int) -> void:
@@ -61,6 +62,9 @@ func rooted() -> bool:
 
 func disoriented() -> bool:
 	return active.has(118)
+
+func transform_entry() -> int:
+	return int(active.get(118,{}).get("transform_entry",0))
 
 # Player::RegenerateHealth polymorph branch; caller schedules the 2s tick.
 static func unmodified_polymorph_heal(max_hp: int) -> int:

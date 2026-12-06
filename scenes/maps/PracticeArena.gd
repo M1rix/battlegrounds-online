@@ -481,6 +481,7 @@ func _receive(snapshot: Dictionary) -> void:
 		var actor: Hero = _heroes[id]
 		actor.set_selected(id == _target, id == _self_id)
 		actor.set_online(bool(row["online"]))
+		actor.set_transform_entry(int(row.get("transform_entry",0)))
 		actor.visible = int(row.get("hp", 1)) > 0
 		actor.collision_layer = 2 if actor.visible else 0
 		if id == _self_id:
@@ -542,7 +543,7 @@ func _process(delta: float) -> void:
 	var local: Hero = _heroes[_self_id]
 	var destination: Vector3 = Vector3(_prediction.position.x, 0, _prediction.position.y)
 	local.position = destination if local.position.distance_to(destination) > 2.0 else local.position.lerp(destination, minf(1.0, delta * 22.0))
-	local.rotation.y = _yaw
+	local.rotation.y = _prediction.yaw if bool(_combat_rows.get(_self_id,{}).get("forced_motion",false)) else _yaw
 	_render_remote()
 	var focus: Vector3 = local.position + Vector3(0, 1.3, 0)
 	var offset: Vector3 = Vector3(sin(_yaw) * cos(_pitch), sin(_pitch), cos(_yaw) * cos(_pitch)) * _distance

@@ -18,6 +18,8 @@ const HealthSchedule = preload("res://server/combat/SourceHealthSchedule.gd")
 const PvpRefs = preload("res://server/combat/PvpCombatReferences.gd")
 var _health_schedule: HealthSchedule
 var _combat_refs: PvpRefs
+const Confused = preload("res://server/combat/ConfusedMotion.gd")
+var _confused: Confused
 const RESPAWN_TICKS: int = 300
 var players: Dictionary
 var units: Dictionary = {}
@@ -85,6 +87,7 @@ func configure_naked_preview(snapshots: Dictionary,tick: int,rolls: Callable = C
 	_health_schedule=health
 	_combat_refs=PvpRefs.new()
 	executor.combat_refs=_combat_refs
+	_confused=Confused.new()
 	return true
 
 func synchronize() -> void:
@@ -95,6 +98,8 @@ func synchronize() -> void:
 			units.erase(key)
 
 func on_peer_disconnected(key: String) -> void:
+	if _confused!=null:
+		_confused.remove(key)
 	if _combat_refs!=null:
 		_combat_refs.remove(key)
 	if players.has(key):
@@ -104,6 +109,16 @@ func on_peer_disconnected(key: String) -> void:
 
 # Shared authoritative projection for motor and own-client prediction.
 # Read-only: control expiry is advanced by the combat/movement tick.
+func forced_motion(p: Dictionary) -> bool:
+	return _confused!=null and enabled and int(p["hp"])>0 and p["source_control"].disoriented()
+
+func transform_entry(p: Dictionary) -> int:
+	return int(p["source_control"].transform_entry()) if forced_motion(p) else 0
+
+func advance_forced_motion(tick: int) -> void:
+	if enabled and _confused!=null:
+		_confused.advance(players,tick)
+
 func motion_scale(p: Dictionary,tick: int) -> float:
 	if not enabled or int(p["hp"])<=0:
 		return 0.0
@@ -177,6 +192,8 @@ func _damage(key: String, amount: int, source: String, tick: int,spell_id: int =
 		return
 	if _combat_refs!=null:
 		_combat_refs.remove(key)
+	if _confused!=null:
+		_confused.remove(key)
 	p["deaths"] = int(p["deaths"]) + 1
 	p["respawn"] = tick + RESPAWN_TICKS
 	unit.clear_effects()
@@ -247,6 +264,8 @@ func step(tick: int) -> void:
 
 func finish() -> void:
 	enabled = false
+	if _confused!=null:
+		_confused.clear()
 	if _combat_refs!=null:
 		_combat_refs.clear()
 	executor.impacts.clear()
