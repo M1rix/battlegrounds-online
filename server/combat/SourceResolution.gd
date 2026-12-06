@@ -4,7 +4,7 @@ extends RefCounted
 ## absence is not interpreted as zero. No live character context is certified here.
 const Damage = preload("res://server/combat/DamageResolver.gd")
 const REQUIRED: Array[String] = ["spell_power","integer_hit_mod","hit_pct","crit_mod_pct",
-	"mechanic_resist_bp","deflect_bp","effective_resistance","ignored_resistance_pct","periodic_crit_pct"]
+	"mechanic_resist_bp","deflect_bp","effective_resistance","ignored_resistance_pct","periodic_crit_pct","pushback_reduce_pct"]
 var _inputs: Dictionary = {}
 var _profiles: Dictionary = {}
 
@@ -24,6 +24,8 @@ func configure(players: Dictionary, profiles: Dictionary, inputs: Dictionary) ->
 		if int(row["spell_power"])<0 or float(row["effective_resistance"])<0.0 or float(row["periodic_crit_pct"])<0.0 or float(row["periodic_crit_pct"])>100.0:
 			return false
 		if int(row["mechanic_resist_bp"])<0 or int(row["mechanic_resist_bp"])>10000 or int(row["deflect_bp"])<0 or int(row["deflect_bp"])>10000:
+			return false
+		if float(row["pushback_reduce_pct"])<0.0 or float(row["pushback_reduce_pct"])>100.0:
 			return false
 		if int(row["ignored_resistance_pct"])<0 or int(row["ignored_resistance_pct"])>100:
 			return false
@@ -82,3 +84,6 @@ func resolve_periodic(target: String,snapshot: Dictionary,rolls: Dictionary) -> 
 	var average: float = Damage.average_resist(float(_inputs[target]["effective_resistance"]),10,10,false)
 	var resisted: int = Damage.resisted_damage(amount,average,resist_roll,int(snapshot["ignored_resistance_pct"]))
 	return {"status":"HIT","damage":amount-resisted,"critical":crit,"resisted":resisted}
+
+func pushback_reduction(target: String) -> int:
+	return int(_inputs[target]["pushback_reduce_pct"]) if _inputs.has(target) else -1

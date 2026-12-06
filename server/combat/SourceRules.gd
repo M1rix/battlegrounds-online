@@ -79,7 +79,8 @@ func load_pinned() -> Error:
 				"effects":cc_effects,"duration":ticks(int(row["duration"][0])),"school":int(row["school"]),"dispel":int(row["dispel"]),
 				"speed":float(row["speed"]),"self":id==122,"radius":radius,"interrupt_flags":int(row["interrupt"]),
 				"max_level":int(row["max_level"]),"direct_coefficient":coefficient,
-				"direct_can_crit":id==122,"direct_binary":id==118}
+				"direct_can_crit":id==122,"direct_binary":id==118,
+				"damage_pushback":(int(row["attributes"][7]) & 0x40)==0 and (int(row["attributes"][3]) & 0x02000000)==0}
 		if not SIGNATURES.has(id):
 			continue
 		var signatures: Array = []
@@ -106,7 +107,8 @@ func load_pinned() -> Error:
 			"cost":Stats.mana_cost(int(base["basemana"]),int(row["cost"]),int(row["pct"])),
 			"mana_pct":int(row["pct"]),"effects":effects,"duration":ticks(int(row["duration"][0])),
 			"school":int(row["school"]),"dispel":int(row["dispel"]),"speed":float(row["speed"]),
-			"self":id==168,"interrupt_flags":int(row["interrupt"])}
+			"self":id==168,"interrupt_flags":int(row["interrupt"]),
+			"damage_pushback":(int(row["attributes"][7]) & 0x40)==0 and (int(row["attributes"][3]) & 0x02000000)==0}
 		if id in [116,133,2136]:
 			# Pinned DBC signatures and SpellMgr.cpp:2670ff,2760ff,2914ff.
 			# Frostbolt exception; Fireball periodic-damage aura is excluded from

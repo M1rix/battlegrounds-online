@@ -101,7 +101,7 @@ func _initialize() -> void:
 		"b":{"position":Vector2(-4,3),"peer":3,"team":2,"target":"a","received":0,"queue":[]}}
 	var resolved: CombatCore = CombatCore.new(resolved_players,resolved_book,[])
 	var zero: Dictionary = {"spell_power":0,"integer_hit_mod":0,"hit_pct":0.0,"crit_mod_pct":0.0,
-		"mechanic_resist_bp":0,"deflect_bp":0,"effective_resistance":0.0,"ignored_resistance_pct":0,"periodic_crit_pct":0.0}
+		"mechanic_resist_bp":0,"deflect_bp":0,"effective_resistance":0.0,"ignored_resistance_pct":0,"periodic_crit_pct":0.0,"pushback_reduce_pct":0}
 	var modifiers: Dictionary = {"a":zero.duplicate(true),"b":zero.duplicate(true)}
 	check(not resolved.executor.configure_resolved_preview(resolved_players,{}),"missing context rejected")
 	check(resolved.executor.configure_resolved_preview(resolved_players,modifiers,func() -> Dictionary: return {"hit":399,"crit":0.0,"resist":0.5}),"resolved context")
@@ -217,6 +217,35 @@ func _initialize() -> void:
 	check(cc_core.movement(cc_players["b"],Vector2(1,0),92)==Vector2.ZERO and cc_core.action("b",4,92)=="CONTROLLED","Poly prevents player input")
 	check(cc_core.action("a",4,92)=="OK" and not cc_players["b"]["source_control"].disoriented(),"damage breaks Poly")
 	check(locked.preview_cc_action("a",122,1)=="SOURCE_NOT_VERIFIED","locked CC rejected")
+	# Direct damage pushes a preparing cast; periodic damage must not.
+	var push_players: Dictionary = {"a":{"position":Vector2(0,0),"peer":2,"team":1,"target":"b","received":0,"queue":[]},
+		"b":{"position":Vector2(0,3),"peer":3,"team":2,"target":"a","received":0,"queue":[]}}
+	var push_core: CombatCore = CombatCore.new(push_players,cc_book,[])
+	check(push_core.executor.configure_resolved_preview(push_players,{"a":zero.duplicate(true),"b":zero.duplicate(true)},func() -> Dictionary: return {"hit":400,"crit":0.9,"resist":0.5}),"pushback context")
+	check(push_core.action("b",1,1)=="OK","victim begins Frostbolt")
+	check(push_core.action("a",4,16)=="OK","hostile direct hit")
+	check(int(push_players["b"]["cast"]["end"])==61 and int(push_players["b"]["cast"]["pushbacks"])==1,"first pushback 500ms")
+	push_core._damage("b",1,"a",20,133,0x00080000)
+	check(int(push_players["b"]["cast"]["end"])==61,"periodic damage no pushback")
+	push_core._damage("b",1,"a",31,2136,0x00020000)
+	check(int(push_players["b"]["cast"]["end"])==76,"second pushback")
+	push_core._damage("b",1,"a",46,2136,0x00020000)
+	check(int(push_players["b"]["cast"]["end"])==76,"third pushback blocked")
+	var poly_players: Dictionary = {"a":{"position":Vector2(0,0),"peer":2,"team":1,"target":"b","received":0,"queue":[]},
+		"b":{"position":Vector2(0,3),"peer":3,"team":2,"target":"a","received":0,"queue":[]}}
+	var poly_core: CombatCore = CombatCore.new(poly_players,cc_book,[])
+	check(poly_core.executor.configure_resolved_preview(poly_players,{"a":zero.duplicate(true),"b":zero.duplicate(true)},func() -> Dictionary: return {"hit":400,"crit":0.9,"resist":0.5}),"Poly heal context")
+	poly_players["b"]["hp"]=50
+	check(poly_core.preview_cc_action("a",118,1)=="OK","Poly heal cast")
+	poly_core.step(46)
+	poly_core.step(60)
+	check(poly_players["b"]["hp"]==115,"Poly health tick")
+	poly_core.step(60)
+	check(poly_players["b"]["hp"]==115,"Poly duplicate tick no heal")
+	poly_core.step(120)
+	check(poly_players["b"]["hp"]==180,"Poly second heal")
+	poly_core.step(180)
+	check(poly_players["b"]["hp"]==197,"Poly heal cap")
 	print("M05_SOURCE_RUNTIME_CHECKS ",checks," failures=",failures)
 	if failures==0:
 		print("M05_SOURCE_RUNTIME_PASS")

@@ -98,6 +98,8 @@ func _damage(key: String, amount: int, source: String, tick: int,spell_id: int =
 		cc.damage_event(amount,spell_id,SourceMana.tick_ms(tick),true,true,proc_mask)
 	p["hp"] = Damage.remaining_health(int(p["hp"]), amount)
 	if unit.alive():
+		if amount>0 and key!=source and proc_mask==0x00020000:
+			executor.apply_cast_damage(p,key,spell_id,tick)
 		return
 	p["deaths"] = int(p["deaths"]) + 1
 	p["respawn"] = tick + RESPAWN_TICKS
@@ -129,6 +131,13 @@ func step(tick: int) -> void:
 		if source_preview:
 			# The separate explicit source-preview scheduler advances mana above.
 			var cc: SourceControl = p["source_control"]
+			# Player::RegenerateAll / RegenerateHealth: 2s health tick, max HP / 3 while polymorphed.
+			# Restricted test clock anchored to match start; no ordinary HP regen assumed.
+			if book.ruleset=="SOURCE_PREVIEW" and executor.has_resolved_context() and tick>0 and tick % 60==0 and int(p.get("last_poly_heal_tick",-1))!=tick:
+				p["last_poly_heal_tick"]=tick
+				cc.advance(SourceMana.tick_ms(tick))
+				if cc.disoriented() and unit.online():
+					p["hp"]=mini(int(p["max_hp"]),int(p["hp"])+SourceControl.unmodified_polymorph_heal(int(p["max_hp"])))
 			cc.advance(SourceMana.tick_ms(tick))
 			var aura: SourceAura = p["source_auras"]
 			for event: Dictionary in aura.advance(tick):

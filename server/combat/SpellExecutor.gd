@@ -64,6 +64,8 @@ func _action_spell(players: Dictionary,key: String,spell_id: int,tick: int) -> S
 			return "SOURCE_NOT_VERIFIED"
 		return "UNSUPPORTED_SPELL"
 	var spell: Dictionary = book.definitions[spell_id]
+	if spell_id in [118,122] and _resolution==null:
+		return "UNVERIFIED_CONTEXT"
 	if book.ruleset=="SOURCE_PREVIEW" and p["source_control"].disoriented():
 		return "CONTROLLED"
 	if not p["cast"].is_empty():
@@ -89,8 +91,12 @@ func _action_spell(players: Dictionary,key: String,spell_id: int,tick: int) -> S
 func execute(players: Dictionary, key: String, target: String, spell_id: int, tick: int) -> void:
 	if not book.can_execute(spell_id):
 		return
+	if not players.has(key) or (spell_id in [118,122] and _resolution==null):
+		return
 	var p: Dictionary = players[key]
 	var spell: Dictionary = book.definitions[spell_id]
+	if book.ruleset=="SOURCE_PREVIEW" and p["source_control"].disoriented():
+		return
 	if _resolution!=null and key!=target and not _resolution.ready_for(key,target,spell_id,spell):
 		p["last_event"]="CAST_FAILED"
 		return
@@ -202,3 +208,16 @@ func _apply_cc(players: Dictionary,source: String,target: String,spell_id: int,t
 	var duration: int = cc.apply(book.source_rules.cc_metadata[spell_id],int(players[target]["max_hp"]),SourceMana.tick_ms(tick))
 	if duration>0 and spell_id==118:
 		Cast.cancel(players[target])
+
+func apply_cast_damage(p: Dictionary,key: String,source_spell: int,tick: int) -> void:
+	if not has_resolved_context() or p["cast"].is_empty() or not book.definitions.has(source_spell):
+		return
+	if not bool(book.definitions[source_spell].get("damage_pushback",false)):
+		return
+	var cast_id: int = int(p["cast"]["id"])
+	if not book.definitions.has(cast_id):
+		return
+	var reduce: int = _resolution.pushback_reduction(key)
+	if reduce<0:
+		return
+	Cast.on_direct_damage(p,tick,int(book.definitions[cast_id]["interrupt_flags"]),reduce)
