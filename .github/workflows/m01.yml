@@ -29,6 +29,7 @@ jobs:
         run: |
           python -m tools.import_data.sql_source
           python -m tools.import_data.audit_world_updates
+          python -m tools.import_data.acquisition_audit
       - name: Godot reads the real normalized catalog
         run: |
           bash tools/install_godot.sh
