@@ -425,8 +425,14 @@ func _update_frames() -> void:
 				_chat_events.remove_at(0)
 			_refresh_chat()
 	var cast_id: int = int(own.get("cast", 0))
-	_cast_bar.visible = cast_id != 0 and _ctf.get("phase") == "ACTIVE"
-	if _cast_bar.visible:
+	var channel: Dictionary = preload("res://ui/ChannelBarModel.gd").view(own.get("channel",{}),_last_tick)
+	_cast_bar.visible = (cast_id != 0 or not channel.is_empty()) and _ctf.get("phase") == "ACTIVE"
+	if _cast_bar.visible and not channel.is_empty():
+		_cast_bar.max_value=float(channel["max"])
+		_cast_bar.value=float(channel["remaining"])
+		_cast_label.text="Arcane Missiles  %.1fс" % (float(channel["remaining"])/30.0)
+		_target_info.hide()
+	elif _cast_bar.visible:
 		var cast_start: int = int(own.get("cast_start", _last_tick))
 		var cast_end: int = int(own.get("cast_end", _last_tick))
 		_cast_bar.max_value = maxi(1, cast_end - cast_start)

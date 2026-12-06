@@ -30,6 +30,13 @@ func _run() -> void:
 	check(frame._auras.visible_count==0 and not frame._auras.visible,"no fabricated auras")
 	frame.show_unit({},151)
 	check(not frame.visible,"target frame clears")
+	var model = preload("res://ui/ChannelBarModel.gd")
+	var channel: Dictionary = {"id":5143,"start_tick":1,"end_tick":91,"duration_ticks":90}
+	check(model.view(channel,1)=={"max":90,"remaining":90},"channel begins full")
+	check(model.view(channel,31)["remaining"]==60,"channel drains")
+	channel["end_tick"]=69
+	check(model.view(channel,31)["remaining"]==38,"pushback drains sooner")
+	check(model.view(channel,69).is_empty() and model.view({},1).is_empty(),"channel expired or absent hidden")
 	frame.queue_free()
 	await process_frame
 	print("M05_UI_CHECKS ",checks," failures=",failures)

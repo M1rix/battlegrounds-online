@@ -7,12 +7,14 @@ const Stats = preload("res://server/combat/StatCalculator.gd")
 const Rules = preload("res://server/combat/SourceRules.gd")
 var _definition: Dictionary = {}
 var _child: Dictionary = {}
+var _child_spell: Dictionary = {}
 var _state: Dictionary = {}
 var _last_ms: int = -1
 
 func load_pinned() -> Error:
 	_definition.clear()
 	_child.clear()
+	_child_spell.clear()
 	_state.clear()
 	_last_ms=-1
 	var file: FileAccess=FileAccess.open("res://data/generated/server/spell_triggers.json",FileAccess.READ)
@@ -47,7 +49,21 @@ func load_pinned() -> Error:
 		"fixed_cost":int(parent["cost"]),"gcd_ms":int(parent["gcd"]),
 		"cooldown_ms":maxi(int(parent["cooldown"]),int(parent["category_cooldown"])),
 		"min_range_yards":float(parent["range"][0]),"movement_interrupt":(int(parent["interrupt"]) & 1)!=0}
+	# DefenseType parent=NONE, child=MAGIC independently verified in DBC
+	# field 213 (M05_CHANNEL_HIT_SOURCE); TDB custom attr 4096 = negative
+	# effect 0, not binary. SpellMgr school damage can crit.
+	var custom: Array = data["sql"]["spell_custom_attr"]
+	if custom.size()!=1 or int(custom[0]["entry"])!=7268 or int(custom[0]["attributes"])!=4096:
+		_definition.clear()
+		return ERR_INVALID_DATA
+	var effect: Dictionary = child["effects"][0]
+	if int(child["school"])!=64 or float(child["speed"])<=0.0 or float(effect["coefficient"])<0.0 or int(effect["target"][0])!=77 or int(child["attributes"][3])!=512:
+		_definition.clear()
+		return ERR_INVALID_DATA
 	_child=child.duplicate(true)
+	_child_spell={"school":int(child["school"]),"max_level":int(child["max_level"]),
+		"direct_coefficient":float(effect["coefficient"]),"direct_can_crit":true,"direct_binary":false,
+		"damage_pushback":(int(child["attributes"][7]) & 0x40)==0 and (int(child["attributes"][3]) & 0x02000000)==0}
 	return OK
 
 func definition() -> Dictionary:
@@ -67,6 +83,15 @@ func cancel_on_movement() -> void:
 	if bool(_definition.get("movement_interrupt",false)):
 		cancel()
 
+func child_spell() -> Dictionary:
+	return _child_spell.duplicate(true)
+
+func view(tick: int) -> Dictionary:
+	if not active() or Clock.tick_ms(tick)>=int(_state["end_ms"]):
+		return {}
+	return {"id":5143,"start_tick":int(_state["start_tick"]),
+		"end_tick":Rules.ticks(int(_state["end_ms"])),"duration_ticks":Rules.ticks(int(_definition["duration_ms"]))}
+
 func child() -> Dictionary:
 	return _child.duplicate(true)
 
@@ -80,7 +105,7 @@ func start_after_validated_hit(target: String,tick: int,crit_pct: float) -> bool
 	if now<_last_ms:
 		return false
 	_last_ms=now
-	_state={"target":target,"end_ms":now+int(_definition["duration_ms"]),
+	_state={"target":target,"start_tick":tick,"end_ms":now+int(_definition["duration_ms"]),
 		"next_ms":now+int(_definition["period_ms"]),"delays":0,"crit_pct":crit_pct}
 	return true
 

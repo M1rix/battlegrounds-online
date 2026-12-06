@@ -138,6 +138,7 @@ func preview_channel_action(players: Dictionary,key: String,tick: int,parent_hit
 	if parent_hit and not channel.start_after_validated_hit(target,tick,crit):
 		return "INVALID_ACTION"
 	p["source_channel"]=channel
+	p["resolved_channel"]=false
 	p["mana"]=int(p["mana"])-int(spell["cost"])
 	if int(spell["cost"])>0:
 		p["last_mana_use_tick"]=tick
@@ -145,6 +146,20 @@ func preview_channel_action(players: Dictionary,key: String,tick: int,parent_hit
 	Cooldowns.commit(p,5143,spell,tick)
 	p["last_event"]="CHANNEL_STARTED" if parent_hit else "MISS"
 	return "OK"
+
+# Restricted automatic parent: DefenseType NONE, hostile target still
+# validated. Immunity/reflect and full modifiers are outside this test profile.
+func preview_missiles_action(players: Dictionary,key: String,tick: int) -> String:
+	var result: String = preview_channel_action(players,key,tick,true)
+	if result=="OK":
+		players[key]["resolved_channel"]=true
+	return result
+
+func channel_view(p: Dictionary,tick: int) -> Dictionary:
+	var channel: Channel = p.get("source_channel") as Channel
+	if book.ruleset!="SOURCE_PREVIEW" or channel==null:
+		return {}
+	return channel.view(tick)
 
 func channel_active(p: Dictionary) -> bool:
 	var channel: Channel = p.get("source_channel") as Channel
@@ -180,9 +195,73 @@ func advance_channels(players: Dictionary,tick: int) -> Array[Dictionary]:
 		if not Target.enemy(players,str(key),channel.target()) or p["source_control"].disoriented():
 			channel.cancel()
 			continue
-		for event: Dictionary in channel.advance(tick):
-			event["source"]=str(key)
-			events.append(event)
+		events.append_array(_advance_channel(players,str(key),tick))
+	return events
+
+func _advance_channel(players: Dictionary,key: String,tick: int) -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	var p: Dictionary = players[key]
+	var channel: Channel = p.get("source_channel") as Channel
+	if channel==null or not channel.active():
+		return events
+	if not Target.enemy(players,key,channel.target()) or p["source_control"].disoriented():
+		channel.cancel()
+		return events
+	for event: Dictionary in channel.advance(tick):
+		event["source"]=key
+		events.append(event)
+		if bool(p.get("resolved_channel",false)):
+			_launch_missile(players,key,channel,event,tick)
+	return events
+
+func _launch_missile(players: Dictionary,source: String,channel: Channel,event: Dictionary,tick: int) -> void:
+	var target: String = str(event["target"])
+	if not Target.enemy(players,source,target) or _resolution==null:
+		return
+	var child: Dictionary = channel.child()
+	var spell: Dictionary = channel.child_spell()
+	var raw: int = Damage.roll_effect(Damage.effect_bounds(child["effects"][0],10,int(child["base_level"]),int(child["level"]),int(child["max_level"])),rng)
+	# Spell::AddUnitTarget rolls hit at launch, not impact; launch also
+	# determines crit. The snapshot is never a client-supplied value.
+	var result: Dictionary = _resolution.resolve(source,target,7268,spell,raw,_rolls(),float(event["crit_pct"]))
+	if result.get("status") not in ["HIT","MISS","RESIST","DEFLECT"]:
+		return
+	var from_pos: Vector2 = players[source]["position"]
+	var to_pos: Vector2 = players[target]["position"]
+	var delay: int = SourceRules.ticks(floori(maxf(5.0,from_pos.distance_to(to_pos)/0.9144)/float(child["speed"])*1000.0))
+	# A late simulation step does not backdate a projectile using current positions.
+	impacts.append({"source":source,"target":target,"id":7268,"due":tick+delay,"resolved":result,"raw":raw,
+		"source_deaths":int(players[source]["deaths"]),"target_deaths":int(players[target]["deaths"])})
+	players[source]["last_event"]="SPELL_LAUNCHED"
+
+func _apply_missile(players: Dictionary,impact: Dictionary,tick: int) -> void:
+	var source: String = str(impact["source"])
+	var target: String = str(impact["target"])
+	if not Target.enemy(players,source,target) or int(players[source]["deaths"])!=int(impact["source_deaths"]) or int(players[target]["deaths"])!=int(impact["target_deaths"]):
+		return
+	var result: Dictionary = impact["resolved"]
+	last_resolution=result.duplicate(true)
+	last_resolution.merge({"spell":7268,"source":source,"target":target,"raw":int(impact["raw"]),"tick":tick})
+	players[source]["last_event"]="HIT_7268" if result.get("status")=="HIT" else str(result["status"])
+	if result.get("status")=="HIT":
+		damage.call(target,int(result["damage"]),source,tick,7268,0x00020000)
+
+func channel_damage(players: Dictionary,key: String,source_spell: int,tick: int) -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	if not has_resolved_context() or not players.has(key):
+		return events
+	var channel: Channel = players[key].get("source_channel") as Channel
+	if channel==null or not channel.active():
+		return events
+	var allowed: bool = bool(book.definitions.get(source_spell,{}).get("damage_pushback",false))
+	if source_spell==7268:
+		allowed=bool(channel.child_spell().get("damage_pushback",false))
+	if not allowed:
+		return events
+	events=_advance_channel(players,key,tick)
+	var reduction: int = _resolution.pushback_reduction(key)
+	if reduction>=0:
+		channel.direct_damage_pushback(tick,reduction)
 	return events
 
 func _action_spell(players: Dictionary,key: String,spell_id: int,tick: int,explicit_target: String = "") -> String:
@@ -273,16 +352,20 @@ func advance_impacts(players: Dictionary,tick: int) -> void:
 	if book.ruleset!="SOURCE_PREVIEW":
 		impacts.clear()
 		return
-	var pending: Array[Dictionary] = []
-	for impact: Dictionary in impacts:
+	# Detach queue before dispatch: damage callbacks can enqueue due
+	# channel children; they must survive the current impact iteration.
+	var current: Array[Dictionary] = impacts
+	impacts=[]
+	for impact: Dictionary in current:
 		if int(impact["due"])>tick:
-			pending.append(impact)
+			impacts.append(impact)
 			continue
 		var source: String = str(impact["source"])
 		var target: String = str(impact["target"])
-		if Target.enemy(players,source,target):
+		if int(impact["id"])==7268:
+			_apply_missile(players,impact,tick)
+		elif Target.enemy(players,source,target):
 			_apply_source(players,source,target,int(impact["id"]),tick)
-	impacts=pending
 
 func _apply_source(players: Dictionary,source: String,target: String,spell_id: int,tick: int) -> void:
 	if book.ruleset!="SOURCE_PREVIEW" or not book.can_execute(spell_id):

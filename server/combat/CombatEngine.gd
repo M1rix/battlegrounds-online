@@ -105,6 +105,11 @@ func preview_channel_action(key: String,tick: int,parent_hit: bool) -> String:
 		return "MATCH_FINISHED"
 	return executor.preview_channel_action(players,key,tick,parent_hit)
 
+func preview_missiles_action(key: String,tick: int) -> String:
+	if not enabled:
+		return "MATCH_FINISHED"
+	return executor.preview_missiles_action(players,key,tick)
+
 func preview_buff_action(key: String,target: String,tick: int) -> String:
 	if not enabled:
 		return "MATCH_FINISHED"
@@ -129,6 +134,7 @@ func _damage(key: String, amount: int, source: String, tick: int,spell_id: int =
 	if unit.alive():
 		if amount>0 and key!=source and proc_mask==0x00020000:
 			executor.apply_cast_damage(p,key,spell_id,tick)
+			channel_events.append_array(executor.channel_damage(players,key,spell_id,tick))
 		return
 	p["deaths"] = int(p["deaths"]) + 1
 	p["respawn"] = tick + RESPAWN_TICKS
@@ -190,7 +196,7 @@ func step(tick: int) -> void:
 		if not cast.is_empty():
 			executor.execute(players, str(key), str(cast["target"]), int(cast["id"]), tick)
 	executor.advance_impacts(players,tick)
-	channel_events=executor.advance_channels(players,tick)
+	channel_events.append_array(executor.advance_channels(players,tick))
 	for key: Variant in keys:
 		var p: Dictionary = players[key]
 		if not str(p["target"]).is_empty() and not Target.enemy(players, str(key), str(p["target"])):

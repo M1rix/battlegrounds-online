@@ -29,7 +29,7 @@ def generate(root, sql_path, out):
         record = table.require(spell_id)
         defense = record.u(213)
         prevention = record.u(214)
-        if defense not in (0, 1, 2, 3):
+        if defense != {5143: 0, 7268: 1}[spell_id] or prevention != 1:
             raise DataError("Unexpected channel defense type")
         print("M05_CHANNEL_HIT_SOURCE",json.dumps({"id":spell_id,"defense_type":defense,
               "prevention_type":prevention,"mechanic":record.u(3),"attributes3":record.u(7),

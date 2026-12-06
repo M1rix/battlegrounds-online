@@ -42,12 +42,12 @@ func configure(players: Dictionary, profiles: Dictionary, inputs: Dictionary) ->
 	return true
 
 func supported(spell_id: int,spell: Dictionary) -> bool:
-	return spell_id in [116,133,2136,118,122,143,205] and spell.has_all(["max_level","direct_coefficient","direct_can_crit","direct_binary"]) and (spell_id not in [133,143] or spell.has("periodic_coefficient"))
+	return spell_id in [116,133,2136,118,122,143,205,7268] and spell.has_all(["max_level","direct_coefficient","direct_can_crit","direct_binary"]) and (spell_id not in [133,143] or spell.has("periodic_coefficient"))
 
 func ready_for(source: String,target: String,spell_id: int,spell: Dictionary) -> bool:
 	return _inputs.has(source) and _inputs.has(target) and supported(spell_id,spell)
 
-func resolve(source: String,target: String,spell_id: int,spell: Dictionary,raw: int,rolls: Dictionary) -> Dictionary:
+func resolve(source: String,target: String,spell_id: int,spell: Dictionary,raw: int,rolls: Dictionary,inherited_crit: float = -1.0) -> Dictionary:
 	if not ready_for(source,target,spell_id,spell):
 		return {"status":"UNVERIFIED_CONTEXT"}
 	var attacker: Dictionary = _inputs[source]
@@ -59,6 +59,8 @@ func resolve(source: String,target: String,spell_id: int,spell: Dictionary,raw: 
 		"binary":bool(spell["direct_binary"]),"effective_resistance":float(victim["effective_resistance"]),
 		"can_crit":bool(spell["direct_can_crit"]),"crit_pct":float(_profiles[source]["base_spell_crit_pct"])+float(attacker["crit_mod_pct"]),
 		"ignored_resistance_pct":int(attacker["ignored_resistance_pct"])}
+	if spell_id==7268 and inherited_crit>0.0:
+		context["crit_pct"]=inherited_crit
 	return Damage.resolve_direct_magic(context,rolls)
 
 # AuraEffect::CalculateAmount snapshots caster done bonus; periodic damage
