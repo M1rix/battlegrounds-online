@@ -58,3 +58,23 @@ All four v0.1.65 workflows on 987b40fab6741745e7a3a0e337d6decb63d870c7 completed
 New importer gate and mutation tests: 8c4fd9b and f84ade3. Pinned SQL item rows: 5349/433 category 11, 5350/430 and 2288/431 category 59; each has explicit spell cooldown 0, category cooldown 1000 ms, charge -1, stack 20. Item required levels 1/1/5. No change to existing utility pack hash. Core SpellHistory.cpp:641ff prioritizes item cooldowns, falling back to DBC only if both item cooldown values are negative; 60000 ms DBC category cooldown is not the effective item-use cooldown here. Spell.cpp:4666ff consumes one item when negative charges are exhausted. Player.cpp:2175ff adds food aura modifier *0.4 to out-of-combat health regen and applies seated multiplier 1.5; Unit.cpp:3384 and 10277 handle seating and standing aura removal. spell_generic.cpp:263ff differentiates arena drink ramp from non-arena use. These are source audit findings, not new executed runtime mechanics.
 
 Remaining implementation: food/drink aura and seating lifecycle, item-use authority and cooldown state, inventory persistence/expiry and economy acquisition/reward decision; no general gear/talent modifier implementation. Need effective SQL item projection verification and golden/runtime/network tests before consumption activation. Manual owner visual and Cannibalize acceptance still pending. New commits CI not yet confirmed. SOURCE_LOCKED remains mandatory.
+
+### v0.1.67 — owner visual and direct-combat acceptance
+
+Owner reported Windows manual acceptance on 2026-12-06, following the v0.1.66 runbook:
+
+| Check | Owner result |
+|---|---|
+| Frostbolt visible projectile | PASS |
+| Fireball visible projectile and periodic damage | PASS |
+| Arcane Missiles sequential projectiles | PASS |
+| Polymorph visual transformation | PASS |
+| Cast pushback on damage | PASS |
+| Movement cancels cast | PASS |
+| Frost Nova root | PASS |
+| Fire Blast instant damage and cooldown | PASS |
+| Reconnect to active match | PASS |
+
+Owner-reported result: 9/9 PASS. Exact locally tested SHA and local verify-m05 output were not included in the report; do not claim commit-specific manual evidence. Cannibalize is not included and remains pending.
+
+Separately verified v0.1.66 commit 1da191bf8a64451f614fa501539fe96b40c9e383: all four workflows SUCCESS (foundation 47663638272, data 47663638290, SQL replay 47663638266, lobby/CTF 47663638261). The consumption source signature changes therefore pass CI; consumption execution and persistent inventory/economy remain open. Normal SOURCE_LOCKED and M05 IN_PROGRESS unchanged.
