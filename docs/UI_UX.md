@@ -37,3 +37,6 @@ UnitFrame includes a read-only aura strip (own/selected target). Icon/label, pos
 
 ## Owner locked-runtime UI acceptance — 2026-12-06
 Owner reported Windows two-client manual checklist 11/11 PASS: connection, login/lobby, match/Ready, movement/targeting, P/Escape spellbook, chat focus, HP/mana, no overlap, CTF, SOURCE_LOCKED, no SCRIPT ERROR. This accepts the currently locked UX, not active source casts, aura effects, channel bar or racial ability visuals. Exact checklist and headless evidence in M05_CONTINUATION.md.
+
+## Active preview owner retest — 2026-12-06
+Owner reports previously listed mechanics now work, while animations and visible projectiles are absent. Record this as qualitative functional retest, not full visual acceptance. Proposed Combat Presentation uses authoritative server events for cast/launch/impact, aura and control feedback, original VFX/animations/audio and combat text. Visual playback cannot decide damage or hit results. No protected assets; no claim of completed presentation or full M05 acceptance.
