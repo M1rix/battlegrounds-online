@@ -70,6 +70,8 @@ var _last_combat_event: String = ""
 var _motion_scale: float = 1.0
 var _forced_yaw: float=0.0
 var _was_alive: bool = true
+# Test-only bounded observation of the last visible cast/channel per ID.
+var _test_cast_seen: Dictionary = {}
 var _spellbook: SpellBookPanel
 var _spellbook_button: Button
 
@@ -511,6 +513,13 @@ func _receive(snapshot: Dictionary) -> void:
 	_target_info.text = "Цель: " + (_target if not _target.is_empty() else "—")
 	_update_ctf()
 	_update_frames()
+	if _test_window!=null and _cast_bar.is_visible_in_tree():
+		var own: Dictionary=_combat_rows.get(_self_id,{})
+		var observed: int=int(own.get("cast",0))
+		if observed==0:
+			observed=int(own.get("channel",{}).get("id",0))
+		if observed>0:
+			_test_cast_seen[str(observed)]=_last_tick
 
 func _physics_process(_delta: float) -> void:
 	if _pick_pending:
@@ -708,6 +717,7 @@ func _publish_test() -> void:
 		"authoritative": [_authoritative.x, _authoritative.y], "ack": _prediction.acknowledged,
 		"seq": _prediction.sequence, "pending": _prediction.pending.size(), "corrections": _prediction.corrections,
 		"max_error": _prediction.max_error, "axis": [axis.x, axis.y], "yaw": _yaw,
+		"cast_seen": _test_cast_seen,
 		"ctf": _ctf, "combat": _combat_rows, "wow_ui": {"player_visible": _player_frame.is_visible_in_tree(), "target_visible": _enemy_frame.is_visible_in_tree(), "hp": _player_frame._hp.value, "mana": _player_frame._mana.value, "minimap_visible": _minimap.is_visible_in_tree(), "cast_visible": _cast_bar.is_visible_in_tree(), "gcd": _gcd_bar.value, "cooldown4": _cooldown_labels[3].text, "chat_focus": _chat_input.has_focus(), "chat_text": _chat_view.text, "action_count": _actions.size(), "enabled_slots": _enabled_action_slots(), "spellbook_visible": _spellbook.is_visible_in_tree(), "spellbook_rows": _spellbook.row_count(), "player_auras": _player_frame._auras.visible_count, "target_auras": _enemy_frame._auras.visible_count, "layout_clear": _layout_clear()}, "result_visible": _result.is_visible_in_tree(), "result_text": _result.text, "drive_remaining": _test_remaining, "drive_end_seq": _test_end_seq, "actors": actors, "last_pick": _last_pick, "looking": _look, "viewport": [get_viewport().get_visible_rect().size.x, get_viewport().get_visible_rect().size.y]})
 
 func _test_command(args: Array) -> void:

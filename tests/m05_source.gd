@@ -637,6 +637,26 @@ func _initialize() -> void:
 	check(naked_players["b"]["hp"]==recovered,"out-of-combat source HP tick")
 	naked_core.step(180)
 	check(naked_players["b"]["hp"]==recovered,"no duplicate health tick")
+	# Reconnect cannot reactivate pending projectiles or casts from before disconnect.
+	var resume_players: Dictionary={"a":{"position":Vector2(0,0),"peer":2,"team":1,"target":"b","received":0,"queue":[]},
+		"b":{"position":Vector2(0,3),"peer":3,"team":2,"target":"a","received":0,"queue":[]}}
+	var resume_core: CombatCore=CombatCore.new(resume_players,rank_book,[])
+	check(resume_core.executor.configure_character_preview(resume_players,inputs,direct_owned,func() -> Dictionary: return {"hit":400,"crit":0.9,"resist":0.5}),"resume context")
+	check(resume_core.action("a",1,1)=="OK","cast before target disconnect")
+	resume_core.on_peer_disconnected("b")
+	check(resume_players["a"]["cast"].is_empty(),"pending cast targeting disconnected player cancelled")
+	resume_core.step(46)
+	check(resume_players["b"]["hp"]==197,"cancelled cast cannot hit")
+	check(resume_core.action("a",1,47)=="OK","new cast after reconnect")
+	resume_core.step(92)
+	check(resume_core.executor.impacts.size()==1,"projectile before disconnect")
+	var spent: int=int(resume_players["a"]["mana"])
+	resume_core.on_peer_disconnected("b")
+	resume_players["b"]["peer"]=0
+	resume_players["b"]["peer"]=9
+	resume_core.step(100)
+	check(resume_core.executor.impacts.is_empty() and resume_players["b"]["hp"]==197,"old projectile discarded across reconnect")
+	check(int(resume_players["a"]["mana"])==spent,"disconnect does not refund launched cast")
 	print("M05_SOURCE_RUNTIME_CHECKS ",checks," failures=",failures)
 	if failures==0:
 		print("M05_SOURCE_RUNTIME_PASS")

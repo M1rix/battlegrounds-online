@@ -93,11 +93,19 @@ func configure_naked_preview(snapshots: Dictionary,tick: int,rolls: Callable = C
 func synchronize() -> void:
 	for key: Variant in units.keys():
 		if not players.has(key):
+			executor.discard_impacts_for(str(key))
 			if _combat_refs!=null:
 				_combat_refs.remove(str(key))
 			units.erase(key)
 
 func on_peer_disconnected(key: String) -> void:
+	executor.discard_impacts_for(key)
+	# Cancel pending casts bound to the departed target. Match ownership,
+	# already applied auras, mana and cooldowns are retained across resume.
+	for other: Variant in players:
+		var p: Dictionary=players[other]
+		if str(p["cast"].get("target",""))==key:
+			Cast.cancel(p)
 	if _confused!=null:
 		_confused.remove(key)
 	if _combat_refs!=null:

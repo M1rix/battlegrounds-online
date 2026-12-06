@@ -75,8 +75,11 @@ def main():
         cast(b,4,"COOLDOWN")
         # Stand at the future drop site before lethal cast; never race the 10s return timer.
         move_z(b,-12)
+        # Observe actual rendered cast state on snapshots, even if it ended
+        # before Playwright returned from the command acknowledgement.
+        before_cast=m03.arena(b)["tick"]
         cast(b,2)
-        m03.wait(b,"s.combat.ctf_b.cast===133 && s.wow_ui.cast_visible")
+        m03.wait(b,"(s.cast_seen?.['133'] ?? -1)>arg",before_cast)
         m03.wait(a,"s.combat.ctf_a.hp===0")
         flag_state(b,2,"DROPPED")
         assert m03.arena(b)["combat"]["ctf_b"]["kills"]==1

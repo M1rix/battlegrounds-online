@@ -106,10 +106,14 @@ jobs:
       - name: Isolated active source combat (two WASM clients)
         env:
           M05_ACTIVE_TEST: '1'
+          M05_TRAINING_DB_FIXTURE: '1'
+          PYTHONPATH: .
         run: |
           set -o pipefail
           python tests/m05_active_browser.py | tee artifacts/m05-active-result.log
           grep -q M05_ACTIVE_WEB_E2E_PASS artifacts/m05-active-result.log
+          grep -q M05_PERSISTED_ONLY_WEB_PASS artifacts/m05-active-result.log
+          grep -q M05_PAID_RANK_WEB_PASS artifacts/m05-active-result.log
           python -c 'from pathlib import Path; assert b"M05ActiveRegistry" not in Path("build/web/index.pck").read_bytes()'
       - name: Print runner-local logs
         if: always()

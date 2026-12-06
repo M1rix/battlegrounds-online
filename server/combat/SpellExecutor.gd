@@ -411,6 +411,15 @@ func execute(players: Dictionary, key: String, target: String, spell_id: int, ti
 		damage.call(target,int(spell["damage"]),key,tick)
 		Auras.apply_legacy(players[target],key,spell_id,tick)
 
+## Match/session boundary: no pre-disconnect pending projectile can hit
+## a newly resumed connection. Already applied auras remain match state.
+func discard_impacts_for(key: String) -> void:
+	var retained: Array[Dictionary]=[]
+	for impact: Dictionary in impacts:
+		if str(impact["source"])!=key and str(impact["target"])!=key:
+			retained.append(impact)
+	impacts=retained
+
 func advance_impacts(players: Dictionary,tick: int) -> void:
 	if book.ruleset!="SOURCE_PREVIEW":
 		impacts.clear()

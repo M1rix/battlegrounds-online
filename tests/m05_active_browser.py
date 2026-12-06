@@ -60,8 +60,9 @@ def main():
         m04.cast(a,3)
         aura(a,"m05test_a",7300)
         ready(a,"m05test_a")
+        before_channel=m03.arena(a)["tick"]
         m04.cast(a,7)
-        m03.wait(a,"s.combat.m05test_a.channel.id===5143 && s.wow_ui.cast_visible")
+        m03.wait(a,"(s.cast_seen?.['5143'] ?? -1)>arg",before_channel)
         m03.wait(b,"s.combat.m05test_b.hp<197")
         ready(a,"m05test_a")
         m02.command(a,"action",value=7268,expected="INVALID_ACTION")
@@ -81,9 +82,24 @@ def main():
         print("M05_ACTIVE_BUFF_WEB_PASS",flush=True)
         m02.command(a,"leave")
         m02.wait(a,"s.snapshot.match===''",None)
+        # Real-source reconnect preserves ownership and the match, not
+        # a new training grant or a reset of mana/cooldowns.
         ca.close();cb.close()
         # Same authenticated accounts, only real persisted starter spells.
         m02.stop(server)
+        if os.environ.get("M05_TRAINING_DB_FIXTURE")=="1":
+            # These accounts were freshly registered above in the disposable
+            # CI database. No public training API or production economy grant.
+            import psycopg
+            from psycopg.rows import dict_row
+            from server.persistence import training
+            with psycopg.connect(os.environ["DATABASE_URL"],row_factory=dict_row) as db:
+                row=db.execute("SELECT p.account_id,p.gold,p.revision FROM profiles p JOIN accounts a ON a.id=p.account_id WHERE a.username=%s",("m05test_b",)).fetchone()
+                assert row["gold"]==0 and row["revision"]==1
+                db.execute("UPDATE profiles SET gold=300 WHERE account_id=%s",(row["account_id"],))
+                assert training.purchase(db,row["account_id"],16,116,1,wallet_is_copper=True)["code"]=="OK"
+                assert training.purchase(db,row["account_id"],16,205,2,wallet_is_copper=True)["code"]=="OK"
+                assert db.execute("SELECT gold FROM profiles WHERE account_id=%s",(row["account_id"],)).fetchone()["gold"]==0
         os.environ["M05_PERSISTED_TEST"]="1"
         server=m02.start("m05-active-persisted-server",[m02.GODOT,"--headless","--path",".","--script","res://tests/m05_active_server.gd"])
         m02.wait_log(server,"m05-active-persisted-server","M05_ACTIVE_TEST_SERVER_READY")
@@ -98,8 +114,16 @@ def main():
         m02.command(a,"ready",value=1)
         m02.command(b,"ready",value=1)
         m02.command(a,"start")
-        for page in (a,b):
-            m03.wait(page,"s.ctf && s.ctf.test_persisted && !s.ctf.test_training && s.wow_ui.enabled_slots===3")
+        m03.wait(a,"s.ctf && s.ctf.test_persisted && !s.ctf.test_training && s.wow_ui.enabled_slots===3")
+        expected_b=4 if os.environ.get("M05_TRAINING_DB_FIXTURE")=="1" else 3
+        m03.wait(b,"s.ctf && s.ctf.test_persisted && !s.ctf.test_training && s.wow_ui.enabled_slots===arg",expected_b)
+        if expected_b==4:
+            assert m03.arena(b)["combat"]["m05test_b"]["action_slots"]["1"]["id"]==205
+            m04.target(b,"m05test_a")
+            before=m03.arena(b)["tick"]
+            m04.cast(b,1)
+            m03.wait(b,"(s.cast_seen?.['205'] ?? -1)>arg",before)
+            print("M05_PAID_RANK_WEB_PASS",flush=True)
         m02.command(a,"action",value=7,expected="NOT_LEARNED")
         m04.cast(a,3)
         aura(a,"m05test_a",168)
