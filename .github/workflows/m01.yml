@@ -26,6 +26,7 @@ jobs:
           python -m tools.import_data.acquisition_audit --out build/repeat/server/acquisition.json
           python -m tools.import_data.extension_audit --out build/repeat/server/spell_extension.json
           python -m tools.import_data.trigger_audit --out build/repeat/server/spell_triggers.json
+          python -m tools.import_data.utility_audit --out build/repeat/server/utility_audit.json
           diff -r data/generated build/repeat
           python -m tools.import_data.verify --root data/generated
           echo M01_DETERMINISTIC_PASS
@@ -97,6 +98,8 @@ jobs:
           $triggers = (Get-FileHash "data/generated/server/spell_triggers.json" -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($triggers -ne "740157fbec34a152a374db033ab62a702c2f59fb3c38ab502dc5d7f58d379047") { throw "Spell trigger catalog hash mismatch" }
           Write-Output "M05_WINDOWS_TRIGGER_SHA $triggers"
+          $utility = (Get-FileHash "data/generated/server/utility_audit.json" -Algorithm SHA256).Hash.ToLowerInvariant()
+          Write-Output "M05_WINDOWS_UTILITY_SHA $utility"
           foreach ($kind in $expected.Keys) {
             $actual = (Get-FileHash "data/generated/$kind/catalog.json" -Algorithm SHA256).Hash.ToLowerInvariant()
             if ($actual -ne $expected[$kind]) { throw "Catalog hash mismatch: $kind $actual" }

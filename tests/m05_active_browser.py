@@ -82,8 +82,18 @@ def main():
         print("M05_ACTIVE_BUFF_WEB_PASS",flush=True)
         m02.command(a,"leave")
         m02.wait(a,"s.snapshot.match===''",None)
-        # Real-source reconnect preserves ownership and the match, not
-        # a new training grant or a reset of mana/cooldowns.
+        before=m03.arena(a)
+        racial_end=before["combat"]["m05test_a"]["cooldown_end"]["9"]
+        m02.invoke(a,"disconnect")
+        m03.wait(b,"s.combat.m05test_a.online===false")
+        m02.invoke(a,"resume")
+        m02.wait(a,"s.authenticated")
+        m03.wait(a,"s.ctf && s.ctf.ruleset==='SOURCE_PREVIEW' && s.wow_ui.enabled_slots===9")
+        after=m03.arena(a)
+        assert after["match"]==before["match"]
+        assert after["combat"]["m05test_a"]["cooldown_end"]["9"]==racial_end
+        aura(a,"m05test_a",1459)
+        print("M05_ACTIVE_RECONNECT_WEB_PASS",flush=True)
         ca.close();cb.close()
         # Same authenticated accounts, only real persisted starter spells.
         m02.stop(server)

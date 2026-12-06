@@ -10,6 +10,7 @@ from urllib.request import urlopen
 import re
 import time
 import sqlite3
+import json
 from .schema import TDB_SQL
 from .combat_audit import inspect_sql
 from .world_rows import CREATE, COLUMN, INSERT, rows
@@ -139,6 +140,12 @@ def main():
     if touched!=TOUCHED:
         raise DataError("SQL update classification changed: "+repr(touched^TOUCHED))
     print("M05_SQL_UPDATE_BLOBS_PASS",len(entries),"reviewed_mentions",len(touched))
+    # Include discovered utility consumption and Cannibalize payload IDs.
+    # This still replays only the selected spell tables, not item_template.
+    utility=json.loads(Path("data/generated/server/utility_audit.json").read_text(encoding="utf-8"))
+    if utility.get("audit_only") is not True or not {20577,20578,587,5504,5505}.issubset(utility["spell_ids"]):
+        raise DataError("Missing utility dependency report")
+    SCOPE.update(utility["spell_ids"])
     base_path=Path("data/raw/world")/TDB_SQL
     base=inspect_sql(base_path,tuple(sorted(SCOPE)))
     base["spell_linked_spell"]=scoped_linked_rows(base_path)
