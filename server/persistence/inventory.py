@@ -56,9 +56,9 @@ def _snapshot(db,account,revision,**extra):
     return {"code":"OK","revision":revision,"bag":_bag(db,account),**extra}
 
 def open_session(db,account,session,*,now=None):
-    now=_now(now)
     with db.transaction():
         profile,state=_profile_and_state(db,account)
+        now=_now(now)
         if profile is None:
             return {"code":"UNSUPPORTED_PROFILE"}
         rev=state["revision"]
@@ -89,18 +89,18 @@ def open_session(db,account,session,*,now=None):
         return {"code":"OK","revision":rev,"bag":bag}
 
 def touch_session(db,account,session,*,now=None):
-    now=_now(now)
     with db.transaction():
         profile,state=_profile_and_state(db,account)
+        now=_now(now)
         if profile is None or not _active(state,session,now):
             return {"code":"STALE_SESSION"}
         db.execute("UPDATE profile_inventory_state SET last_seen=%s WHERE account_id=%s",(now,account))
         return {"code":"OK","revision":state["revision"]}
 
 def close_session(db,account,session,*,now=None):
-    now=_now(now)
     with db.transaction():
         profile,state=_profile_and_state(db,account)
+        now=_now(now)
         if profile is None or not _active(state,session,now):
             return {"code":"STALE_SESSION"}
         db.execute("UPDATE profile_inventory_state SET session_id=NULL,last_seen=NULL,offline_since=%s WHERE account_id=%s",(now,account))
@@ -111,9 +111,9 @@ def mutate(db,account,session,operation,revision,kind,source_id,*,now=None):
             or not ((kind=="conjure" and source_id in rules.CONJURE_RULES)
                     or (kind=="consume" and source_id in rules.STACK_LIMITS))):
         return {"code":"INVALID_ACTION"}
-    now=_now(now)
     with db.transaction():
         profile,state=_profile_and_state(db,account)
+        now=_now(now)
         if profile is None or not _active(state,session,now):
             return {"code":"STALE_SESSION"}
         # Receipts prevent a retry from granting a second stack or charge.

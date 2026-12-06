@@ -17,6 +17,15 @@ const CATEGORY_MS: int = 1000
 var _backpack: Backpack
 var _definitions: Dictionary = {}
 
+# JSON numbers arrive as floats in Godot. Array equality is type-sensitive.
+static func _numeric_signature(raw: Variant,expected: Array) -> bool:
+	if not raw is Array or raw.size()!=expected.size():
+		return false
+	for i: int in range(expected.size()):
+		if typeof(raw[i]) not in [TYPE_INT,TYPE_FLOAT] or float(raw[i])!=float(expected[i]):
+			return false
+	return true
+
 func configure(backpack: Backpack) -> bool:
 	_definitions.clear()
 	_backpack=null
@@ -29,16 +38,16 @@ func configure(backpack: Backpack) -> bool:
 		var spell: Dictionary=backpack.use_spells.get(sig[0],{})
 		if item.is_empty() or spell.is_empty() or int(item.get("use",0))!=int(sig[0]) or int(item.get("required_level",-1))!=int(sig[2]):
 			return false
-		if int(spell.get("id",0))!=int(sig[0]) or spell.get("duration")!=[sig[3],0,sig[3]] or int(spell.get("aura_interrupt",0))!=0x40080:
+		if int(spell.get("id",0))!=int(sig[0]) or not _numeric_signature(spell.get("duration"),[sig[3],0,sig[3]]) or int(spell.get("aura_interrupt",0))!=0x40080:
 			return false
-		if spell.get("attributes")!=[402653440,0,0,0,0,0,0,0] or int(spell.get("cast",-1))!=0 or int(spell.get("cost",-1))!=0 or int(spell.get("gcd",-1))!=0:
+		if not _numeric_signature(spell.get("attributes"),[402653440,0,0,0,0,0,0,0]) or int(spell.get("cast",-1))!=0 or int(spell.get("cost",-1))!=0 or int(spell.get("gcd",-1))!=0:
 			return false
 		var effects: Array=spell["effects"]
 		var food: bool=int(sig[5])==84
 		if effects.size()!=(1 if food else 2):
 			return false
 		var effect: Dictionary=effects[0] if food else effects[1]
-		if int(effect["id"])!=6 or int(effect["aura"])!=(84 if food else 226) or int(effect["base"])+int(effect["dice"])!=int(sig[4]) or int(effect["dice"])!=1 or float(effect["per_level"])!=0.0 or int(effect["misc"])!=0 or effect["target"]!=[1,0]:
+		if int(effect["id"])!=6 or int(effect["aura"])!=(84 if food else 226) or int(effect["base"])+int(effect["dice"])!=int(sig[4]) or int(effect["dice"])!=1 or float(effect["per_level"])!=0.0 or int(effect["misc"])!=0 or not _numeric_signature(effect["target"],[1,0]):
 			return false
 		if not food:
 			# spell_gen_arena_drink: outside arena, effect 1 amount is

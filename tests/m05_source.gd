@@ -595,6 +595,9 @@ func _initialize() -> void:
 	var naked_owned: Dictionary = {"a":{"race":1,"class_id":8,"level":10,"known_ids":[133,168,20597,20598,20599,20864,58985,59752],"base_skills":{},"equipment":[],"talents":[],"external_auras":[]},
 		"b":{"race":5,"class_id":8,"level":10,"known_ids":[133,168,5227,7744,20577,20579],"base_skills":{},"equipment":[],"talents":[],"external_auras":[]}}
 	check(naked_core.configure_naked_preview(naked_owned,0,func() -> Dictionary: return {"hit":400,"crit":0.9,"resist":0.5}),"closed source modifier context")
+	if naked_core._combat_refs==null:
+		quit(1)
+		return
 	check(naked_core.action("a",1,1)=="NOT_LEARNED","closed scope does not grant trainer candidate")
 	check(naked_core.action("a",2,1)=="OK","persisted starter cast")
 	naked_core.step(91)
@@ -698,7 +701,13 @@ func _initialize() -> void:
 	check(not bag_model.valid(full) and bag_model.store_conjured(full,587)==0,"invalid bag rejected")
 	var consumption=preload("res://server/combat/SourceConsumption.gd").new()
 	var consumption_state=preload("res://server/combat/ConsumptionState.gd")
-	check(consumption.configure(bag_model),"closed consumption spell and item signatures")
+	check(consumption._numeric_signature([1.0,0.0],[1,0]),"JSON numeric signature normalization")
+	check(not consumption._numeric_signature([1.5,0.0],[1,0]),"fractional source signature rejected")
+	var configured_consumption: bool=consumption.configure(bag_model)
+	check(configured_consumption,"closed consumption spell and item signatures")
+	if not configured_consumption:
+		quit(1)
+		return
 	var eater: Dictionary={"hp":100,"peer":1,"source_backpack":bag}
 	check(consumption.consume(eater,5349,1,10,true,false,false)=="IN_COMBAT","food rejects combat")
 	check(consumption.consume(eater,5349,1,10,false,true,false)=="MOVING","food rejects movement")
