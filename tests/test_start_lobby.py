@@ -28,6 +28,27 @@ class StartLobbyTest(unittest.TestCase):
                     start_lobby.configuration()
             self.assertEqual(path.read_text(encoding="ascii"),"M02_DB_PASSWORD=invalid\n")
 
+    def test_godot_prefers_project_pinned_executable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            local=root/".tools"/"Godot_v4.3-stable_win64_console.exe"
+            local.parent.mkdir()
+            local.touch()
+            with patch.object(start_lobby.shutil,"which",return_value="other-godot"):
+                self.assertEqual(start_lobby.resolve_godot(root=root),str(local.resolve()))
+                self.assertEqual(start_lobby.resolve_godot(".tools/Godot_v4.3-stable_win64_console.exe",root),str(local.resolve()))
+                self.assertEqual(start_lobby.resolve_godot("custom-godot",root),"other-godot")
+
+    def test_godot_path_fallback_and_missing_diagnostic(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(start_lobby.shutil,"which",return_value="path-godot"):
+                self.assertEqual(start_lobby.resolve_godot(root=tmp),"path-godot")
+            with patch.object(start_lobby.shutil,"which",return_value=None):
+                with self.assertRaisesRegex(ValueError,"not found in .tools or PATH"):
+                    start_lobby.resolve_godot(root=tmp)
+                with self.assertRaisesRegex(ValueError,"missing-godot"):
+                    start_lobby.resolve_godot("missing-godot",tmp)
+
     def test_stop_preserves_volume(self):
         with tempfile.TemporaryDirectory() as tmp:
             path=Path(tmp)/".env.m02"

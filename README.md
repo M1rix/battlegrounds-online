@@ -13,7 +13,7 @@ setup-data.bat
 start-lobby.bat
 ```
 
-M04 requires importer 1.2.0: rerun setup-data.bat once after updating from M03. Later skip only if the new valid catalogs exist. Wait for M02_SERVER_READY, then open project.godot and press F5. Login/register; for two clients run `godot --path .` in separate CMD windows. If Godot is not in PATH use `start-lobby.bat --godot "D:\Godot\Godot_v4.3-stable_win64_console.exe"`. Ctrl+C stops the native server; `stop-lobby.bat` stops containers without deleting the PostgreSQL volume. Retain .env.m02 (ignored, generated locally); do not share it.
+M04 requires importer 1.2.0: rerun setup-data.bat once after updating from M03. Later skip only if the new valid catalogs exist. Wait for M02_SERVER_READY, then open project.godot and press F5. Login/register; for two clients run `godot --path .` in separate CMD windows. The launcher automatically prefers the pinned console executable in `.tools` when no explicit override is set. If Godot is installed elsewhere use `start-lobby.bat --godot "D:\Godot\Godot_v4.3-stable_win64_console.exe"`. Ctrl+C stops the native server; `stop-lobby.bat` stops containers without deleting the PostgreSQL volume. Retain .env.m02 (ignored, generated locally); do not share it.
 
 See [M02 runbook](docs/M02.md), [M01 data pipeline](docs/M01.md), [SoT](docs/SOT.md) and [roadmap](docs/ROADMAP.md). No Bash or WSL commands required for local Windows setup. No GitHub Actions Artifacts, no original third-party assets in Git, no public deployment. For the legacy M00 probe use --server and --probe explicitly.
 

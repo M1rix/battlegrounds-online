@@ -45,9 +45,30 @@ def require_catalog(root):
     except (OSError,ValueError,KeyError,TypeError):
         raise ValueError("Source-only mode requires pinned combat.json, combat_coefficients.json and regenerated client/server catalogs. Run setup-data.bat first.") from None
 
+def resolve_godot(requested=None, root=None):
+    """Explicit CLI/env path wins; otherwise prefer the project-pinned engine."""
+    root = ROOT if root is None else Path(root)
+    if requested:
+        candidate = Path(requested)
+        if not candidate.is_absolute():
+            candidate = root / candidate
+        if candidate.is_file():
+            return str(candidate.resolve())
+        found = shutil.which(requested)
+        if found:
+            return found
+        raise ValueError(f"Godot executable not found: {requested}. Use --godot with the pinned 4.3-stable executable.")
+    local = root / ".tools" / "Godot_v4.3-stable_win64_console.exe"
+    if local.is_file():
+        return str(local.resolve())
+    found = shutil.which("godot")
+    if found:
+        return found
+    raise ValueError("Godot 4.3-stable not found in .tools or PATH. Use --godot with its executable path.")
+
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument("--godot",default=os.environ.get("GODOT","godot"))
+    p.add_argument("--godot",default=os.environ.get("GODOT"))
     p.add_argument("--stop",action="store_true")
     args=p.parse_args()
     try:
@@ -57,7 +78,8 @@ def main():
             if ENV_FILE.exists():
                 subprocess.run(COMPOSE+["stop"],cwd=ROOT,check=True)
             return 0
-        godot=shutil.which(args.godot) or args.godot
+        godot=resolve_godot(args.godot)
+        print(f"Godot executable: {godot}",flush=True)
         version=subprocess.check_output([godot,"--version"],text=True,timeout=15).strip()
         if not version.startswith("4.3.stable"):
             raise ValueError("Use pinned Godot 4.3-stable, not a different multiplayer engine version.")
