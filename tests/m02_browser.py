@@ -160,6 +160,8 @@ def main():
         auth(b,"register","bob",5)
         alice_id=state(a)["snapshot"]["profile"]["id"]
         assert state(a)["snapshot"]["profile"]["class_id"]==8
+        assert state(a)["snapshot"]["profile"]["known_ids"]==[133,168,20597,20598,20599,20864,58985,59752]
+        assert state(b)["snapshot"]["profile"]["known_ids"]==[133,168,5227,7744,20577,20579]
         assert "wss://127.0.0.1:8443/lobby" in sa and "wss://127.0.0.1:8443/lobby" in sb
         command(a,"create",team=1,value=1)
         wait(b,"s.snapshot.rooms.length===1")
@@ -207,11 +209,15 @@ def main():
         persisted=state(d)["snapshot"]["profile"]
         assert persisted["id"]==alice_id and persisted["race_id"]==1 and persisted["level"]==10
         assert persisted["rating"]==0 and persisted["honor"]==0 and persisted["gold"]==0
+        assert persisted["known_ids"]==[133,168,20597,20598,20599,20864,58985,59752]
         assert state(d)["snapshot"]["rooms"]==[]
         with psycopg.connect(os.environ["DATABASE_URL"]) as db:
             record=db.execute("SELECT password_hash,password_salt FROM accounts WHERE username='alice'").fetchone()
             assert len(record[0])==32 and len(record[1])==16 and PASSWORD.encode() not in bytes(record[0])
             assert db.execute("SELECT count(*) FROM profiles").fetchone()[0]==3
+            assert db.execute("SELECT count(*) FROM profile_spells").fetchone()[0]==22
+            assert db.execute("SELECT count(*) FROM profile_spells WHERE provenance=\'STARTING_SKILL\' AND source_commit=\'b21c94991a28d3fde14f2e73b993fa74492063b7\'").fetchone()[0]==22
+        print("M05_PERSISTED_STARTER_RESTART_PASS",flush=True)
         print("M02_POSTGRES_RESTART_PASS",flush=True)
         cd.close()
         browser.close()

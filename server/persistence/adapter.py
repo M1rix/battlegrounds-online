@@ -11,6 +11,10 @@ import time
 import uuid
 import psycopg
 from psycopg.rows import dict_row
+try:
+    from . import learned
+except ImportError:
+    import learned
 
 NAME = re.compile(r"[a-z0-9_]{3,24}\Z")
 MAX_BODY = 2048
@@ -29,6 +33,9 @@ def connect():
 def migrate():
     with connect() as db:
         db.execute(Path(__file__).with_name("schema.sql").read_text(encoding="utf-8"))
+        # Backfill only verified default skills for existing profiles.
+        for row in db.execute("SELECT account_id,race_id FROM profiles").fetchall():
+            learned.seed(db,row["account_id"],row["race_id"])
 
 def allowed(username):
     now = time.monotonic()
@@ -65,6 +72,7 @@ def auth(payload):
             if result is None:
                 return {"code":"INVALID_CREDENTIALS"}
             db.execute("INSERT INTO profiles(account_id,race_id) VALUES (%s,%s)", (account_id,race))
+            learned.seed(db,account_id,race)
         else:
             row = db.execute("SELECT id,password_hash,password_salt FROM accounts WHERE username=%s",(name,)).fetchone()
             digest = password_hash(password, bytes(row["password_salt"]) if row else DUMMY_SALT)
@@ -76,6 +84,7 @@ def auth(payload):
             "FROM profiles p JOIN accounts a ON a.id=p.account_id WHERE p.account_id=%s",(account_id,)).fetchone()
         if not profile:
             raise RuntimeError("Missing profile invariant")
+        profile["known_ids"]=learned.load(db,account_id,profile["race_id"])
     return {"code":"OK","profile":profile}
 
 class Handler(BaseHTTPRequestHandler):

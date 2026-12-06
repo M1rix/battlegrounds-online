@@ -111,6 +111,14 @@ def audit(root, world_path, sql, out=None):
         racial = sorted((x for x in candidates if x["skill"] == RACIAL_SKILLS[race]), key=lambda x:x["id"])
         if not racial or not {133,168}.issubset({x["id"] for x in candidates if x["acquire_method"] == 2}):
             raise DataError("Missing source starting/racial evidence")
+        from server.persistence.learned import STARTER_IDS
+        # A narrow persisted subset, not all default skills: only verified
+        # skill-learn entries without supersession; no trainer candidates.
+        for spell_id in STARTER_IDS[race]:
+            if not any(x["id"]==spell_id and x["acquire_method"]==2 and x["superseded_by"]==0
+                       and x["required_level"]<=LEVEL for x in candidates):
+                raise DataError("Unverified persisted starter spell "+str(spell_id))
+        print("M05_PERSISTED_STARTER_IDS",race,sorted(STARTER_IDS[race]),flush=True)
         race_rows[str(race)] = {"starting_candidates": sorted(candidates, key=lambda x:(x["id"],x["ability_row"])), "racial_candidates": racial}
         print("M05_RACIAL_CANDIDATES",race,json.dumps(racial,sort_keys=True),flush=True)
         print("M05_STARTING_CANDIDATE_IDS",race,sorted({x["id"] for x in candidates}),flush=True)

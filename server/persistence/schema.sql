@@ -15,3 +15,13 @@ CREATE TABLE IF NOT EXISTS profiles (
     gold bigint NOT NULL DEFAULT 0 CHECK (gold >= 0),
     revision integer NOT NULL DEFAULT 1 CHECK (revision >= 1)
 );
+
+-- Additive, idempotent migration; existing accounts/volumes preserved.
+CREATE TABLE IF NOT EXISTS profile_spells (
+    account_id uuid NOT NULL REFERENCES profiles(account_id) ON DELETE RESTRICT,
+    spell_id integer NOT NULL CHECK (spell_id > 0),
+    provenance varchar(24) NOT NULL CHECK (provenance = 'STARTING_SKILL'),
+    source_commit char(40) NOT NULL CHECK (source_commit ~ '^[0-9a-f]{40}$'),
+    learned_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (account_id, spell_id)
+);

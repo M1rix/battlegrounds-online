@@ -122,6 +122,18 @@ func _auth_finished(result: int, status: int, _headers: PackedStringArray, body:
 	if int(profile["race_id"]) not in [1,5] or int(profile["class_id"])!=8 or int(profile["level"])!=10:
 		_reject(peer,"PROFILE_SCOPE_UNSUPPORTED")
 		return
+	# The private adapter, not the client, supplies persisted ownership.
+	var known: Variant = profile.get("known_ids")
+	if not known is Array or known.size()>64:
+		_reject(peer,"PERSISTENCE_UNAVAILABLE")
+		return
+	var normalized: Array[int] = []
+	for raw: Variant in known:
+		if typeof(raw) not in [TYPE_FLOAT,TYPE_INT] or float(raw)!=float(int(raw)) or int(raw)<=0 or int(raw) in normalized:
+			_reject(peer,"PERSISTENCE_UNAVAILABLE")
+			return
+		normalized.append(int(raw))
+	profile["known_ids"]=normalized
 	var token: String = _token()
 	var code: String = _state.attach(profile, peer, token, Time.get_ticks_msec())
 	if code != "OK":

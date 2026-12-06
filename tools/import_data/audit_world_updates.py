@@ -1,4 +1,4 @@
-"""Verify the inspected 62 added world SQL blobs, never execute the SQL.
+"""Verify pinned world SQL blobs and replay selected DML in isolated SQLite.
 
 The list is the world/3.3.5 delta in GitHub compare TDB_COMMIT..CORE_COMMIT
 (127 commits, 292 changed paths); all 62 files fetched and reviewed.
@@ -54,7 +54,7 @@ def inspect(entry):
 SCOPE = {116,118,122,133,143,168,205,475,587,1459,2136,2139,5143,
          5504,5505,6136,7268,7300,7744,20577,20579,20597,20598,20599,
          20864,30449,42292,58985,59752,72752,72757}
-MUTATION = re.compile(r"(?im)^\\s*(?:DELETE\\s+FROM|INSERT\\s+INTO|UPDATE)\\s+`(spell_\\w+)`[^;]*;",re.I)
+MUTATION = re.compile(r"(?im)^\s*(?:DELETE\s+FROM|INSERT\s+INTO|UPDATE)\s+`(spell_\w+)`[^;]*;",re.I)
 REPLAY_TABLES = {"spell_script_names", "spell_proc", "spell_linked_spell"}
 
 def scoped_linked_rows(path):
