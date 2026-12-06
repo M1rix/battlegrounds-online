@@ -108,3 +108,19 @@ Pinned spell_triggers pack supplies racial spell IDs, aura77 signatures, 100ms d
 
 ## 0.1.30 — effect mechanics and channel target retention
 Previous e7cd6d3 code Linux source 228/228, channel 23/23 (47620610915), Windows native UI 10/10 and Windows data PASS; Foundation SUCCESS, browser pending at capture. Windows data on 11de0b5 confirmed DBC mechanics 116/205 effect0=11; 6136 spell mechanic11/effect1=8; 118 spell mechanic17; 122 effect1=7. Importer now asserts exact values, no generated pack hash changes. Human removes matching existing root/slow/Poly via whole-aura mechanic mask (Unit.cpp:4090ff), preserves DR and unrelated auras; new root/slow immunity restricted to those audited effects, damage not suppressed. WotF blocked under Poly before cooldown per Spell::CheckCasterAuras, usable again when control removed. Channel target retention uses 10% tolerance capped 3 yards (Spell.h:70, Spell.cpp:2936ff) in existing planar geometry; child target77 is TARGET_UNIT_CHANNEL_TARGET. Tests for actual crit, root/slow, retention, and cooldown added; CI pending. Full aura/DR event ordering, complete WotF fear/charm/sleep scenarios (not in current Mage opponent subset), server-source modifier/absorb/reflect/LOS and live multiplayer remain gates. SOURCE_LOCKED active; M05 IN_PROGRESS.
+
+## 0.1.31 — owner verification and additional channel regressions
+Previous racial code 11de0b5: Linux source runtime 246/246 and channel 23/23 (47620782344), Windows data success, Foundation success. Added root present immediately before racial, spellpower/resistance golden case, launch-time roll retained after movement cancellation, no later children. New CI pending. No live combat grant.
+
+### Owner Windows checklist (CMD, from project root)
+Use pinned Godot 4.3-stable console executable, adapt path only if already installed elsewhere. Stop existing lobby first and do not commit generated data.
+```cmd
+git pull origin master
+call setup-data.bat
+.tools\Godot_v4.3-stable_win64_console.exe --headless --path . --editor --import
+.tools\Godot_v4.3-stable_win64_console.exe --headless --path . --script res://tests/m05_source.gd
+.tools\Godot_v4.3-stable_win64_console.exe --headless --path . --script res://tests/m05_channel.gd
+.tools\Godot_v4.3-stable_win64_console.exe --headless --path . --script res://tests/m05_ui.gd
+.tools\Godot_v4.3-stable_win64_console.exe --headless --path . --script res://tests/m05_formulas.gd
+```
+Report exact M05_SOURCE_RUNTIME_CHECKS, M05_CHANNEL_CHECKS, M05_UI_CHECKS, M05_FORMULA_CHECKS and failures. Then start-lobby.bat, two updated native clients, Human/Undead Mage practice or CTF. Confirm both connect, movement/target/chat/P/Escape/CTF work, spell slots disabled and no fabricated damage/channel bar, no visual overlaps at 960x540 or normal viewport. Manual active-channel and racial gameplay acceptance is intentionally not possible in SOURCE_LOCKED; do not use synthetic fixtures as real-source proof. Owner acceptance of locked UX is separate from future active combat acceptance.

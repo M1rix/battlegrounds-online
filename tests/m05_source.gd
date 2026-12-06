@@ -503,6 +503,7 @@ func _initialize() -> void:
 	root_core.step(91)
 	root_core.step(97)
 	check(float(root_players["a"]["source_auras"].modifiers(97)["movement_pct"])<0.0,"snare applied")
+	check(root_core.apply_validated_root("b","a",97)>0 and root_players["a"]["source_control"].rooted(),"root present before racial removal")
 	check(root_core.preview_racial_action("a",59752,98)=="OK" and not root_players["a"]["source_control"].rooted() and root_players["a"]["source_auras"].modifiers(98)["movement_pct"]==0,"Human removes root and snare")
 	check(root_core.apply_validated_root("b","a",99)==0,"active immunity rejects root")
 	check(root_core.apply_validated_root("b","a",101)>0 and root_players["a"]["source_control"].rooted(),"root after immunity expiry")
@@ -518,6 +519,23 @@ func _initialize() -> void:
 	crit_players["b"]["position"]=Vector2(0,31)
 	crit_core.step(61)
 	check(not crit_core.executor.channel_active(crit_players["a"]),"target beyond tolerated range cancels")
+	# Spellpower and resistance are test modifier inputs, not gameplay defaults.
+	var resist_players: Dictionary = {"a":{"position":Vector2(0,0),"peer":2,"team":1,"target":"b","received":0,"queue":[]},
+		"b":{"position":Vector2(0,3),"peer":3,"team":2,"target":"a","received":0,"queue":[]}}
+	var resist_core: CombatCore = CombatCore.new(resist_players,rank_book,[])
+	var resist_inputs: Dictionary = inputs.duplicate(true)
+	resist_inputs["a"]["spell_power"]=100
+	resist_inputs["b"]["effective_resistance"]=50.0
+	var launch_roll: Dictionary = {"hit":400,"crit":0.9,"resist":0.5}
+	check(resist_core.executor.configure_character_preview(resist_players,resist_inputs,channel_owned,func() -> Dictionary: return launch_roll.duplicate()),"child resistance context")
+	check(resist_core.preview_missiles_action("a",1)=="OK","resisted child channel")
+	resist_core.step(31)
+	launch_roll["hit"]=0
+	resist_core.movement(resist_players["a"],Vector2(1,0),32)
+	resist_core.step(39)
+	check(resist_players["b"]["hp"]==177 and resist_core.executor.last_resolution["resisted"]==19,"launch snapshot 39 raw+power minus 19 resisted")
+	resist_core.step(61)
+	check(resist_players["b"]["hp"]==177 and resist_core.channel_events.is_empty(),"cancel retains launched missile only")
 	check(locked.preview_racial_action("a",59752,1)=="SOURCE_NOT_VERIFIED","locked racial rejected")
 	print("M05_SOURCE_RUNTIME_CHECKS ",checks," failures=",failures)
 	if failures==0:
