@@ -38,3 +38,6 @@ Every gameplay rule or definition requires pinned DBC/TDB/core provenance, joins
 
 ## M05 0.1.22
 164 real-source preview checks passed; acquisition and spell extension packs verified across Windows/Linux. Previous full locked network regression passed, final code CI snapshot in M05_CONTINUATION.md. Active source combat not accepted. No Actions Artifacts.
+
+## M05 0.1.23 evidence
+189 real-source runtime checks, deterministic trigger pack Windows/Linux SHA, Windows data/native success. Prior completed locked network regression and latest CI snapshot in M05_CONTINUATION.md. No active source multiplayer acceptance. No Actions Artifacts.

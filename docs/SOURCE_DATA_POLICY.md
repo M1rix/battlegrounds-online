@@ -37,3 +37,6 @@ Do not equate DBC required level with learned ability. Source acquisition audit 
 
 ## SoT 0.1.22 — acquisition and rank data
 Source-only acquisition.json and spell_extension.json are generated in ignored server storage; hashes pinned, deterministic Windows/Linux. Candidate rows and necessary trainer prerequisites do not constitute learned state or purchase authorization. Explicit ownership snapshot used only in test preview; rank-two actions require ownership and resolved context. Racial modifiers only where verified; other racial and class spells remain blocked. No live grants or unlock.
+
+## SoT 0.1.23 — dynamic stats and dependency packs
+Arcane Intellect projection uses verified GT coefficients and source SetMaxPower semantics in explicit preview only. Unknown stat handlers remain disabled. Generated server-only spell_triggers.json pins parent/payload and shared cooldown helpers; helper IDs must never be granted or cast as normal learned spells. No live channel/racial active execution or new unlock.

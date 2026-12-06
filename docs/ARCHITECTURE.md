@@ -55,3 +55,6 @@ SourceRules retains separate CC definitions; SpellBook.load_cc_preview is an int
 
 ## M05 character preview
 AcquisitionCatalog is verified immutable read model; LearnedSpellState validates a supplied isolated ownership snapshot; RacialModifiers derives a scoped stat/hit projection; SpellExtension loads pinned rank-two handlers. SpellExecutor rechecks ownership before execution and source rank aura replacement uses chain metadata. No persisted acquisition or full dynamic stat projection yet. All new profiles are internal tests, no new RPC.
+
+## Dynamic stat projection (M05)
+StatCalculator derives projected intellect/mana/crit/regen from immutable audited base and active aura. SpellExecutor updates SourceResolution profile on change; SourceManaSchedule reads current projected rate and retains fractional state. CTF remains independent. Current scope is intellect only, not a generalized equipment or talent engine. Trigger catalog is offline evidence, no channel/active racial authorization.
