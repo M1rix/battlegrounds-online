@@ -26,6 +26,8 @@ func clear_effects() -> void:
 		state["armor"] = state["base_armor"]
 	if state.has("source_control"):
 		state["source_control"].clear_on_death()
+	if state.has("source_channel"):
+		state["source_channel"].cancel()
 
 func respawn() -> void:
 	state["hp"] = state["max_hp"]

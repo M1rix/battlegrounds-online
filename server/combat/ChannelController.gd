@@ -3,6 +3,8 @@ extends RefCounted
 ## Spell::DelayedChannel and Unit::DelayOwnedAuras shorten duration, not period.
 const SHA: String = "740157fbec34a152a374db033ab62a702c2f59fb3c38ab502dc5d7f58d379047"
 const Clock = preload("res://server/combat/SourceManaSchedule.gd")
+const Stats = preload("res://server/combat/StatCalculator.gd")
+const Rules = preload("res://server/combat/SourceRules.gd")
 var _definition: Dictionary = {}
 var _child: Dictionary = {}
 var _state: Dictionary = {}
@@ -37,14 +39,33 @@ func load_pinned() -> Error:
 		return ERR_INVALID_DATA
 	if (int(parent["attributes"][4]) & 0x08000000)==0 or child["effects"].size()!=1 or int(child["effects"][0]["id"])!=2:
 		return ERR_INVALID_DATA
+	if int(effects[0]["id"])!=6 or int(effects[0]["aura"])!=4 or effects[0]["target"]!=[6,0] or int(effects[1]["id"])!=6 or effects[1]["target"]!=[1,0] or int(parent["cast"])!=0 or int(parent["school"])!=64:
+		return ERR_INVALID_DATA
 	_definition={"id":5143,"trigger":7268,"duration_ms":int(parent["duration"][0]),
 		"period_ms":int(effects[1]["period"]),"flags":int(parent["channel_interrupt"]),
-		"mana_pct":int(parent["pct"]),"range_yards":float(parent["range"][2])}
+		"mana_pct":int(parent["pct"]),"range_yards":float(parent["range"][2]),
+		"fixed_cost":int(parent["cost"]),"gcd_ms":int(parent["gcd"]),
+		"cooldown_ms":maxi(int(parent["cooldown"]),int(parent["category_cooldown"])),
+		"min_range_yards":float(parent["range"][0]),"movement_interrupt":(int(parent["interrupt"]) & 1)!=0}
 	_child=child.duplicate(true)
 	return OK
 
 func definition() -> Dictionary:
 	return _definition.duplicate(true)
+
+func parent_spell(base_mana: int) -> Dictionary:
+	if _definition.is_empty() or base_mana<=0:
+		return {}
+	return {"cost":Stats.mana_cost(base_mana,int(_definition["fixed_cost"]),int(_definition["mana_pct"])),
+		"gcd":Rules.ticks(int(_definition["gcd_ms"])),"cooldown":Rules.ticks(int(_definition["cooldown_ms"])),
+		"range":float(_definition["range_yards"])*0.9144,"min_range":float(_definition["min_range_yards"])*0.9144}
+
+func target() -> String:
+	return str(_state.get("target",""))
+
+func cancel_on_movement() -> void:
+	if bool(_definition.get("movement_interrupt",false)):
+		cancel()
 
 func child() -> Dictionary:
 	return _child.duplicate(true)

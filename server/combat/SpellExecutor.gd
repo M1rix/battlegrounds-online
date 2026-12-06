@@ -9,6 +9,7 @@ const SourceRules = preload("res://server/combat/SourceRules.gd")
 const SourceAura = preload("res://server/combat/SourceAuraState.gd")
 const SourceControl = preload("res://server/combat/CrowdControlState.gd")
 const SourceMana = preload("res://server/combat/SourceManaSchedule.gd")
+const Channel = preload("res://server/combat/ChannelController.gd")
 var book: Book
 var validator: Target
 var damage: Callable
@@ -97,6 +98,93 @@ func preview_buff_action(players: Dictionary,key: String,target: String,tick: in
 		return "SOURCE_NOT_VERIFIED"
 	return _action_spell(players,key,1459,tick,target)
 
+# Isolated integration seam: parent outcome is supplied by an already
+# validated test hit, never by a network action. Child events are evidence
+# only until triggered hit/projectile/proc semantics are implemented.
+func preview_channel_action(players: Dictionary,key: String,tick: int,parent_hit: bool) -> String:
+	if book.ruleset!="SOURCE_PREVIEW" or _resolution==null or _learned==null:
+		return "SOURCE_NOT_VERIFIED"
+	if not players.has(key) or int(players[key]["hp"])<=0 or int(players[key]["peer"])==0:
+		return "NOT_ALIVE"
+	if not _learned.knows(key,5143):
+		return "NOT_LEARNED"
+	var p: Dictionary = players[key]
+	if p["source_control"].disoriented():
+		return "CONTROLLED"
+	if not p["cast"].is_empty() or channel_active(p):
+		return "CASTING"
+	if tick<0:
+		return "INVALID_ACTION"
+	var channel: Channel = p.get("source_channel") as Channel
+	if channel==null:
+		channel=Channel.new()
+		if channel.load_pinned()!=OK:
+			return "SOURCE_NOT_VERIFIED"
+	var spell: Dictionary = channel.parent_spell(int(book.source_rules.profiles[1 if int(p["team"])==1 else 5]["base_mana"]))
+	if spell.is_empty():
+		return "SOURCE_NOT_VERIFIED"
+	var status: String = Cooldowns.validate(p,5143,tick)
+	if status!="OK":
+		return status
+	if int(p["mana"])<int(spell["cost"]):
+		return "NO_MANA"
+	var target: String = str(p["target"])
+	status=validator.validate(players,key,target,spell)
+	if status!="OK":
+		return status
+	var crit: float = _resolution.channel_crit_snapshot(key)
+	if crit<0.0 or _resolution.channel_crit_snapshot(target)<0.0:
+		return "UNVERIFIED_CONTEXT"
+	if parent_hit and not channel.start_after_validated_hit(target,tick,crit):
+		return "INVALID_ACTION"
+	p["source_channel"]=channel
+	p["mana"]=int(p["mana"])-int(spell["cost"])
+	if int(spell["cost"])>0:
+		p["last_mana_use_tick"]=tick
+	Cooldowns.start(p,spell,tick)
+	Cooldowns.commit(p,5143,spell,tick)
+	p["last_event"]="CHANNEL_STARTED" if parent_hit else "MISS"
+	return "OK"
+
+func channel_active(p: Dictionary) -> bool:
+	var channel: Channel = p.get("source_channel") as Channel
+	return channel!=null and channel.active()
+
+func cancel_channel(p: Dictionary) -> void:
+	var channel: Channel = p.get("source_channel") as Channel
+	if channel!=null:
+		channel.cancel()
+
+func channel_movement(p: Dictionary) -> void:
+	var channel: Channel = p.get("source_channel") as Channel
+	if channel!=null:
+		channel.cancel_on_movement()
+
+func cancel_channels_targeting(players: Dictionary,target: String) -> void:
+	for p: Dictionary in players.values():
+		var channel: Channel = p.get("source_channel") as Channel
+		if channel!=null and channel.target()==target:
+			channel.cancel()
+
+func advance_channels(players: Dictionary,tick: int) -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	if book.ruleset!="SOURCE_PREVIEW":
+		return events
+	var keys: Array = players.keys()
+	keys.sort()
+	for key: Variant in keys:
+		var p: Dictionary = players[key]
+		var channel: Channel = p.get("source_channel") as Channel
+		if channel==null or not channel.active():
+			continue
+		if not Target.enemy(players,str(key),channel.target()) or p["source_control"].disoriented():
+			channel.cancel()
+			continue
+		for event: Dictionary in channel.advance(tick):
+			event["source"]=str(key)
+			events.append(event)
+	return events
+
 func _action_spell(players: Dictionary,key: String,spell_id: int,tick: int,explicit_target: String = "") -> String:
 	if not players.has(key) or int(players[key]["hp"]) <= 0 or int(players[key]["peer"]) == 0:
 		return "NOT_ALIVE"
@@ -114,7 +202,7 @@ func _action_spell(players: Dictionary,key: String,spell_id: int,tick: int,expli
 		return "UNVERIFIED_CONTEXT"
 	if book.ruleset=="SOURCE_PREVIEW" and p["source_control"].disoriented():
 		return "CONTROLLED"
-	if not p["cast"].is_empty():
+	if not p["cast"].is_empty() or channel_active(p):
 		return "CASTING"
 	var status: String = Cooldowns.validate(p, spell_id, tick)
 	if status != "OK":
@@ -261,6 +349,7 @@ func _apply_cc(players: Dictionary,source: String,target: String,spell_id: int,t
 	var duration: int = cc.apply(book.source_rules.cc_metadata[spell_id],int(players[target]["max_hp"]),SourceMana.tick_ms(tick))
 	if duration>0 and spell_id==118:
 		Cast.cancel(players[target])
+		cancel_channel(players[target])
 
 func apply_cast_damage(p: Dictionary,key: String,source_spell: int,tick: int) -> void:
 	if not has_resolved_context() or p["cast"].is_empty() or not book.definitions.has(source_spell):

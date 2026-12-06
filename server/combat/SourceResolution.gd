@@ -92,3 +92,12 @@ func pushback_reduction(target: String) -> int:
 func update_profile(key: String,projected: Dictionary) -> void:
 	if _profiles.has(key):
 		_profiles[key]=projected.duplicate(true)
+
+# Aura::CalcPeriodicCritChance / HandlePeriodicTriggerSpellAuraTick: source
+# crit is captured at application and passed in integer hundredths of a percent.
+# Restricted explicit test context; no claim of full spell-specific modifiers.
+func channel_crit_snapshot(key: String) -> float:
+	if not _inputs.has(key) or not _profiles.has(key):
+		return -1.0
+	var chance: float = float(_profiles[key]["base_spell_crit_pct"])+float(_inputs[key]["crit_mod_pct"])
+	return float(int(maxf(0.0,chance)*100.0))/100.0

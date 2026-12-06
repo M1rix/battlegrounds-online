@@ -16,6 +16,8 @@ const RESPAWN_TICKS: int = 300
 var players: Dictionary
 var units: Dictionary = {}
 var executor: Executor
+# Internal evidence of due trigger events in the last preview step; no RPC.
+var channel_events: Array[Dictionary] = []
 var enabled: bool = true
 var source_preview: bool = false
 var book: Book
@@ -72,6 +74,8 @@ func synchronize() -> void:
 func on_peer_disconnected(key: String) -> void:
 	if players.has(key):
 		Cast.cancel(players[key])
+		executor.cancel_channel(players[key])
+	executor.cancel_channels_targeting(players,key)
 
 func movement(p: Dictionary, axis: Vector2, tick: int) -> Vector2:
 	if not enabled or int(p["hp"]) <= 0:
@@ -82,6 +86,7 @@ func movement(p: Dictionary, axis: Vector2, tick: int) -> Vector2:
 		if cc.rooted() or cc.disoriented():
 			return Vector2.ZERO
 	if not axis.is_zero_approx():
+		executor.channel_movement(p)
 		if source_preview and not p["cast"].is_empty():
 			p["gcd"] = tick
 		Cast.cancel(p)
@@ -94,6 +99,11 @@ func action(key: String, slot: int, tick: int) -> String:
 	if not enabled:
 		return "MATCH_FINISHED"
 	return executor.action(players, key, slot, tick)
+
+func preview_channel_action(key: String,tick: int,parent_hit: bool) -> String:
+	if not enabled:
+		return "MATCH_FINISHED"
+	return executor.preview_channel_action(players,key,tick,parent_hit)
 
 func preview_buff_action(key: String,target: String,tick: int) -> String:
 	if not enabled:
@@ -123,6 +133,7 @@ func _damage(key: String, amount: int, source: String, tick: int,spell_id: int =
 	p["deaths"] = int(p["deaths"]) + 1
 	p["respawn"] = tick + RESPAWN_TICKS
 	unit.clear_effects()
+	executor.cancel_channels_targeting(players,key)
 	executor.refresh_stats(players,key,tick)
 	if _mana_schedule!=null:
 		_mana_schedule.clear_fraction(key)
@@ -135,6 +146,7 @@ func _damage(key: String, amount: int, source: String, tick: int,spell_id: int =
 	died.emit(key)
 
 func step(tick: int) -> void:
+	channel_events.clear()
 	if not enabled:
 		return
 	if book.ruleset=="SOURCE_PREVIEW" and _mana_schedule!=null:
@@ -178,6 +190,7 @@ func step(tick: int) -> void:
 		if not cast.is_empty():
 			executor.execute(players, str(key), str(cast["target"]), int(cast["id"]), tick)
 	executor.advance_impacts(players,tick)
+	channel_events=executor.advance_channels(players,tick)
 	for key: Variant in keys:
 		var p: Dictionary = players[key]
 		if not str(p["target"]).is_empty() and not Target.enemy(players, str(key), str(p["target"])):
@@ -186,6 +199,7 @@ func step(tick: int) -> void:
 func finish() -> void:
 	enabled = false
 	executor.impacts.clear()
+	channel_events.clear()
 	for unit: Variant in units.values():
 		unit.clear_effects()
 		executor.refresh_stats(players,unit.id,0)
