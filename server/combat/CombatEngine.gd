@@ -211,8 +211,8 @@ func aura_view(key: String,tick: int) -> Array[Dictionary]:
 	var names: Dictionary = {}
 	for row: Dictionary in book.source_rules.audited_catalog:
 		names[int(row["id"])]=str(row["name"])
-	if book.definitions.has(6136):
-		names[6136]=str(book.definitions[6136]["name"])
+	for id: Variant in book.definitions:
+		names[int(id)]=str(book.definitions[id]["name"])
 	var rows: Array[Dictionary] = aura.view(tick,names)
 	rows.append_array(cc.view(tick,names))
 	return rows

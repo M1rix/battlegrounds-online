@@ -58,6 +58,19 @@ func load_cc_preview(client_hash: String) -> Error:
 	definitions.merge(source_rules.cc_spells.duplicate(true))
 	return OK
 
+# Internal extended-rank test profile, not a normal mode or slot grant.
+func load_rank_preview(client_hash: String) -> Error:
+	var result: Error = load_cc_preview(client_hash)
+	if result!=OK:
+		return result
+	var extension = load("res://server/combat/SpellExtension.gd").new()
+	result=extension.load_pinned(int(source_rules.profiles[1]["base_mana"]))
+	if result!=OK:
+		clear()
+		return result
+	definitions.merge(extension.definitions.duplicate(true))
+	return OK
+
 func load_fixture() -> void:
 	clear()
 	# Synthetic test values: explicit fixture catalog and --dev-fixture only.
@@ -70,7 +83,7 @@ func load_fixture() -> void:
 
 func can_execute(spell_id: int) -> bool:
 	# No source spell has passed complete combat fidelity and network acceptance yet.
-	return ruleset in ["FIXTURE","SOURCE_PREVIEW"] and definitions.has(spell_id) and (spell_id in SLOT_IDS.values() or (ruleset=="SOURCE_PREVIEW" and spell_id in [118,122]))
+	return ruleset in ["FIXTURE","SOURCE_PREVIEW"] and definitions.has(spell_id) and (spell_id in SLOT_IDS.values() or (ruleset=="SOURCE_PREVIEW" and spell_id in [118,122,143,205,7300]))
 
 func slot_view() -> Dictionary:
 	var result: Dictionary = {}

@@ -23,7 +23,14 @@ func apply(source: String, spell_id: int, spell: Dictionary, tick: int, rng: Ran
 		effects.append(instance)
 	if effects.is_empty():
 		return false
-	instances["%d:%s" % [spell_id,source]]={"spell":spell_id,"source":source,"end":tick+int(spell["duration"]),
+	# Same-caster ranks cannot coexist (Aura::CanStackWith). Different-caster
+	# Fireball DoTs remain independent. General exclusive-group rules still open.
+	var chain: int = int(spell.get("rank_chain",spell_id))
+	for key: Variant in instances.keys():
+		var existing: Dictionary = instances[key]
+		if str(existing["source"])==source and int(existing.get("rank_chain",existing["spell"]))==chain:
+			instances.erase(key)
+	instances["%d:%s" % [spell_id,source]]={"spell":spell_id,"rank_chain":chain,"source":source,"end":tick+int(spell["duration"]),
 		"dispel":int(spell["dispel"]),"positive":bool(spell["self"]),"effects":effects}
 	return true
 
@@ -65,7 +72,7 @@ func proc_spell(event_mask: int, hit_mask: int, tick: int) -> int:
 	if event_mask not in [8,32] or (hit_mask & 1027)==0:
 		return 0
 	for aura: Variant in instances.values():
-		if int(aura["spell"])==168 and int(aura["end"])>tick:
+		if int(aura.get("rank_chain",aura["spell"]))==168 and int(aura["end"])>tick:
 			for effect: Variant in aura["effects"]:
 				if int(effect["kind"])==42:
 					return int(effect["trigger"])

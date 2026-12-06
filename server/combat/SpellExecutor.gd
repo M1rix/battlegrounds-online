@@ -81,6 +81,11 @@ func preview_cc_action(players: Dictionary,key: String,spell_id: int,tick: int) 
 		return "SOURCE_NOT_VERIFIED"
 	return _action_spell(players,key,spell_id,tick)
 
+func preview_rank_action(players: Dictionary,key: String,spell_id: int,tick: int) -> String:
+	if book.ruleset!="SOURCE_PREVIEW" or _resolution==null or _learned==null or spell_id not in [143,205,7300]:
+		return "SOURCE_NOT_VERIFIED"
+	return _action_spell(players,key,spell_id,tick)
+
 func _action_spell(players: Dictionary,key: String,spell_id: int,tick: int) -> String:
 	if not players.has(key) or int(players[key]["hp"]) <= 0 or int(players[key]["peer"]) == 0:
 		return "NOT_ALIVE"
@@ -92,6 +97,8 @@ func _action_spell(players: Dictionary,key: String,spell_id: int,tick: int) -> S
 	if _learned!=null and not _learned.knows(key,spell_id):
 		return "NOT_LEARNED"
 	var spell: Dictionary = book.definitions[spell_id]
+	if spell_id in [143,205,7300] and (_resolution==null or _learned==null):
+		return "UNVERIFIED_CONTEXT"
 	if spell_id in [118,122] and _resolution==null:
 		return "UNVERIFIED_CONTEXT"
 	if book.ruleset=="SOURCE_PREVIEW" and p["source_control"].disoriented():
@@ -120,6 +127,8 @@ func execute(players: Dictionary, key: String, target: String, spell_id: int, ti
 	if not book.can_execute(spell_id):
 		return
 	if _learned!=null and not _learned.knows(key,spell_id):
+		return
+	if spell_id in [143,205,7300] and (_resolution==null or _learned==null):
 		return
 	if not players.has(key) or (spell_id in [118,122] and _resolution==null):
 		return
@@ -194,7 +203,7 @@ func _apply_source(players: Dictionary,source: String,target: String,spell_id: i
 				damage.call(target,raw,source,tick)
 	if int(players[target]["hp"])>0:
 		var aura: SourceAura = players[target]["source_auras"]
-		if _resolution!=null and spell_id==133:
+		if _resolution!=null and spell_id in [133,143]:
 			aura.apply(source,spell_id,spell,tick,rng,func(raw: int) -> Dictionary: return _resolution.periodic_snapshot(source,target,spell_id,spell,raw))
 		else:
 			aura.apply(source,spell_id,spell,tick,rng)

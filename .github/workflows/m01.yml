@@ -81,6 +81,7 @@ jobs:
           if ($acq -ne "cd96d2b94784cc07aff322cbc89c163d906d3f752fe0843f235641693b583270") { throw "Acquisition catalog hash mismatch" }
           Write-Output "M05_WINDOWS_ACQUISITION_SHA $acq"
           $extension = (Get-FileHash "data/generated/server/spell_extension.json" -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($extension -ne "fa94865e8dafb5ad3a843efa27ddf24f4bf5915d18a26a38098f1070c1b70563") { throw "Spell extension hash mismatch" }
           Write-Output "M05_WINDOWS_EXTENSION_SHA $extension"
           foreach ($kind in $expected.Keys) {
             $actual = (Get-FileHash "data/generated/$kind/catalog.json" -Algorithm SHA256).Hash.ToLowerInvariant()

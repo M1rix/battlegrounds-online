@@ -42,7 +42,7 @@ func configure(players: Dictionary, profiles: Dictionary, inputs: Dictionary) ->
 	return true
 
 func supported(spell_id: int,spell: Dictionary) -> bool:
-	return spell_id in [116,133,2136,118,122] and spell.has_all(["max_level","direct_coefficient","direct_can_crit","direct_binary"]) and (spell_id!=133 or spell.has("periodic_coefficient"))
+	return spell_id in [116,133,2136,118,122,143,205] and spell.has_all(["max_level","direct_coefficient","direct_can_crit","direct_binary"]) and (spell_id not in [133,143] or spell.has("periodic_coefficient"))
 
 func ready_for(source: String,target: String,spell_id: int,spell: Dictionary) -> bool:
 	return _inputs.has(source) and _inputs.has(target) and supported(spell_id,spell)
@@ -65,7 +65,7 @@ func resolve(source: String,target: String,spell_id: int,spell: Dictionary,raw: 
 # does not reroll ordinary single-target magic hit. Explicit periodic crit
 # input represents the caller's audited periodic eligibility/modifiers.
 func periodic_snapshot(source: String,target: String,spell_id: int,spell: Dictionary,raw: int) -> Dictionary:
-	if spell_id!=133 or not ready_for(source,target,spell_id,spell):
+	if spell_id not in [133,143] or not ready_for(source,target,spell_id,spell):
 		return {}
 	var attacker: Dictionary = _inputs[source]
 	return {"damage":Damage.spellpower_damage(raw,int(attacker["spell_power"]),float(spell["periodic_coefficient"]),10,int(spell["max_level"]),1),
