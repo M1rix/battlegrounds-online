@@ -11,6 +11,7 @@ import subprocess
 from .audit_world_updates import inspect, SCOPE
 from .fetch_world import ensure_sql
 from .wdbc import DataError
+from .closed_combat_scope import SIGNATURES, validate_sql
 import json
 import re
 
@@ -132,6 +133,17 @@ def main():
     evidence("M05_EFFECTIVE_GROUP_RULES","SELECT group_id,stack_rule FROM spell_group_stack_rules WHERE group_id IN ("+group_ids+") ORDER BY 1")
     evidence("M05_EFFECTIVE_GROUP_MEMBERS","SELECT id,spell_id FROM spell_group WHERE id IN ("+group_ids+") ORDER BY 1,2")
     evidence("M05_EFFECTIVE_SCRIPT_KEYS","SELECT spell_id,ScriptName FROM spell_script_names WHERE ABS(spell_id) IN ("+ids+") ORDER BY 1,2")
+    closed=",".join(map(str,sorted(SIGNATURES)))
+    def tuples(sql, text_last=False):
+        raw=query(sql).decode("utf-8").splitlines()
+        return [tuple(int(v) if not text_last or i==0 else v for i,v in enumerate(line.split("\t"))) for line in raw]
+    validate_sql(
+        tuples("SELECT spell_trigger,spell_effect,type FROM spell_linked_spell WHERE ABS(spell_trigger) IN ("+closed+") OR ABS(spell_effect) IN ("+closed+")"),
+        tuples("SELECT id,spell_id FROM spell_group WHERE spell_id IN ("+closed+")"),
+        tuples("SELECT group_id,stack_rule FROM spell_group_stack_rules WHERE group_id IN ("+group_ids+")"),
+        tuples("SELECT id,spell_id FROM spell_group WHERE id IN ("+group_ids+")"),
+        tuples("SELECT spell_id,ScriptName FROM spell_script_names WHERE ABS(spell_id) IN ("+closed+")",text_last=True))
+    print("M05_CLOSED_SQL_SCOPE_PASS",flush=True)
     print("M05_MYSQL_EFFECTIVE_SCOPE_PASS",len(updates),len(after["spell_ids"]),len(after["tables"]),flush=True)
 
 if __name__=="__main__":

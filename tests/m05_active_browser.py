@@ -1,6 +1,5 @@
 """Isolated real-source match, two exported WASM clients over ordinary RPC."""
 import os
-import math
 import sys
 import time
 from pathlib import Path
@@ -28,6 +27,7 @@ def poly(page,observer,source,target):
 
 def direct_combat(a,b,an,bn):
     """Ordinary RPC only, no stat/position injection. Start in fresh match."""
+    a.bring_to_front()
     m04.target(a,bn)
     m04.target(b,an)
     # Source Frostbolt/Fireball flight and aura evidence. Re-try genuine
@@ -169,6 +169,7 @@ def main():
         m02.wait(b,"s.snapshot.match===''",None)
         # Fresh source match for independent direct casts, without training
         # or resource mutation. Reuse the same real authenticated clients.
+        old_match=after["match"]
         m02.command(a,"create",team=1,value=1,message="CTF")
         m02.wait(b,"s.snapshot.rooms.length===1")
         room=m02.state(b)["snapshot"]["rooms"][0]["id"]
@@ -177,7 +178,7 @@ def main():
         m02.command(b,"ready",value=1)
         m02.command(a,"start")
         for page in (a,b):
-            m03.wait(page,"s.ctf && s.ctf.test_training && s.wow_ui.enabled_slots===9")
+            m03.wait(page,"s.match!==arg && s.ctf && s.ctf.test_training && s.wow_ui.enabled_slots===9",old_match)
         direct_combat(a,b,"m05test_a","m05test_b")
         m02.command(a,"leave")
         m02.wait(a,"s.snapshot.match===''",None)
