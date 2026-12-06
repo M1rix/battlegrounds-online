@@ -650,12 +650,18 @@ func _initialize() -> void:
 	check(resume_core.action("a",1,47)=="OK","new cast after reconnect")
 	resume_core.step(92)
 	check(resume_core.executor.impacts.size()==1,"projectile before disconnect")
+	resume_players["a"]["name"]="mage_a"
+	resume_players["b"]["name"]="mage_b"
+	var projectile_dto: Array[Dictionary]=resume_core.executor.projectile_view(resume_players,92)
+	check(projectile_dto.size()==1 and projectile_dto[0]["spell"]==116 and projectile_dto[0]["source"]=="mage_a" and projectile_dto[0]["target"]=="mage_b","server projectile visual DTO")
+	check(projectile_dto[0]["launch_tick"]==92 and projectile_dto[0]["due_tick"]>92 and not projectile_dto[0].has("prepared") and not projectile_dto[0].has("raw"),"projectile timing without combat internals")
 	var spent: int=int(resume_players["a"]["mana"])
 	resume_core.on_peer_disconnected("b")
 	resume_players["b"]["peer"]=0
 	resume_players["b"]["peer"]=9
 	resume_core.step(100)
 	check(resume_core.executor.impacts.is_empty() and resume_players["b"]["hp"]==197,"old projectile discarded across reconnect")
+	check(resume_core.executor.projectile_view(resume_players,100).is_empty(),"cancelled projectile absent from snapshot")
 	check(int(resume_players["a"]["mana"])==spent,"disconnect does not refund launched cast")
 	var utility_model=preload("res://server/combat/CannibalizeController.gd").new()
 	check(utility_model.load_pinned()==OK and utility_model.definition["heal_pct"]==7,"pinned Cannibalize source")

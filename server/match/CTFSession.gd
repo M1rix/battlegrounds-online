@@ -174,6 +174,7 @@ func snapshot(key: String) -> Dictionary:
 	result["ctf"] = {"ruleset":book.ruleset,"phase":phase,"winner":winner,"reason":reason,"score_a":score[1],"score_h":score[2],
 		"remaining":maxi(0, CTF.MATCH_TICKS-tick),"close_tick":finish_tick+CTF.RESULT_TICKS,
 		"flags":[flags[1].view(players), flags[2].view(players)]}
+	result["projectiles"]=combat.executor.projectile_view(players,tick) if phase=="ACTIVE" else []
 	if not preview_block_reason.is_empty():
 		result["ctf"]["preview_block_reason"]=preview_block_reason
 	return result

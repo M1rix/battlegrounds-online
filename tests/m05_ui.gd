@@ -49,6 +49,22 @@ func _run() -> void:
 	spellbook.queue_free()
 	frame.queue_free()
 	await process_frame
+	var projectiles=preload("res://scenes/maps/ProjectileView.gd").new()
+	root.add_child(projectiles)
+	var target_actor=Node3D.new()
+	target_actor.position=Vector3(10,0,0)
+	root.add_child(target_actor)
+	var flight: Dictionary={"id":1,"spell":205,"source":"a","target":"b","launch_tick":10,"due_tick":20,"x":0,"z":0}
+	projectiles.sync([flight],10)
+	projectiles.render(15.0,{"b":target_actor})
+	check(projectiles.active_count()==1 and projectiles.observed["205"]==10 and is_equal_approx(projectiles._nodes[1].position.x,5.0),"projectile visual interpolates authoritative flight")
+	projectiles.sync([flight],12)
+	check(projectiles.active_count()==1,"duplicate snapshot no duplicate mesh")
+	projectiles.sync([],20)
+	check(projectiles.active_count()==0,"expired or cancelled projectile removed")
+	projectiles.queue_free()
+	target_actor.queue_free()
+	await process_frame
 	print("M05_UI_CHECKS ",checks," failures=",failures)
 	if failures==0:
 		print("M05_UI_PASS")

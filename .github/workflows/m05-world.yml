@@ -1,0 +1,33 @@
+name: M05 full world SQL replay
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  effective-world:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci-disposable-world-only
+          MYSQL_DATABASE: m05_world_replay
+        options: >-
+          --health-cmd "mysqladmin ping -h localhost -uroot -pci-disposable-world-only"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      M05_MYSQL_PASSWORD: ci-disposable-world-only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare verified data
+        run: python -m tools.import_data.setup
+      - name: Replay every verified SQL update and compare effective world
+        run: python -m tools.import_data.mysql_world_replay --container "${{ job.services.mysql.id }}"

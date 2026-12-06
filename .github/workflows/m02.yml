@@ -102,7 +102,7 @@ jobs:
           python tests/source_policy_browser.py | tee artifacts/source-result.log
           grep -q SOURCE_POLICY_WEB_E2E_PASS artifacts/source-result.log
           grep -q M05_SOURCE_SPELLBOOK_WEB_PASS artifacts/source-result.log
-          python -c 'from pathlib import Path; data=Path("build/web/index.pck").read_bytes(); assert b"health_coefficients.json" not in data and b"spell_triggers.json" not in data and b"spell_extension.json" not in data and b"acquisition.json" not in data and b"combat_coefficients.json" not in data and b"combat.json" not in data and b"server/combat/" not in data'
+          python -c 'from pathlib import Path; data=Path("build/web/index.pck").read_bytes(); assert b"health_coefficients.json" not in data and b"spell_triggers.json" not in data and b"spell_extension.json" not in data and b"acquisition.json" not in data and b"combat_coefficients.json" not in data and b"combat.json" not in data and b"utility_audit.json" not in data and b"server/combat/" not in data'
       - name: Isolated active source combat (two WASM clients)
         env:
           M05_ACTIVE_TEST: '1'
@@ -114,6 +114,8 @@ jobs:
           grep -q M05_ACTIVE_WEB_E2E_PASS artifacts/m05-active-result.log
           grep -q M05_PERSISTED_ONLY_WEB_PASS artifacts/m05-active-result.log
           grep -q M05_PAID_RANK_WEB_PASS artifacts/m05-active-result.log
+          grep -q M05_ACTIVE_RECONNECT_WEB_PASS artifacts/m05-active-result.log
+          grep -q M05_PROJECTILE_WEB_PASS artifacts/m05-active-result.log
           python -c 'from pathlib import Path; assert b"M05ActiveRegistry" not in Path("build/web/index.pck").read_bytes()'
       - name: Print runner-local logs
         if: always()

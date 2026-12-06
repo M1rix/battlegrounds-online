@@ -17,6 +17,7 @@ var book: Book
 var validator: Target
 var damage: Callable
 var impacts: Array[Dictionary] = []
+var _projectile_sequence: int = 0
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 const SourceResolution = preload("res://server/combat/SourceResolution.gd")
 var _resolution: SourceResolution
@@ -336,8 +337,8 @@ func _launch_missile(players: Dictionary,source: String,channel: Channel,event: 
 	var to_pos: Vector2 = players[target]["position"]
 	var delay: int = SourceRules.ticks(floori(maxf(5.0,from_pos.distance_to(to_pos)/0.9144)/float(child["speed"])*1000.0))
 	# A late simulation step does not backdate a projectile using current positions.
-	impacts.append({"source":source,"target":target,"id":7268,"due":tick+delay,"resolved":result,"raw":raw,
-		"source_deaths":int(players[source]["deaths"]),"target_deaths":int(players[target]["deaths"])})
+	_queue_projectile({"source":source,"target":target,"id":7268,"due":tick+delay,"resolved":result,"raw":raw,
+		"source_deaths":int(players[source]["deaths"]),"target_deaths":int(players[target]["deaths"])},tick,from_pos)
 	_engage(players,source,target,spell,tick)
 	players[source]["last_event"]="SPELL_LAUNCHED"
 
@@ -458,7 +459,7 @@ func execute(players: Dictionary, key: String, target: String, spell_id: int, ti
 				impact["raw"]=raw
 				impact["source_deaths"]=int(p["deaths"])
 				impact["target_deaths"]=int(players[target]["deaths"])
-			impacts.append(impact)
+			_queue_projectile(impact,tick,from_pos)
 			_engage(players,key,target,spell,tick)
 			p["last_event"]="SPELL_LAUNCHED"
 		else:
@@ -470,6 +471,30 @@ func execute(players: Dictionary, key: String, target: String, spell_id: int, ti
 
 ## Match/session boundary: no pre-disconnect pending projectile can hit
 ## a newly resumed connection. Already applied auras remain match state.
+func _queue_projectile(impact: Dictionary,tick: int,origin: Vector2) -> void:
+	_projectile_sequence+=1
+	impact["visual_id"]=_projectile_sequence
+	impact["launch_tick"]=tick
+	impact["origin"]=origin
+	impacts.append(impact)
+
+# Presentation DTO only. No RNG, internal account keys, damage or authority
+# is exposed. Repeated snapshots are idempotent and reconnect needs no history.
+func projectile_view(players: Dictionary,tick: int) -> Array[Dictionary]:
+	var result: Array[Dictionary]=[]
+	if book.ruleset!="SOURCE_PREVIEW":
+		return result
+	for impact: Dictionary in impacts:
+		var source: String=str(impact["source"])
+		var target: String=str(impact["target"])
+		if not impact.has_all(["visual_id","launch_tick","origin"]) or not Target.enemy(players,source,target) or int(impact["due"])<=tick:
+			continue
+		var origin: Vector2=impact["origin"]
+		result.append({"id":int(impact["visual_id"]),"spell":int(impact["id"]),"source":str(players[source]["name"]),
+			"target":str(players[target]["name"]),"launch_tick":int(impact["launch_tick"]),"due_tick":int(impact["due"]),
+			"x":origin.x,"z":origin.y})
+	return result
+
 func discard_impacts_for(key: String) -> void:
 	var retained: Array[Dictionary]=[]
 	for impact: Dictionary in impacts:

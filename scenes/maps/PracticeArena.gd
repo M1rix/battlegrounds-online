@@ -12,6 +12,8 @@ const Hero = preload("res://scenes/hero/WoWHero.gd")
 const HERO_SCENE = preload("res://scenes/hero/Hero.tscn")
 var _prediction: Prediction = Prediction.new()
 var _heroes: Dictionary = {}
+const ProjectileView=preload("res://scenes/maps/ProjectileView.gd")
+var _projectile_view: ProjectileView
 var _samples: Array[Dictionary] = []
 var _last_tick: int = -1
 var _received_at: int = 0
@@ -78,6 +80,8 @@ var _spellbook_button: Button
 func _ready() -> void:
 	_match_id = str(LobbySession.view()["snapshot"].get("match", ""))
 	_build_world()
+	_projectile_view=ProjectileView.new()
+	add_child(_projectile_view)
 	_build_hud()
 	LobbySession.match_changed.connect(_receive)
 	LobbySession.changed.connect(_status_changed)
@@ -509,6 +513,7 @@ func _receive(snapshot: Dictionary) -> void:
 			var actor: Hero = _heroes[id]
 			actor.queue_free()
 			_heroes.erase(id)
+	_projectile_view.sync(snapshot.get("projectiles",[]),_last_tick)
 	_samples.append(frame)
 	while _samples.size() > 8:
 		_samples.pop_front()
@@ -558,6 +563,7 @@ func _process(delta: float) -> void:
 	local.position = destination if local.position.distance_to(destination) > 2.0 else local.position.lerp(destination, minf(1.0, delta * 22.0))
 	local.rotation.y = _forced_yaw if bool(_combat_rows.get(_self_id,{}).get("forced_motion",false)) else _yaw
 	_render_remote()
+	_projectile_view.render(minf(float(_last_tick),float(_last_tick)-3.0+float(Time.get_ticks_msec()-_received_at)*Rules.HZ/1000.0),_heroes)
 	var focus: Vector3 = local.position + Vector3(0, 1.3, 0)
 	var offset: Vector3 = Vector3(sin(_yaw) * cos(_pitch), sin(_pitch), cos(_yaw) * cos(_pitch)) * _distance
 	_camera.position = focus + offset
@@ -719,7 +725,7 @@ func _publish_test() -> void:
 		"authoritative": [_authoritative.x, _authoritative.y], "ack": _prediction.acknowledged,
 		"seq": _prediction.sequence, "pending": _prediction.pending.size(), "corrections": _prediction.corrections,
 		"max_error": _prediction.max_error, "axis": [axis.x, axis.y], "yaw": _yaw,
-		"cast_seen": _test_cast_seen,
+		"cast_seen": _test_cast_seen, "projectile_seen":_projectile_view.observed,"projectile_count":_projectile_view.active_count(),
 		"ctf": _ctf, "combat": _combat_rows, "wow_ui": {"player_visible": _player_frame.is_visible_in_tree(), "target_visible": _enemy_frame.is_visible_in_tree(), "hp": _player_frame._hp.value, "mana": _player_frame._mana.value, "minimap_visible": _minimap.is_visible_in_tree(), "cast_visible": _cast_bar.is_visible_in_tree(), "gcd": _gcd_bar.value, "cooldown4": _cooldown_labels[3].text, "chat_focus": _chat_input.has_focus(), "chat_text": _chat_view.text, "action_count": _actions.size(), "enabled_slots": _enabled_action_slots(), "spellbook_visible": _spellbook.is_visible_in_tree(), "spellbook_rows": _spellbook.row_count(), "player_auras": _player_frame._auras.visible_count, "target_auras": _enemy_frame._auras.visible_count, "layout_clear": _layout_clear()}, "result_visible": _result.is_visible_in_tree(), "result_text": _result.text, "drive_remaining": _test_remaining, "drive_end_seq": _test_end_seq, "actors": actors, "last_pick": _last_pick, "looking": _look, "viewport": [get_viewport().get_visible_rect().size.x, get_viewport().get_visible_rect().size.y]})
 
 func _test_command(args: Array) -> void:

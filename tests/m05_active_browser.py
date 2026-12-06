@@ -64,7 +64,10 @@ def main():
         before_channel=m03.arena(a)["tick"]
         m04.cast(a,7)
         m03.wait(a,"(s.cast_seen?.['5143'] ?? -1)>arg",before_channel)
+        m03.wait(a,"(s.projectile_seen?.['7268'] ?? -1)>arg",before_channel)
+        m03.wait(b,"(s.projectile_seen?.['7268'] ?? -1)>arg",before_channel)
         m03.wait(b,"s.combat.m05test_b.hp<197")
+        print("M05_PROJECTILE_WEB_PASS",flush=True)
         ready(a,"m05test_a")
         m02.command(a,"action",value=7268,expected="INVALID_ACTION")
         print("M05_ACTIVE_CHANNEL_WEB_PASS",flush=True)
