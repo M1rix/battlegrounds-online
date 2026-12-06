@@ -61,6 +61,7 @@ func load_pinned(base_mana: int) -> Error:
 			"cost":Stats.mana_cost(base_mana,int(row["cost"]),int(row["pct"])),"effects":effects,
 			"duration":Rules.ticks(int(row["duration"][0])),"school":int(row["school"]),"dispel":int(row["dispel"]),
 			"speed":float(row["speed"]),"self":id==7300,"friendly":id==1459,"interrupt_flags":int(row["interrupt"]),
+			"stack_diff_casters":(int(row["attributes"][3]) & 0x80)!=0,
 			"damage_pushback":(int(row["attributes"][7]) & 0x40)==0 and (int(row["attributes"][3]) & 0x02000000)==0,
 			"initial_aggro":(int(row["attributes"][1]) & 0x400)==0 and (int(row["attributes"][3]) & 0x20000)==0,
 			"max_level":int(row["max_level"]),"direct_coefficient":direct,"periodic_coefficient":periodic,

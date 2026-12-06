@@ -26,17 +26,30 @@ func apply(source: String, spell_id: int, spell: Dictionary, tick: int, rng: Ran
 		effects.append(instance)
 	if effects.is_empty():
 		return false
-	# Same-caster ranks cannot coexist (Aura::CanStackWith). Different-caster
-	# Fireball DoTs remain independent. General exclusive-group rules still open.
+	# Restricted same-rank-chain default from Aura::CanStackWith:
+	# same caster refresh/replacement; different-caster periodic auras
+	# coexist, nonperiodic same-chain effects do not unless attr3 permits.
+	# No claim about arbitrary SQL exclusive groups or item auras.
 	var chain: int = int(spell.get("rank_chain",spell_id))
+	var periodic: bool = _has_periodic_damage(effects)
 	for key: Variant in instances.keys():
 		var existing: Dictionary = instances[key]
-		if (str(existing["source"])==source or spell_id==1459) and int(existing.get("rank_chain",existing["spell"]))==chain:
-			instances.erase(key)
+		if int(existing.get("rank_chain",existing["spell"]))!=chain:
+			continue
+		if str(existing["source"])!=source and spell_id!=1459:
+			if bool(spell.get("stack_diff_casters",false)) or (periodic and _has_periodic_damage(existing["effects"])):
+				continue
+		instances.erase(key)
 	instances["%d:%s" % [spell_id,source]]={"spell":spell_id,"rank_chain":chain,"source":source,"end":tick+int(spell["duration"]),
 		"dispel":int(spell["dispel"]),"positive":bool(spell["self"]) or bool(spell.get("friendly",false)),"effects":effects,
 		"proc_rule":spell.get("proc_rule",{}).duplicate(true)}
 	return true
+
+static func _has_periodic_damage(effects: Array) -> bool:
+	for effect: Dictionary in effects:
+		if int(effect["kind"])==3:
+			return true
+	return false
 
 func modifiers(tick: int) -> Dictionary:
 	var result: Dictionary = {"armor":0,"movement_pct":0,"melee_haste_pct":0,"healing_pct":0,"intellect":0}

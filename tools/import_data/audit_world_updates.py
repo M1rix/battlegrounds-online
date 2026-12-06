@@ -52,10 +52,13 @@ def inspect(entry):
 # All currently audited executable/candidate/trigger/racial IDs, including
 # rank roots (negative spell_proc/script keys) and level-blocked candidates.
 SCOPE = {116,118,122,133,143,168,205,475,587,1459,2136,2139,5143,
-         5504,5505,6136,7268,7300,7744,20577,20579,20597,20598,20599,
+         5227,5504,5505,6136,7268,7300,7744,20577,20579,20597,20598,20599,
          20864,30449,42292,58985,59752,72752,72757}
 MUTATION = re.compile(r"(?im)^\s*(?:DELETE\s+FROM|INSERT\s+INTO|UPDATE)\s+`(spell_\w+)`[^;]*;",re.I)
 REPLAY_TABLES = {"spell_script_names", "spell_proc", "spell_linked_spell"}
+PROC_FIELDS = ("SpellId","SchoolMask","SpellFamilyName","SpellFamilyMask0","SpellFamilyMask1",
+               "SpellFamilyMask2","ProcFlags","SpellTypeMask","SpellPhaseMask","HitMask",
+               "AttributesMask","DisableEffectsMask","ProcsPerMinute","Chance","Cooldown","Charges")
 
 def scoped_linked_rows(path):
     cols, selected, current = [], [], False
@@ -88,10 +91,10 @@ def replay_scope(files, base_rows):
     db=sqlite3.connect(":memory:")
     try:
         db.execute("CREATE TABLE spell_script_names(spell_id INTEGER, ScriptName TEXT)")
-        db.execute("CREATE TABLE spell_proc(SpellId INTEGER, SpellTypeMask INTEGER)")
+        db.execute("CREATE TABLE spell_proc("+",".join(name+(" REAL" if name in ("Chance","ProcsPerMinute") else " INTEGER") for name in PROC_FIELDS)+")")
         db.execute("CREATE TABLE spell_linked_spell(spell_trigger INTEGER, spell_effect INTEGER, type INTEGER)")
         fields={"spell_script_names":("spell_id","ScriptName"),
-                "spell_proc":("SpellId","SpellTypeMask"),
+                "spell_proc":PROC_FIELDS,
                 "spell_linked_spell":("spell_trigger","spell_effect","type")}
         for table, names in fields.items():
             db.executemany("INSERT INTO "+table+" VALUES ("+",".join("?" for _ in names)+")",
