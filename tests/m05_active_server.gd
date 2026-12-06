@@ -1,6 +1,7 @@
 extends SceneTree
 ## Explicit native loopback test server. Not a normal launcher option.
 const Registry = preload("res://tests/support/M05ActiveRegistry.gd")
+const HealthSchedule = preload("res://server/combat/SourceHealthSchedule.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -8,6 +9,11 @@ func _initialize() -> void:
 func _run() -> void:
 	if OS.has_feature("web") or OS.get_environment("M05_ACTIVE_TEST")!="1":
 		printerr("M05_ACTIVE_TEST_EXPLICIT_OPT_IN_REQUIRED")
+		quit(1)
+		return
+	var health: HealthSchedule = HealthSchedule.new()
+	if health.load_pinned(0)!=OK:
+		printerr("M05_ACTIVE_TEST_HEALTH_DATA_INVALID: run setup-data.bat")
 		quit(1)
 		return
 	var registry: Registry = Registry.new()

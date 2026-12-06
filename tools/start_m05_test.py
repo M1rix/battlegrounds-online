@@ -1,5 +1,6 @@
 """Explicit local M05 test server, never a production combat switch."""
 import argparse
+import hashlib
 import os
 import shutil
 import subprocess
@@ -18,6 +19,9 @@ def main():
         if not version.startswith("4.3.stable"):
             raise ValueError("Use pinned Godot 4.3-stable.")
         require_catalog(ROOT)
+        health=ROOT/"data/generated/server/health_coefficients.json"
+        if not health.is_file() or hashlib.sha256(health.read_bytes()).hexdigest()!="6a35c99dc71aec0cee00a6358555edbb96e0dc48b035d5bdcae16275f2af51c6":
+            raise ValueError("M05 health coefficients missing or invalid. Run setup-data.bat.")
         env={**os.environ,**configuration(),"M05_ACTIVE_TEST":"1"}
         subprocess.run(COMPOSE+["up","-d","--build","--wait"],cwd=ROOT,env=env,check=True)
         print("M05 TEST ONLY: stop any existing lobby; use two m05test_ accounts, 1v1 CTF.",flush=True)

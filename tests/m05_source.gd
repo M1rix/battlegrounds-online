@@ -4,6 +4,7 @@ const Auras = preload("res://server/combat/SourceAuraState.gd")
 const Book = preload("res://server/match/SpellBook.gd")
 const CombatCore = preload("res://server/combat/CombatEngine.gd")
 const ControlState = preload("res://server/combat/CrowdControlState.gd")
+const SourceMana = preload("res://server/combat/SourceManaSchedule.gd")
 var checks: int = 0
 var failures: int = 0
 
