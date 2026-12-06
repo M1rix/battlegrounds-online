@@ -35,8 +35,8 @@ def read_ratio(raw, count, index, expected):
         raise DataError("GT nonfinite")
     return value
 
-def fetch_one(name,root):
-    count,index,expected=TABLES[name]
+def fetch_one(name,root,tables=TABLES):
+    count,index,expected=tables[name]
     path=root/(name+".dbc")
     if path.exists() and blob_sha(path.read_bytes())==expected:
         raw=path.read_bytes()

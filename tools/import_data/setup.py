@@ -26,6 +26,7 @@ def main():
         run("tools.import_data.verify", "--root", "data/generated")
         run("tools.import_data.combat_audit", "--out", "data/generated/server/combat.json")
         run("tools.import_data.combat_coefficients", "--out", "data/generated/server/combat_coefficients.json")
+        run("tools.import_data.health_coefficients", "--out", "data/generated/server/health_coefficients.json")
         run("tools.import_data.acquisition_audit", "--out", "data/generated/server/acquisition.json")
         run("tools.import_data.extension_audit", "--out", "data/generated/server/spell_extension.json")
         run("tools.import_data.trigger_audit", "--out", "data/generated/server/spell_triggers.json")

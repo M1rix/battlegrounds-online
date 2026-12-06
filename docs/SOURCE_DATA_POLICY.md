@@ -43,3 +43,6 @@ Arcane Intellect projection uses verified GT coefficients and source SetMaxPower
 
 ## SoT 0.1.37 — restricted closed modifier context
 An isolated naked, untalented level-10 Mage preview may derive modifier inputs only after verifying explicit empty equipment/talents/external auras and the supported racial starter passives; missing or unsupported scope fails closed. This does not authorize normal lobby combat, general gear/talent modifiers, trainer grants or a full combat unlock.
+
+## SoT 0.1.42 — health coefficients
+Independent pinned server-only health_coefficients.json (SHA 6a35c99dc71aec0cee00a6358555edbb96e0dc48b035d5bdcae16275f2af51c6) is required for closed naked active preview; no zero fallback. Ordinary HP regen only in audited standing/out-of-combat scope; 2s tick and 5s symmetric PvP references follow pinned Player and CombatManager code. Do not extrapolate to gear/food/talent modifiers or unlock default runtime.

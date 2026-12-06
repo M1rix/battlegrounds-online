@@ -48,6 +48,7 @@ func load_pinned() -> Error:
 		"mana_pct":int(parent["pct"]),"range_yards":float(parent["range"][2]),
 		"fixed_cost":int(parent["cost"]),"gcd_ms":int(parent["gcd"]),
 		"cooldown_ms":maxi(int(parent["cooldown"]),int(parent["category_cooldown"])),
+		"initial_aggro":(int(parent["attributes"][1]) & 0x400)==0 and (int(parent["attributes"][3]) & 0x20000)==0,
 		"min_range_yards":float(parent["range"][0]),"movement_interrupt":(int(parent["interrupt"]) & 1)!=0}
 	# DefenseType parent=NONE, child=MAGIC independently verified in DBC
 	# field 213 (M05_CHANNEL_HIT_SOURCE); TDB custom attr 4096 = negative
@@ -63,6 +64,7 @@ func load_pinned() -> Error:
 	_child=child.duplicate(true)
 	_child_spell={"school":int(child["school"]),"max_level":int(child["max_level"]),
 		"direct_coefficient":float(effect["coefficient"]),"direct_can_crit":true,"direct_binary":false,
+		"initial_aggro":(int(child["attributes"][1]) & 0x400)==0 and (int(child["attributes"][3]) & 0x20000)==0,
 		"damage_pushback":(int(child["attributes"][7]) & 0x40)==0 and (int(child["attributes"][3]) & 0x02000000)==0}
 	return OK
 

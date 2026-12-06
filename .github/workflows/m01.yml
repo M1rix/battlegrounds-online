@@ -22,6 +22,7 @@ jobs:
           python -m tools.import_data.pipeline --dbc data/raw/dbc --world data/raw/world/selected.json --out build/repeat
           python -m tools.import_data.combat_audit --out build/repeat/server/combat.json
           python -m tools.import_data.combat_coefficients --out build/repeat/server/combat_coefficients.json
+          python -m tools.import_data.health_coefficients --out build/repeat/server/health_coefficients.json
           python -m tools.import_data.acquisition_audit --out build/repeat/server/acquisition.json
           python -m tools.import_data.extension_audit --out build/repeat/server/spell_extension.json
           python -m tools.import_data.trigger_audit --out build/repeat/server/spell_triggers.json
@@ -84,6 +85,9 @@ jobs:
           $gt = (Get-FileHash "data/generated/server/combat_coefficients.json" -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($gt -ne "9ea7a60c961ac434fc2b0364d471a51f81f94f277fab7b5f2cac166283e5b4b8") { throw "GT coefficients hash mismatch" }
           Write-Output "M05_WINDOWS_GT_SHA_PASS $gt"
+          $health = (Get-FileHash "data/generated/server/health_coefficients.json" -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($health -ne "6a35c99dc71aec0cee00a6358555edbb96e0dc48b035d5bdcae16275f2af51c6") { throw "Health GT hash mismatch" }
+          Write-Output "M05_WINDOWS_HEALTH_GT_SHA_PASS $health"
           $acq = (Get-FileHash "data/generated/server/acquisition.json" -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($acq -ne "cd96d2b94784cc07aff322cbc89c163d906d3f752fe0843f235641693b583270") { throw "Acquisition catalog hash mismatch" }
           Write-Output "M05_WINDOWS_ACQUISITION_SHA $acq"

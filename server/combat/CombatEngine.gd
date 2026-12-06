@@ -14,6 +14,10 @@ const SourceControl = preload("res://server/combat/CrowdControlState.gd")
 const NakedContext = preload("res://server/combat/NakedMageContext.gd")
 const Racial = preload("res://server/combat/RacialControl.gd")
 var _mana_schedule: SourceMana
+const HealthSchedule = preload("res://server/combat/SourceHealthSchedule.gd")
+const PvpRefs = preload("res://server/combat/PvpCombatReferences.gd")
+var _health_schedule: HealthSchedule
+var _combat_refs: PvpRefs
 const RESPAWN_TICKS: int = 300
 var players: Dictionary
 var units: Dictionary = {}
@@ -74,17 +78,25 @@ func configure_naked_preview(snapshots: Dictionary,tick: int,rolls: Callable = C
 	if book.ruleset!="SOURCE_PREVIEW":
 		return false
 	var context: Dictionary = NakedContext.build(players,snapshots)
-	if context.is_empty() or not executor.configure_character_preview(players,context.get("damage",{}),snapshots,rolls) or not configure_racial_preview_regeneration(context.get("regen",{}),tick):
+	var health: HealthSchedule=HealthSchedule.new()
+	if context.is_empty() or health.load_pinned(tick)!=OK or not executor.configure_character_preview(players,context.get("damage",{}),snapshots,rolls) or not configure_racial_preview_regeneration(context.get("regen",{}),tick):
 		enabled=false
 		return false
+	_health_schedule=health
+	_combat_refs=PvpRefs.new()
+	executor.combat_refs=_combat_refs
 	return true
 
 func synchronize() -> void:
 	for key: Variant in units.keys():
 		if not players.has(key):
+			if _combat_refs!=null:
+				_combat_refs.remove(str(key))
 			units.erase(key)
 
 func on_peer_disconnected(key: String) -> void:
+	if _combat_refs!=null:
+		_combat_refs.remove(key)
 	if players.has(key):
 		Cast.cancel(players[key])
 		executor.cancel_channel(players[key])
@@ -154,6 +166,8 @@ func _damage(key: String, amount: int, source: String, tick: int,spell_id: int =
 			executor.apply_cast_damage(p,key,spell_id,tick)
 			channel_events.append_array(executor.channel_damage(players,key,spell_id,tick))
 		return
+	if _combat_refs!=null:
+		_combat_refs.remove(key)
 	p["deaths"] = int(p["deaths"]) + 1
 	p["respawn"] = tick + RESPAWN_TICKS
 	unit.clear_effects()
@@ -175,6 +189,8 @@ func step(tick: int) -> void:
 		return
 	if book.ruleset=="SOURCE_PREVIEW" and _mana_schedule!=null:
 		_mana_schedule.advance(players,tick)
+	if _health_schedule!=null:
+		_health_schedule.advance(players,_combat_refs,tick)
 	var keys: Array = units.keys()
 	keys.sort()
 	for key: Variant in keys:
@@ -189,7 +205,7 @@ func step(tick: int) -> void:
 			var cc: SourceControl = p["source_control"]
 			# Player::RegenerateAll / RegenerateHealth: 2s health tick, max HP / 3 while polymorphed.
 			# Restricted test clock anchored to match start; no ordinary HP regen assumed.
-			if book.ruleset=="SOURCE_PREVIEW" and executor.has_resolved_context() and tick>0 and tick % 60==0 and int(p.get("last_poly_heal_tick",-1))!=tick:
+			if _health_schedule==null and book.ruleset=="SOURCE_PREVIEW" and executor.has_resolved_context() and tick>0 and tick % 60==0 and int(p.get("last_poly_heal_tick",-1))!=tick:
 				p["last_poly_heal_tick"]=tick
 				cc.advance(SourceMana.tick_ms(tick))
 				if cc.disoriented() and unit.online():
@@ -222,6 +238,8 @@ func step(tick: int) -> void:
 
 func finish() -> void:
 	enabled = false
+	if _combat_refs!=null:
+		_combat_refs.clear()
 	executor.impacts.clear()
 	channel_events.clear()
 	for unit: Variant in units.values():

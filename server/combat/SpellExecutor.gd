@@ -20,6 +20,8 @@ const SourceResolution = preload("res://server/combat/SourceResolution.gd")
 var _resolution: SourceResolution
 var _test_rolls: Callable
 var last_resolution: Dictionary = {}
+const PvpRefs = preload("res://server/combat/PvpCombatReferences.gd")
+var combat_refs: PvpRefs
 var _verified_child_spell: Dictionary = {}
 const Acquisition = preload("res://server/combat/AcquisitionCatalog.gd")
 const Learned = preload("res://server/combat/LearnedSpellState.gd")
@@ -73,6 +75,12 @@ func configure_character_preview(players: Dictionary,inputs: Dictionary,snapshot
 
 func has_resolved_context() -> bool:
 	return book.ruleset=="SOURCE_PREVIEW" and _resolution!=null
+
+# Spell.cpp:7637 launch (even miss, except evade), 2587 impact
+# (actual hit only), SpellInfo::HasInitialAggro. DOT ticks use a separate path.
+func _engage(players: Dictionary,source: String,target: String,spell: Dictionary,tick: int) -> void:
+	if combat_refs!=null and Target.enemy(players,source,target) and spell.has("initial_aggro"):
+		combat_refs.engage(source,target,SourceMana.tick_ms(tick),bool(spell["initial_aggro"]))
 
 func _rolls() -> Dictionary:
 	if _test_rolls.is_valid():
@@ -146,6 +154,8 @@ func preview_channel_action(players: Dictionary,key: String,tick: int,parent_hit
 		p["last_mana_use_tick"]=tick
 	Cooldowns.start(p,spell,tick)
 	Cooldowns.commit(p,5143,spell,tick)
+	if parent_hit:
+		_engage(players,key,target,channel.definition(),tick)
 	p["last_event"]="CHANNEL_STARTED" if parent_hit else "MISS"
 	return "OK"
 
@@ -272,6 +282,7 @@ func _launch_missile(players: Dictionary,source: String,channel: Channel,event: 
 	# A late simulation step does not backdate a projectile using current positions.
 	impacts.append({"source":source,"target":target,"id":7268,"due":tick+delay,"resolved":result,"raw":raw,
 		"source_deaths":int(players[source]["deaths"]),"target_deaths":int(players[target]["deaths"])})
+	_engage(players,source,target,spell,tick)
 	players[source]["last_event"]="SPELL_LAUNCHED"
 
 func _apply_missile(players: Dictionary,impact: Dictionary,tick: int) -> void:
@@ -286,6 +297,7 @@ func _apply_missile(players: Dictionary,impact: Dictionary,tick: int) -> void:
 	last_resolution.merge({"spell":7268,"source":source,"target":target,"raw":int(impact["raw"]),"tick":tick})
 	players[source]["last_event"]="HIT_7268" if result.get("status")=="HIT" else str(result["status"])
 	if result.get("status")=="HIT":
+		_engage(players,source,target,_verified_child_spell,tick)
 		damage.call(target,int(result["damage"]),source,tick,7268,0x00020000)
 
 func channel_damage(players: Dictionary,key: String,source_spell: int,tick: int) -> Array[Dictionary]:
@@ -390,6 +402,7 @@ func execute(players: Dictionary, key: String, target: String, spell_id: int, ti
 				impact["source_deaths"]=int(p["deaths"])
 				impact["target_deaths"]=int(players[target]["deaths"])
 			impacts.append(impact)
+			_engage(players,key,target,spell,tick)
 			p["last_event"]="SPELL_LAUNCHED"
 		else:
 			_apply_source(players,key,target,spell_id,tick)
@@ -447,6 +460,7 @@ func _apply_source(players: Dictionary,source: String,target: String,spell_id: i
 				if result.get("status")!="HIT":
 					players[source]["last_event"]=str(result["status"])
 					return
+				_engage(players,source,target,spell,tick)
 				damage.call(target,int(result["damage"]),source,tick,spell_id,0x00020000)
 			else:
 				damage.call(target,raw,source,tick)
@@ -499,6 +513,7 @@ func _apply_cc(players: Dictionary,source: String,target: String,spell_id: int,t
 	last_resolution=result.duplicate(true)
 	last_resolution.merge({"spell":spell_id,"source":source,"target":target,"raw":raw,"tick":tick})
 	players[source]["last_event"]=str(result["status"])
+	_engage(players,source,target,spell,tick)
 	if result["status"]!="HIT":
 		return
 	if spell_id==122:
