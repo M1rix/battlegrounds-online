@@ -2,6 +2,8 @@ extends RefCounted
 ## Pure read/expiry/stand operations, independent of catalog and schedulers.
 static func stand(p: Dictionary) -> void:
 	# Unit::SetStandState removes NOT_SEATED auras, not cooldown history.
+	if p.get("source_inventory_pending",{}).get("kind")=="consume":
+		p["source_inventory_pending"]["cancelled"]=true
 	p.erase("source_consumption")
 	p.erase("source_seated")
 

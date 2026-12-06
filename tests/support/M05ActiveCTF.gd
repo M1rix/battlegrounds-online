@@ -27,6 +27,8 @@ func configure_test(accounts: Dictionary) -> bool:
 		if not Context.STARTERS.has(race):
 			return _reject_context("TEST_RACE_UNSUPPORTED")
 		if not persisted_only:
+			copied[key].erase("inventory_revision")
+			copied[key].erase("inventory_bag")
 			var known: Array=p.get("known_ids",[]).duplicate()
 			known.sort()
 			var expected: Array=Context.STARTERS[race].duplicate()

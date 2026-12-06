@@ -20,6 +20,8 @@ func online() -> bool:
 func clear_effects() -> void:
 	state["cast"] = {}
 	state.erase("source_cannibalize")
+	if state.get("source_inventory_pending",{}).get("kind")=="consume":
+		state["source_inventory_pending"]["cancelled"]=true
 	state.erase("source_consumption")
 	state.erase("source_seated")
 	state.erase("source_moving")

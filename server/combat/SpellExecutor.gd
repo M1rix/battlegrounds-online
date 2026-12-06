@@ -98,6 +98,33 @@ func configure_utility_preview() -> bool:
 	_cannibalize=model
 	return true
 
+# Durable inventory uses a projected operation, not a provisional grant.
+# Only a matching committed adapter response may install the new bag.
+func initialize_persisted_backpack(p: Dictionary,bag: Array,revision: int) -> bool:
+	if _backpack==null or not _backpack.valid(bag) or revision<0:
+		return false
+	p["source_backpack"]=bag.duplicate(true)
+	p["source_inventory_revision"]=revision
+	return true
+
+func complete_inventory(p: Dictionary,bag: Array,revision: int,quantity: int,tick: int) -> bool:
+	var pending: Dictionary=p.get("source_inventory_pending",{})
+	if pending.is_empty() or _backpack==null or not _backpack.valid(bag) or bag!=pending["bag"] or revision!=int(pending["revision"])+1 or quantity!=int(pending["quantity"]):
+		return false
+	p["source_backpack"]=bag.duplicate(true)
+	p["source_inventory_revision"]=revision
+	p.erase("source_inventory_pending")
+	if pending["kind"]=="consume":
+		p["source_item_cooldowns"]=pending["cooldowns"]
+		if not bool(pending.get("cancelled",false)) and int(p["hp"])>0 and int(p["peer"])!=0:
+			p["source_consumption"]=pending["auras"]
+			p["source_seated"]=true
+			ConsumptionState.advance(p,tick)
+		p["last_event"]="CONSUMED_%d" % int(pending["source_id"])
+	else:
+		p["last_event"]="CONJURED_%d" % int(pending["item_id"])
+	return true
+
 func initialize_backpack(p: Dictionary) -> void:
 	if _backpack!=null and not p.has("source_backpack"):
 		p["source_backpack"]=_backpack.new_bag()
@@ -117,9 +144,20 @@ func preview_consume_action(players: Dictionary,key: String,id: int,tick: int) -
 		return "CASTING"
 	var cc: SourceControl=p["source_control"]
 	cc.advance(SourceMana.tick_ms(tick))
-	var result: String=_consumption.consume(p,id,tick,10,combat_refs.in_combat(key,SourceMana.tick_ms(tick)),bool(p.get("source_moving",false)),cc.disoriented())
+	if p.has("source_inventory_pending"):
+		return "INVENTORY_PENDING"
+	var durable: bool=p.has("source_inventory_revision")
+	var draft: Dictionary=p
+	if durable:
+		draft={"hp":p["hp"],"peer":p["peer"],"source_backpack":p["source_backpack"].duplicate(true),
+			"source_consumption":p.get("source_consumption",{}).duplicate(true),"source_item_cooldowns":p.get("source_item_cooldowns",{}).duplicate(true)}
+	var result: String=_consumption.consume(draft,id,tick,10,combat_refs.in_combat(key,SourceMana.tick_ms(tick)),bool(p.get("source_moving",false)),cc.disoriented())
 	if result=="OK":
-		p["last_event"]="CONSUMED_%d" % id
+		if durable:
+			p["source_inventory_pending"]={"kind":"consume","source_id":id,"revision":p["source_inventory_revision"],
+				"bag":draft["source_backpack"],"quantity":1,"auras":draft["source_consumption"],"cooldowns":draft["source_item_cooldowns"]}
+		else:
+			p["last_event"]="CONSUMED_%d" % id
 	return result
 
 func conjure_view(key: String) -> Array[Dictionary]:
@@ -152,6 +190,8 @@ func preview_conjure_action(players: Dictionary,key: String,id: int,tick: int) -
 	var d: Dictionary=_backpack.spells[id]
 	if int(p["mana"])<int(d["cost"]):
 		return "NO_MANA"
+	if p.has("source_inventory_pending"):
+		return "INVENTORY_PENDING"
 	if not _backpack.valid(p.get("source_backpack",[])):
 		return "UNVERIFIED_CONTEXT"
 	interrupt_utility(p,0x4)
@@ -171,8 +211,14 @@ func _finish_conjure(players: Dictionary,key: String,target: String,id: int,tick
 	if int(d["cost"])>0:
 		p["last_mana_use_tick"]=tick
 	Cooldowns.commit(p,id,d,tick)
-	var created: int=_backpack.store_conjured(p["source_backpack"],id)
-	p["last_event"]="CONJURED_%d" % int(d["item"]) if created>0 else "INVENTORY_FULL"
+	var durable: bool=p.has("source_inventory_revision")
+	var bag: Array=p["source_backpack"].duplicate(true) if durable else p["source_backpack"]
+	var created: int=_backpack.store_conjured(bag,id)
+	if durable and created>0:
+		p["source_inventory_pending"]={"kind":"conjure","source_id":id,"item_id":int(d["item"]),"revision":p["source_inventory_revision"],"bag":bag,"quantity":created}
+		p["last_event"]="INVENTORY_PENDING"
+	else:
+		p["last_event"]="CONJURED_%d" % int(d["item"]) if created>0 else "INVENTORY_FULL"
 
 func utility_definition() -> Dictionary:
 	return _cannibalize.definition.duplicate(true) if _cannibalize!=null else {}

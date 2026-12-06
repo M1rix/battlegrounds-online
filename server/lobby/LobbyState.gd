@@ -114,6 +114,8 @@ func apply(key: String, seq: int, op: String, room_id: String, team: int, value:
 		return "INVALID_INPUT"
 	if bool(entry.get("training_pending",false)):
 		return "TRAINING_PENDING"
+	if bool(entry.get("inventory_pending",false)) and op in ["train","create","join","leave","ready","start","conjure","consume"]:
+		return "INVENTORY_PENDING"
 	match op:
 		"train":
 			return "OK" if str(entry["room"]).is_empty() else "ALREADY_IN_ROOM"
@@ -235,7 +237,7 @@ func can_start(key: String) -> String:
 	var h: int = 0
 	for member: Variant in room["members"]:
 		var p: Dictionary = accounts[member]
-		if int(p["peer"]) == 0 or not bool(p["ready"]):
+		if int(p["peer"]) == 0 or not bool(p["ready"]) or bool(p.get("inventory_pending",false)):
 			return "NOT_READY"
 		a += 1 if _team(p) == 1 else 0
 		h += 1 if _team(p) == 2 else 0

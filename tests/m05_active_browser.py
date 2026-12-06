@@ -265,6 +265,21 @@ def main():
         m04.cast(a,3)
         aura(a,"m05test_a",168)
         print("M05_PERSISTED_ONLY_WEB_PASS",flush=True)
+        if expected_b==4:
+            # Close and reopen a match. Only committed persisted counts may survive.
+            m02.command(a,"leave")
+            m02.wait(a,"s.snapshot.match===''",None)
+            m02.command(b,"leave")
+            m02.wait(b,"s.snapshot.match===''",None)
+            m02.command(a,"create",team=1,value=1,message="CTF")
+            m02.wait(b,"s.snapshot.rooms.length===1")
+            room=m02.state(b)["snapshot"]["rooms"][0]["id"]
+            m02.command(b,"join",room=room,team=2)
+            m02.command(a,"ready",value=1)
+            m02.command(b,"ready",value=1)
+            m02.command(a,"start")
+            m03.wait(b,"s.ctf && s.ctf.test_persisted && s.combat.m05test_b.backpack.some(x=>x.id===5349 && x.count===9) && s.combat.m05test_b.backpack.some(x=>x.id===5350 && x.count===13)")
+            print("M05_INVENTORY_PERSISTED_WEB_PASS",flush=True)
         ca.close();cb.close();browser.close()
     assert not m02.errors,m02.errors
     print("M05_ACTIVE_WEB_E2E_PASS",flush=True)

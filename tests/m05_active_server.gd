@@ -34,4 +34,6 @@ func _run() -> void:
 		return
 	var host: Node = session.get("_host")
 	host.set("_matches",registry)
+	if OS.get_environment("M05_PERSISTED_TEST")=="1":
+		host.call("enable_inventory_acceptance")
 	print("M05_ACTIVE_TEST_SERVER_READY")

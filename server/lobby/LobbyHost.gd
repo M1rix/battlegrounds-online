@@ -12,6 +12,13 @@ var _expected_content: String = ""
 var _pending: Dictionary = {}
 var _training: Dictionary = {}
 var _crypto: Crypto = Crypto.new()
+const InventoryWire=preload("res://server/persistence/InventoryWire.gd")
+# Enabled only by the explicit persisted-source acceptance harness for now.
+var _inventory_enabled: bool=false
+var _inventory_sessions: Dictionary={}
+
+func enable_inventory_acceptance() -> void:
+	_inventory_enabled=true
 
 func configure(content: String, fixture: bool) -> Error:
 	_expected_content = content
@@ -47,6 +54,8 @@ func peer_left(peer: int) -> void:
 
 func _process(_delta: float) -> void:
 	var now: int = Time.get_ticks_msec()
+	if _inventory_enabled:
+		_inventory_poll(now)
 	var old_count: int = _state.accounts.size()
 	for peer: int in _state.expire(now):
 		LobbySession.kick(peer)
@@ -79,7 +88,11 @@ func authenticate(peer: int, protocol: int, content: String, mode: String, usern
 		if result["code"] != "OK":
 			_reject(peer, str(result["code"]))
 			return
-		_accept(peer, str(result["id"]), new_token)
+		var key: String=str(result["id"])
+		if _inventory_enabled and not _state.accounts[key].has("inventory_revision"):
+			_inventory_invalidate(key,"PERSISTENCE_UNAVAILABLE")
+			return
+		_accept(peer,key,new_token)
 		return
 	if mode not in ["register", "login"] or username.length() > 24 or password.to_utf8_buffer().size() > 128 or race not in [1, 5] or not token.is_empty():
 		_reject(peer, "INVALID_AUTH")
@@ -138,12 +151,19 @@ func _auth_finished(result: int, status: int, _headers: PackedStringArray, body:
 			return
 		normalized.append(int(raw))
 	profile["known_ids"]=normalized
+	var key: String=str(profile["id"])
+	if _inventory_enabled and _inventory_sessions.has(key) and (not _state.accounts.has(key) or not bool(_inventory_sessions[key].get("ready",false)) or bool(_state.accounts[key].get("inventory_pending",false))):
+		_reject(peer,"INVENTORY_BUSY")
+		return
 	var token: String = _token()
 	var code: String = _state.attach(profile, peer, token, Time.get_ticks_msec())
 	if code != "OK":
 		_reject(peer, code)
 		return
-	_accept(peer, str(profile["id"]), token)
+	if _inventory_enabled and not _state.accounts[key].has("inventory_revision"):
+		_inventory_open(key)
+	else:
+		_accept(peer,key,token)
 
 func _reject(peer: int, code: String) -> void:
 	LobbySession.send_auth(peer, code, "", {})
@@ -159,8 +179,19 @@ func command(peer: int, seq: int, op: String, room: String, team: int, value: in
 		# Fail closed rather than amplify unauthenticated command spam.
 		LobbySession.kick(peer)
 		return
+	if _inventory_enabled and not _state.accounts[key].has("inventory_revision"):
+		LobbySession.kick(peer)
+		return
 	var now: int = Time.get_ticks_msec()
 	if op == "logout":
+		if bool(_state.accounts[key].get("inventory_pending",false)):
+			# Consume this sequence just as ordinary rejected commands do.
+			if seq==int(_state.accounts[key]["last_seq"])+1:
+				_state.accounts[key]["last_seq"]=seq
+				LobbySession.send_result(peer,seq,"INVENTORY_PENDING")
+			else:
+				LobbySession.send_result(peer,seq,"INVALID_SEQUENCE")
+			return
 		if seq != int(_state.accounts[key]["last_seq"]) + 1:
 			LobbySession.send_result(peer, seq, "INVALID_SEQUENCE")
 			return
@@ -189,6 +220,8 @@ func command(peer: int, seq: int, op: String, room: String, team: int, value: in
 				code=arena.conjure(key,value)
 			elif op == "consume":
 				code=arena.consume(key,value)
+				if code=="OK" and _inventory_enabled:
+					_inventory_flush(arena)
 			else:
 				code = arena.interact(key)
 	LobbySession.send_result(peer, seq, code)
@@ -263,7 +296,7 @@ func _broadcast() -> void:
 	for key: Variant in _state.accounts:
 		var entry: Dictionary = _state.accounts[key]
 		var peer: int = int(entry["peer"])
-		if peer != 0:
+		if peer != 0 and (not _inventory_enabled or entry.has("inventory_revision")):
 			LobbySession.send_snapshot(peer, _view(str(key)))
 
 func input_frame(peer: int, match_id: String, seq: int, x: float, z: float, yaw: float) -> void:
@@ -286,6 +319,8 @@ func _physics_process(_delta: float) -> void:
 	for room_id: Variant in _matches.matches:
 		var arena: Arena = _matches.matches[room_id]
 		arena.step()
+		if _inventory_enabled:
+			_inventory_flush(arena)
 		if arena.should_close():
 			closed.append(str(room_id))
 			continue
@@ -304,3 +339,119 @@ func _view(key: String) -> Dictionary:
 	var result: Dictionary = _state.view(key)
 	result["source_spellbook"] = _matches.book.catalog_view()
 	return result
+
+# Private adapter connection. One in-flight request per account. A failed or
+# ambiguous mutation invalidates the cached profile instead of guessing.
+func _inventory_request(key: String,body: Dictionary,callback: Callable) -> void:
+	var session: Dictionary=_inventory_sessions[key]
+	session["busy"]=true
+	var request: HTTPRequest=HTTPRequest.new()
+	request.timeout=8.0
+	request.body_size_limit=8192
+	add_child(request)
+	body["account_id"]=key
+	body["session_id"]=session["id"]
+	var headers: PackedStringArray=PackedStringArray(["Content-Type: application/json","X-Adapter-Token: "+_adapter_token])
+	request.request_completed.connect(_inventory_reply.bind(key,request,callback),CONNECT_ONE_SHOT)
+	if request.request("http://127.0.0.1:9082/inventory",headers,HTTPClient.METHOD_POST,JSON.stringify(body))!=OK:
+		request.queue_free()
+		session["busy"]=false
+		callback.call({})
+
+func _inventory_reply(result: int,status: int,_headers: PackedStringArray,body: PackedByteArray,key: String,request: HTTPRequest,callback: Callable) -> void:
+	request.queue_free()
+	if not _inventory_sessions.has(key):
+		return
+	var session: Dictionary=_inventory_sessions[key]
+	session["busy"]=false
+	session["last_touch"]=Time.get_ticks_msec()
+	var parsed: Variant=JSON.parse_string(body.get_string_from_utf8()) if result==HTTPRequest.RESULT_SUCCESS and status==200 else null
+	callback.call(parsed if parsed is Dictionary else {})
+
+func _inventory_open(key: String) -> void:
+	_inventory_sessions[key]={"id":_crypto.generate_random_bytes(16).hex_encode(),"ready":false,"busy":false,"last_touch":Time.get_ticks_msec()}
+	_inventory_request(key,{"op":"open"},_inventory_opened.bind(key))
+
+func _inventory_opened(reply: Dictionary,key: String) -> void:
+	var snapshot: Dictionary=InventoryWire.snapshot(reply)
+	if snapshot.is_empty():
+		_inventory_sessions.erase(key)
+		_inventory_invalidate(key,str(reply.get("code","PERSISTENCE_UNAVAILABLE")))
+		return
+	_inventory_sessions[key]["ready"]=true
+	if not _state.accounts.has(key):
+		return # poll closes orphan lease
+	var entry: Dictionary=_state.accounts[key]
+	entry["inventory_bag"]=snapshot["bag"]
+	entry["inventory_revision"]=snapshot["revision"]
+	if int(entry["peer"])!=0:
+		_accept(int(entry["peer"]),key,str(entry["token"]))
+
+func _inventory_invalidate(key: String,code: String) -> void:
+	if not _state.accounts.has(key):
+		return
+	var peer: int=int(_state.accounts[key]["peer"])
+	var was_ready: bool=_state.accounts[key].has("inventory_revision")
+	_state.logout(key)
+	if peer!=0:
+		if not was_ready:
+			_reject(peer,code)
+		else:
+			LobbySession.kick(peer)
+	_broadcast()
+
+func _inventory_poll(now: int) -> void:
+	for raw_key: Variant in _inventory_sessions.keys():
+		var key: String=str(raw_key)
+		var session: Dictionary=_inventory_sessions[key]
+		if bool(session["busy"]):
+			continue
+		if not _state.accounts.has(key):
+			_inventory_request(key,{"op":"close"},_inventory_closed.bind(key))
+		elif bool(session["ready"]) and now-int(session["last_touch"])>=15000 and not bool(_state.accounts[key].get("inventory_pending",false)):
+			_inventory_request(key,{"op":"touch"},_inventory_touched.bind(key))
+
+func _inventory_closed(_reply: Dictionary,key: String) -> void:
+	_inventory_sessions.erase(key)
+
+func _inventory_touched(reply: Dictionary,key: String) -> void:
+	if reply.get("code")!="OK" or not _state.accounts.has(key):
+		_inventory_invalidate(key,"PERSISTENCE_UNAVAILABLE")
+		return
+	if InventoryWire.revision(reply)!=int(_state.accounts[key]["inventory_revision"]):
+		_inventory_invalidate(key,"STALE_REVISION")
+
+func _inventory_flush(arena: Arena) -> void:
+	for raw_key: Variant in arena.players.keys():
+		var key: String=str(raw_key)
+		var pending: Dictionary=arena.players[key].get("source_inventory_pending",{})
+		if pending.is_empty() or bool(pending.get("submitted",false)):
+			continue
+		if not _state.accounts.has(key) or not _inventory_sessions.has(key):
+			continue
+		var entry: Dictionary=_state.accounts[key]
+		entry["inventory_pending"]=true
+		var session: Dictionary=_inventory_sessions[key]
+		if bool(session["busy"]):
+			continue
+		if not bool(session["ready"]) or int(entry.get("inventory_revision",-1))!=int(pending["revision"]):
+			# Defer destructive synchronization until after match iteration.
+			call_deferred("_inventory_invalidate",key,"STALE_REVISION")
+			continue
+		pending["submitted"]=true
+		var body: Dictionary={"op":"mutate","operation_id":_crypto.generate_random_bytes(16).hex_encode(),
+			"revision":pending["revision"],"kind":pending["kind"],"source_id":pending["source_id"]}
+		_inventory_request(key,body,_inventory_mutated.bind(key,arena,pending.duplicate(true)))
+
+func _inventory_mutated(reply: Dictionary,key: String,arena: Arena,expected: Dictionary) -> void:
+	if not _state.accounts.has(key):
+		return
+	var snapshot: Dictionary=InventoryWire.snapshot(reply)
+	var valid: bool=not snapshot.is_empty() and reply.get("outcome")=="OK" and InventoryWire.revision(reply,"result_revision")==int(expected["revision"])+1 and int(snapshot.get("revision",-1))==int(expected["revision"])+1 and snapshot.get("bag") == expected["bag"] and InventoryWire.revision(reply,"quantity")==int(expected["quantity"])
+	if not valid or not arena.has_method("commit_inventory") or not bool(arena.call("commit_inventory",key,snapshot.get("bag",[]),int(snapshot.get("revision",-1)),int(expected["quantity"]))):
+		call_deferred("_inventory_invalidate",key,"PERSISTENCE_UNAVAILABLE")
+		return
+	var entry: Dictionary=_state.accounts[key]
+	entry["inventory_bag"]=snapshot["bag"]
+	entry["inventory_revision"]=snapshot["revision"]
+	entry.erase("inventory_pending")

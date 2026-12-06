@@ -61,6 +61,9 @@ func configure_profiles(accounts: Dictionary,cannibalize_slot: bool=false) -> bo
 	_slots=next_slots
 	for key: Variant in players:
 		combat.executor.initialize_backpack(players[key])
+		if accounts[key].has("inventory_revision"):
+			if not accounts[key].get("inventory_bag") is Array or not combat.executor.initialize_persisted_backpack(players[key],accounts[key]["inventory_bag"],int(accounts[key]["inventory_revision"])):
+				return _reject_context("SOURCE_INVENTORY_INVALID")
 	combat.enabled=true
 	_configured=true
 	activation_error=""
@@ -105,6 +108,11 @@ func consume(key: String,item_id: int) -> String:
 	if phase!="ACTIVE" or not combat.enabled:
 		return "MATCH_FINISHED"
 	return combat.executor.preview_consume_action(players,key,item_id,tick)
+
+func commit_inventory(key: String,bag: Array,revision: int,quantity: int) -> bool:
+	if not players.has(key):
+		return true # DB commit survives the removed match participant.
+	return combat.executor.complete_inventory(players[key],bag,revision,quantity,tick)
 
 func step() -> void:
 	for p: Dictionary in players.values():

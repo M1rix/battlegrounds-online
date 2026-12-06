@@ -112,6 +112,8 @@ func on_peer_disconnected(key: String) -> void:
 	if _combat_refs!=null:
 		_combat_refs.remove(key)
 	if players.has(key):
+		if players[key].get("source_inventory_pending",{}).get("kind")=="consume":
+			players[key]["source_inventory_pending"]["cancelled"]=true
 		Cast.cancel(players[key])
 		executor.cancel_channel(players[key])
 	executor.cancel_channels_targeting(players,key)
