@@ -554,6 +554,30 @@ func _initialize() -> void:
 	launch_core.step(52)
 	check(launch_core.executor.last_resolution.get("status")=="HIT" and not launch_core.executor.last_resolution.get("critical",true) and launch_players["b"]["hp"]<197,"ordinary projectile launch hit and crit preserved")
 	check(locked.preview_racial_action("a",59752,1)=="SOURCE_NOT_VERIFIED","locked racial rejected")
+	# A closed scope can derive modifiers from source absence instead of
+	# trusting external zero-filled inputs. All starter passives mandatory.
+	var naked_players: Dictionary = {"a":{"position":Vector2(0,0),"peer":2,"team":1,"target":"b","received":0,"queue":[]},
+		"b":{"position":Vector2(0,3),"peer":3,"team":2,"target":"a","received":0,"queue":[]}}
+	var naked_core: CombatCore = CombatCore.new(naked_players,rank_book,[])
+	var naked_owned: Dictionary = {"a":{"race":1,"class_id":8,"level":10,"known_ids":[133,168,20597,20598,20599,20864,58985,59752],"base_skills":{},"equipment":[],"talents":[],"external_auras":[]},
+		"b":{"race":5,"class_id":8,"level":10,"known_ids":[133,168,5227,7744,20577,20579],"base_skills":{},"equipment":[],"talents":[],"external_auras":[]}}
+	check(naked_core.configure_naked_preview(naked_owned,0,func() -> Dictionary: return {"hit":400,"crit":0.9,"resist":0.5}),"closed source modifier context")
+	check(naked_core.action("a",1,1)=="NOT_LEARNED","closed scope does not grant trainer candidate")
+	check(naked_core.action("a",2,1)=="OK","persisted starter cast")
+	naked_core.step(91)
+	naked_core.step(98)
+	check(naked_players["b"]["hp"]<197,"closed scope actual hit")
+	var context_model = preload("res://server/combat/NakedMageContext.gd")
+	var invalid_scope: Dictionary = naked_owned.duplicate(true)
+	invalid_scope["a"]["equipment"]=[35]
+	check(context_model.build(naked_players,invalid_scope).is_empty(),"unverified equipment rejected")
+	invalid_scope=naked_owned.duplicate(true)
+	invalid_scope["a"]["known_ids"].erase(20598)
+	check(context_model.build(naked_players,invalid_scope).is_empty(),"missing racial passive rejected")
+	invalid_scope=naked_owned.duplicate(true)
+	invalid_scope["b"].erase("external_auras")
+	check(context_model.build(naked_players,invalid_scope).is_empty(),"missing explicit scope rejected")
+	check(not locked.configure_naked_preview(naked_owned,0),"locked context rejected")
 	print("M05_SOURCE_RUNTIME_CHECKS ",checks," failures=",failures)
 	if failures==0:
 		print("M05_SOURCE_RUNTIME_PASS")

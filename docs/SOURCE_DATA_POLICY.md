@@ -40,3 +40,6 @@ Source-only acquisition.json and spell_extension.json are generated in ignored s
 
 ## SoT 0.1.23 — dynamic stats and dependency packs
 Arcane Intellect projection uses verified GT coefficients and source SetMaxPower semantics in explicit preview only. Unknown stat handlers remain disabled. Generated server-only spell_triggers.json pins parent/payload and shared cooldown helpers; helper IDs must never be granted or cast as normal learned spells. No live channel/racial active execution or new unlock.
+
+## SoT 0.1.37 — restricted closed modifier context
+An isolated naked, untalented level-10 Mage preview may derive modifier inputs only after verifying explicit empty equipment/talents/external auras and the supported racial starter passives; missing or unsupported scope fails closed. This does not authorize normal lobby combat, general gear/talent modifiers, trainer grants or a full combat unlock.

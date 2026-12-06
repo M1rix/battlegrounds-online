@@ -11,6 +11,7 @@ const Damage = preload("res://server/combat/DamageResolver.gd")
 const SourceAura = preload("res://server/combat/SourceAuraState.gd")
 const SourceMana = preload("res://server/combat/SourceManaSchedule.gd")
 const SourceControl = preload("res://server/combat/CrowdControlState.gd")
+const NakedContext = preload("res://server/combat/NakedMageContext.gd")
 const Racial = preload("res://server/combat/RacialControl.gd")
 var _mana_schedule: SourceMana
 const RESPAWN_TICKS: int = 300
@@ -65,6 +66,17 @@ func configure_racial_preview_regeneration(inputs: Dictionary,tick: int) -> bool
 	if not schedule.configure(players,profiles,inputs,tick):
 		return false
 	_mana_schedule=schedule
+	return true
+
+# Isolated explicit composition; normal SOURCE_LOCKED cannot select it.
+# Failed configuration disables the preview rather than allowing raw damage.
+func configure_naked_preview(snapshots: Dictionary,tick: int,rolls: Callable = Callable()) -> bool:
+	if book.ruleset!="SOURCE_PREVIEW":
+		return false
+	var context: Dictionary = NakedContext.build(players,snapshots)
+	if context.is_empty() or not executor.configure_character_preview(players,context.get("damage",{}),snapshots,rolls) or not configure_racial_preview_regeneration(context.get("regen",{}),tick):
+		enabled=false
+		return false
 	return true
 
 func synchronize() -> void:
