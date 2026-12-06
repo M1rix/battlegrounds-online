@@ -492,9 +492,9 @@ func _receive(snapshot: Dictionary) -> void:
 				for pending: Dictionary in _prediction.pending:
 					pending["axis"] = Vector2.ZERO
 				_was_alive = alive
-			_motion_scale = 0.0 if not alive or _ctf.get("phase", "ACTIVE") != "ACTIVE" else (0.6 if _last_tick < int(row.get("slow", 0)) else 1.0)
+			_motion_scale = 0.0 if not alive or _ctf.get("phase", "ACTIVE") != "ACTIVE" else clampf(float(row.get("motion_scale",1.0)),0.0,1.0)
 			var first: bool = not _prediction.initialized
-			_prediction.reconcile(pos, angle, int(snapshot["ack"]))
+			_prediction.reconcile(pos, angle, int(snapshot["ack"]),_motion_scale)
 			if first:
 				_yaw = angle
 	for id: Variant in _heroes.keys():
@@ -515,8 +515,8 @@ func _physics_process(_delta: float) -> void:
 		_pick(_pick_screen)
 	if not _prediction.initialized:
 		return
-	var axis: Vector2 = _axis() if _motion_scale > 0.0 else Vector2.ZERO
-	var frame: Dictionary = _prediction.issue(axis.limit_length(1.0) * _motion_scale, _yaw)
+	var axis: Vector2 = _axis().limit_length(1.0)
+	var frame: Dictionary = _prediction.issue(axis,_yaw,_motion_scale)
 	if not frame.is_empty():
 		LobbySession.submit_input(_match_id, int(frame["seq"]), axis, _yaw)
 		if _test_remaining > 0:

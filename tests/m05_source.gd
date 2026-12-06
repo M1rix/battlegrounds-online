@@ -85,6 +85,7 @@ func _initialize() -> void:
 	check(core.action("a",3,1)=="OK" and players["a"]["armor"]==72 and players["a"]["mana"]==409,"Armor spell self")
 	check(core.validated_melee_event("b","a",8,1,2),"validated proc boundary")
 	check(is_equal_approx(core.movement(players["b"],Vector2(1,0),3).length(),0.7),"Chilled movement")
+	check(is_equal_approx(core.motion_scale(players["b"],3),0.7),"Chilled authoritative prediction scale")
 	check(core.action("a",1,46)=="OK","Frostbolt cast")
 	core.step(91)
 	check(players["b"]["hp"]==197 and players["a"]["mana"]==398,"projectile delay and mana")
@@ -186,6 +187,7 @@ func _initialize() -> void:
 	check(root_core.executor.configure_resolved_preview(root_players,dot_mods,func() -> Dictionary: return {"hit":400,"crit":0.9,"resist":0.5}),"root context")
 	check(root_core.apply_validated_root("a","b",1)==8000,"validated root full")
 	check(root_core.movement(root_players["b"],Vector2(1,0),2)==Vector2.ZERO,"root blocks authoritative movement")
+	check(root_core.motion_scale(root_players["b"],2)==0.0,"root prediction scale zero")
 	var views: Array[Dictionary] = root_core.aura_view("b",2)
 	check(views.size()==1 and views[0]["id"]==122 and not views[0]["positive"],"root DTO source metadata")
 	check(root_core.action("a",4,2)=="OK","resolved hit against rooted target")
@@ -193,6 +195,7 @@ func _initialize() -> void:
 	check(root_core.apply_validated_root("a","b",3)==4000,"root DR half after break")
 	root_core.step(123)
 	check(not root_players["b"]["source_control"].rooted() and root_core.aura_view("b",123).is_empty(),"root expires and DTO clears")
+	check(root_core.motion_scale(root_players["b"],123)==1.0,"root expiry restores prediction scale")
 	check(locked.apply_validated_root("a","b",1)==0,"real lock rejects root seam")
 	# Separate CC casting harness, never selected by LobbyHost.
 	var cc_book: Book = Book.new()

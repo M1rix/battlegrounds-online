@@ -155,6 +155,7 @@ func snapshot(key: String) -> Dictionary:
 					break
 			row["auras"]=combat.aura_view(actor_key,tick)
 		if row["id"] == result["self"]:
+			row["motion_scale"]=combat.motion_scale(p,tick) if phase=="ACTIVE" else 0.0
 			var cooldowns: Dictionary = {}
 			for slot: Variant in Book.SLOT_IDS:
 				cooldowns[str(slot)] = int(p["cooldowns"].get(Book.SLOT_IDS[slot], 0))

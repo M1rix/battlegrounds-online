@@ -10,18 +10,21 @@ var initialized: bool = false
 var corrections: int = 0
 var max_error: float = 0.0
 
-func issue(axis: Vector2, angle: float) -> Dictionary:
-	if not initialized or pending.size() >= MAX_PENDING or not Rules.valid_input(axis, angle):
+# Keep raw input for server and replay; scale is only a prediction hint.
+func issue(axis: Vector2, angle: float,scale: float = 1.0) -> Dictionary:
+	if not initialized or pending.size() >= MAX_PENDING or not Rules.valid_input(axis, angle) or not is_finite(scale) or scale<0.0 or scale>1.0:
 		return {}
 	sequence += 1
 	var frame: Dictionary = {"seq": sequence, "axis": axis, "yaw": angle}
 	pending.append(frame)
-	position = Rules.step(position, axis, angle)
+	position = Rules.step(position, axis.limit_length(1.0)*scale, angle)
 	yaw = angle
 	return frame
 
-func reconcile(authoritative: Vector2, angle: float, ack: int) -> void:
-	if ack < acknowledged or ack > sequence:
+# Replay outstanding raw intents using the latest authoritative modifier.
+# Exact historic modifier changes still converge on subsequent ACKs.
+func reconcile(authoritative: Vector2, angle: float, ack: int,scale: float = 1.0) -> void:
+	if ack < acknowledged or ack > sequence or not is_finite(scale) or scale<0.0 or scale>1.0:
 		return
 	var before: Vector2 = position
 	var was_initialized: bool = initialized
@@ -32,7 +35,7 @@ func reconcile(authoritative: Vector2, angle: float, ack: int) -> void:
 	position = authoritative
 	yaw = angle
 	for frame: Dictionary in pending:
-		position = Rules.step(position, frame["axis"], float(frame["yaw"]))
+		position = Rules.step(position, (frame["axis"] as Vector2).limit_length(1.0)*scale, float(frame["yaw"]))
 		yaw = float(frame["yaw"])
 	if was_initialized:
 		var error: float = before.distance_to(position)

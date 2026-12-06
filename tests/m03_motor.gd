@@ -45,6 +45,15 @@ func _initialize() -> void:
 	_check(pred.corrections == 1, "correction")
 	pred.reconcile(Vector2(0.2, 8), 0, 0)
 	_check(is_equal_approx(pred.position.x, 0.31336), "stale ack")
+	var controlled: Prediction = Prediction.new()
+	controlled.reconcile(start,0,0)
+	var raw: Dictionary=controlled.issue(Vector2(1,0),0,0.6)
+	_check(raw["axis"]==Vector2(1,0) and is_equal_approx(controlled.position.x,0.128016),"raw intent and predicted slow")
+	controlled.reconcile(start,0,0,0.0)
+	_check(controlled.position==start and controlled.pending.size()==1,"root replays outstanding input without movement")
+	controlled.reconcile(start,0,0,1.0)
+	_check(is_equal_approx(controlled.position.x,0.21336),"control removal replays raw input")
+	_check(controlled.issue(Vector2(1,0),0,NAN).is_empty(),"invalid local prediction scale")
 	var accounts: Dictionary = {"a": {"peer": 2,"profile":{"username":"alice","race_id":1},"room":"one"},
 		"b":{"peer":3,"profile":{"username":"bob","race_id":5},"room":"one"},
 		"c":{"peer":4,"profile":{"username":"carol","race_id":1},"room":"two"}}

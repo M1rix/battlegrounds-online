@@ -102,23 +102,32 @@ func on_peer_disconnected(key: String) -> void:
 		executor.cancel_channel(players[key])
 	executor.cancel_channels_targeting(players,key)
 
+# Shared authoritative projection for motor and own-client prediction.
+# Read-only: control expiry is advanced by the combat/movement tick.
+func motion_scale(p: Dictionary,tick: int) -> float:
+	if not enabled or int(p["hp"])<=0:
+		return 0.0
+	if source_preview:
+		var cc: SourceControl = p["source_control"]
+		if cc.rooted() or cc.disoriented():
+			return 0.0
+		var aura: SourceAura = p["source_auras"]
+		return clampf(1.0+float(aura.modifiers(tick)["movement_pct"])/100.0,0.0,1.0)
+	return Auras.movement_scale(p,tick)
+
 func movement(p: Dictionary, axis: Vector2, tick: int) -> Vector2:
-	if not enabled or int(p["hp"]) <= 0:
-		return Vector2.ZERO
 	if source_preview:
 		var cc: SourceControl = p["source_control"]
 		cc.advance(SourceMana.tick_ms(tick))
-		if cc.rooted() or cc.disoriented():
-			return Vector2.ZERO
+	var scale: float = motion_scale(p,tick)
+	if scale<=0.0:
+		return Vector2.ZERO
 	if not axis.is_zero_approx():
 		executor.channel_movement(p)
 		if source_preview and not p["cast"].is_empty():
 			p["gcd"] = tick
 		Cast.cancel(p)
-	if source_preview:
-		var aura: SourceAura = p["source_auras"]
-		return axis.limit_length(1.0) * (1.0+float(aura.modifiers(tick)["movement_pct"])/100.0)
-	return axis.limit_length(1.0) * Auras.movement_scale(p,tick)
+	return axis.limit_length(1.0)*scale
 
 func action(key: String, slot: int, tick: int) -> String:
 	if not enabled:

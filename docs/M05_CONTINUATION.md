@@ -185,3 +185,6 @@ Imported two additional original DBC positional tables gtOCTRegenHP and gtRegenH
 
 ## v0.1.43 — health preview preflight
 Added missing SourceMana alias in new test and explicit pinned health pack preflight in both the Windows active launcher and native test server, so stale local setup fails with an actionable message rather than silently entering a locked match. CI pending.
+
+## v0.1.44 — source-controlled movement prediction
+Audit found client used the old synthetic slow field (hard-coded 0.6) even in source preview, while real auras and CC changed authoritative speed separately. CombatEngine now projects the same validated motion scale for the server motor and own CTF snapshot; client predicts/replays raw input with latest authoritative scale, never supplies scale to server. Root/Polymorph stop voluntary prediction, racial/expiry restores it; no extra speed on client; existing fixture slow remains unchanged. New M03 replay tests, source aura/root tests and active WASM Polymorph/racial scale checks. Historic pending modifier transitions remain reconciled on later ACKs; no Polymorph wander/transform, combat reach, speed-increase aura or full movement fidelity claim. Prior 990e67c all three CI workflows completed success. New CI pending. SOURCE_LOCKED unchanged.
