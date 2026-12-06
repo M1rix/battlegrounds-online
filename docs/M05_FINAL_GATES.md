@@ -1,16 +1,40 @@
-# M05 completion gate — SoT 0.1.56
+# M05 final acceptance — SoT 0.1.60
 
-Status IN_PROGRESS; normal CTF SOURCE_LOCKED. No public release.
+**IN_PROGRESS. No production combat activation.** This is the current gate, not a rewrite of historical evidence.
+
 ## Confirmed evidence
-- v0.1.54 commit 371f577: Foundation, data, native Windows and full WASM multiplayer PASS. Run 47637149478: M05_ACTIVE_RECONNECT_WEB_PASS, M05_PAID_RANK_WEB_PASS, M05_PERSISTED_ONLY_WEB_PASS, M05_ACTIVE_WEB_E2E_PASS. 514 native checks.
-- v0.1.55 c6061c0: full isolated MySQL 8 replay run 47638254821 SUCCESS. All 62 verified SQL files executed; 128 spell IDs via rank/learn/required/linked closure, 25 tables compared, unchanged. No spell_dbc overrides or spell_required/spell_learn_spell/area/target/pet/loot rows in projection. Nine group stack rules and thirteen linked rows in expanded projection still require applicability audit. No full TrinityCore process boot.
-- v0.1.55 data run 47638254935 PASS, 334 source, 43 registry. UI test 17/17 logic passed but dummy renderer emitted null mesh error; workflow correctly failed. v0.1.56 fixes headless adapter without filtering errors. Real browser rendering still needs proof.
-- v0.1.56 integrates explicit effective spell resilience bonus percentage, crit chance subtraction at launch and sequential critical/all damage reduction at impact/periodic tick (Unit.h 1002-1012; Unit.cpp 11983,12181; SpellAuraEffects.cpp 5156-5176). No raw item rating conversion, equipment or talent support; validated naked profile supplies zero. Golden cases and explicit input rejection. CI pending.
+| Evidence | Result |
+|---|---|
+| v0.1.54 371f577, run 47637149478 | Full prior multiplayer PASS incl reconnect, paid rank and persisted-only combat |
+| v0.1.56 d83e3fe, runs 47638640411, 47638640381, 47638640554, 47638640486 | All four workflows PASS; real two-WASM projectile rendering, PostgreSQL training and persisted-only/reconnect PASS |
+| v0.1.56 native | 334 source + 43 registry + 23 channel + 48 combat + 60 formula + 17 UI = 525 checks |
+| v0.1.58 986a62f, run 47639497628 | M05_CLOSED_DBC_SCOPE_PASS 26; M05_CLOSED_SQL_SCOPE_PASS; M05_MYSQL_EFFECTIVE_SCOPE_PASS 62 128 25 |
+| v0.1.59 e7d1bd4, run 47639650913 | Data PASS; M05_ACTIVE_REGISTRY_CHECKS 49 failures=0; shared persisted server composition |
+| v0.1.59 e7d1bd4, run 47639650991 | MySQL replay and closed SQL scope PASS |
 
-## Remaining acceptance gates (do not silently waive)
-1. Audit actual applicable SQL linked/group/script rules against the supported executable spell set; reject unsupported dependencies.
-2. Source modifiers: reflect/absorb not available within current naked Mage 10 spells; demonstrate closed-scope absence, not a fake general resolver. Full gear/talent modifiers and ratings require M06 inputs.
-3. Final active WASM suite, source-derived visual projection, native owner acceptance; exact out-of-scope abilities/level restrictions documented. No fabricated skills or stats.
-4. Normal runtime composition must only use verified ownership, never transient training; release policy requires explicit safe configuration and all required acceptance gates. No bypass.
-5. Food/water creation/consumption depends on transactional inventory; real trainer price requires NPC/reputation/currency policy. No invented rewards or free grant. Pending scope/economy decision not resolved by this commit.
-6. M07 geometry, legal assets, animation and full WSG behavior remain their own gates.
+## Source applicability (closed scope)
+- Full TDB335.21081 imported into disposable MySQL 8 and all 62 verified updates executed without filtering or ignoring errors. Before/after 25 effective tables unchanged over 128 linked/rank/required/learn spell IDs; no full TrinityCore process boot claimed.
+- Verified actual group rules: 1059/6136 exclusive same effect, 1072/1459 through group1083 exclusive highest, 1097/122 exclusive. No distinct reachable rank chains intersect applicable groups.
+- Direct linked removal -5143/-36032 type0 does not change this context: Arcane Blast stack aura is unavailable. Arcane Missiles T10 script requires aura70752/effect70753, neither available. Source reference SpellAuras.cpp:1338, spell_mage.cpp:111ff.
+- Closed DBC signature check rejects unknown reachable effects/triggers, reflection/absorption/mana-shield/rating auras. Physical-only Frost Armor school verified. Effective resilience bonus formula implemented, naked value zero from the validated context, not an invented generic fallback.
+- The nine trained spells and two starter Mage spells, racial actives/passives and internal payloads/helpers are restricted to Human/Undead Mage level10, naked standing, no spent talents or external auras. Higher-level Remove Curse18, Counterspell24, Spellsteal70 blocked.
+- SourceCTFSession owns trusted persisted profile mapping, highest known rank, closed context and actions. Test subclass alone duplicates and transiently grants spells through TrainerPlan. Normal MatchRegistry still loads SOURCE_LOCKED. No public purchase endpoint or test switch in the real registry.
+
+## One-command local automated acceptance
+From Windows CMD at repo root:
+```cmd
+git pull origin master
+setup-data.bat
+verify-m05.bat
+```
+Uses pinned Godot 4.3-stable, runs editor import and ten native suites, fails on missing exact PASS marker, nonzero exit or SCRIPT ERROR/Parse Error/ERROR. Does not require Docker or write account data. This also runs on Windows data CI with real generated packs. New CI pending. It does not substitute for real multiplayer or manual acceptance.
+
+## Remaining gates
+- Expanded direct-combat browser suite (Frostbolt/Fireball visible flight and aura, movement cast cancellation, Fire Blast cooldown, Frost Nova root) and same-commit full workflows must pass.
+- Owner previously reported active combat worked, but no current manual evidence for projectile visuals or Cannibalize. Record targeted Windows 2-client visual/utility checks on accepted SHA.
+- Actual creation/consumption of Conjure Food/Water 587/5504/5505 requires inventory semantics. Real training interaction, NPC reputation discount, currency denomination/rewards need an approved source-based economy model. Internal trainer purchase transaction passed; do not claim public purchase flow. No free grants or fabricated currency.
+- Generic absorb/reflect/gear/rating/other classes outside verified scope remain unimplemented; no implicit scope expansion or waiver. Geometry, final animation/asset rights, full WSG behavior and load are separate later milestones.
+- Normal runtime may not be unlocked before required combat/scope acceptance; no test bypass. M06 is not started.
+
+## Targeted owner acceptance after green CI
+Stop existing lobby, then `start-m05-test.bat`. Use the previous m05test_a/m05test_b accounts, native clients and 1v1 CTF. Check both see Frostbolt, Fireball and Arcane Missiles travel; confirm target HP changes only on server resolution; confirm Polymorph transform and cast-bar pushback, no SCRIPT ERROR. Repeat using `start-m05-test.bat --cannibalize`: Undead slot9 requires nearby dead enemy, heals at 2-second intervals, movement cancels, cooldown remains after death. No new test accounts or passwords required. Record PASS/FAIL and commit SHA. Do not interpret these restricted test matches as public production combat.

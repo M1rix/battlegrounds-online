@@ -106,3 +106,15 @@ jobs:
             if ($actual -ne $expected[$kind]) { throw "Catalog hash mismatch: $kind $actual" }
             Write-Output "M01_WINDOWS_HASH_PASS $kind $actual"
           }
+      - name: Download pinned Windows engine for real-source acceptance
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force .tools | Out-Null
+          Invoke-WebRequest -Uri 'https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_win64.exe.zip' -OutFile .tools/godot-win.zip
+          Expand-Archive -Path .tools/godot-win.zip -DestinationPath .tools -Force
+          $exe = (Get-ChildItem .tools -Recurse -Filter '*_console.exe' | Select-Object -First 1).FullName
+          if (-not $exe) { throw 'Godot console executable missing' }
+          "GODOT=$exe" >> $env:GITHUB_ENV
+      - name: Windows native full M05 source acceptance
+        shell: cmd
+        run: call verify-m05.bat

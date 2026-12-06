@@ -46,3 +46,7 @@ An isolated naked, untalented level-10 Mage preview may derive modifier inputs o
 
 ## SoT 0.1.42 — health coefficients
 Independent pinned server-only health_coefficients.json (SHA 6a35c99dc71aec0cee00a6358555edbb96e0dc48b035d5bdcae16275f2af51c6) is required for closed naked active preview; no zero fallback. Ordinary HP regen only in audited standing/out-of-combat scope; 2s tick and 5s symmetric PvP references follow pinned Player and CombatManager code. Do not extrapolate to gear/food/talent modifiers or unlock default runtime.
+
+
+## SoT 0.1.60 — effective-world and scoped modifier evidence
+Full MySQL 8 replay of 62 pinned updates PASS; effective projection unchanged across 128 connected spell IDs and 25 tables. Closed-source effect/trigger signatures and direct SQL linked/group/script applicability checked for 26 reachable naked Mage-10 IDs. This supersedes earlier open replay status for this projection only. No unsupported reflect/absorb/rating aura is reachable in that scope; general modifiers still require verified gear/talent context. Shared persisted server composition is separate from isolated transient training. v0.1.56 active WASM visual/reconnect/paid rank proof confirmed; final acceptance and normal SOURCE_LOCKED unchanged. See M05_FINAL_GATES.md.
