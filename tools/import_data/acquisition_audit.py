@@ -12,6 +12,7 @@ from urllib.request import urlopen
 from .schema import DBC_REPO, DBC_COMMIT, TDB_SQL, CLASS_ID, RACE_IDS
 from .fetch_world import SQL_SHA
 from .combat_coefficients import blob_sha
+from .pipeline import canonical
 from .wdbc import WDBC, DataError
 from .world_rows import CREATE, COLUMN, INSERT, rows
 
@@ -71,7 +72,7 @@ def trainer_rows(sql, trainer_ids):
         raise DataError("Unverified trainer SQL")
     return selected
 
-def audit(root, world_path, sql):
+def audit(root, world_path, sql, out=None):
     world = json.loads(world_path.read_text(encoding="utf-8"))
     if world.get("sql_sha256") != SQL_SHA or world.get("updates_applied") is not False:
         raise DataError("Unexpected selected world source")
@@ -80,6 +81,7 @@ def audit(root, world_path, sql):
     abilities = WDBC.load(root / "SkillLineAbility.dbc", 14)
     spells = WDBC.load(root / "Spell.dbc", 234)
     rc = fetch_rc(root)
+    race_rows = {}
     for race in RACE_IDS:
         initial = {}
         for row in tables["playercreateinfo_skills"]:
@@ -109,6 +111,7 @@ def audit(root, world_path, sql):
         racial = sorted((x for x in candidates if x["skill"] == RACIAL_SKILLS[race]), key=lambda x:x["id"])
         if not racial or not {133,168}.issubset({x["id"] for x in candidates if x["acquire_method"] == 2}):
             raise DataError("Missing source starting/racial evidence")
+        race_rows[str(race)] = {"starting_candidates": sorted(candidates, key=lambda x:(x["id"],x["ability_row"])), "racial_candidates": racial}
         print("M05_RACIAL_CANDIDATES",race,json.dumps(racial,sort_keys=True),flush=True)
         print("M05_STARTING_CANDIDATE_IDS",race,sorted({x["id"] for x in candidates}),flush=True)
     trainer_ids = {row["Id"] for row in tables["trainer"]}
@@ -117,19 +120,30 @@ def audit(root, world_path, sql):
     if not {116,2136,118,122}.issubset(by_id) or {475,2139,30449} & by_id:
         raise DataError("Unexpected level-10 trainer candidate set")
     print("M05_TRAINER_CANDIDATE_IDS",sorted(by_id),flush=True)
+    trainer_catalog = []
     for spell_id in sorted(by_id):
         spell = spells.require(spell_id)
         requirements = [row for row in eligible if row["SpellId"] == spell_id]
+        trainer_catalog.append({"id":spell_id,"name":spell.s(136),"required_level":spell.u(39),"requirements":requirements})
         print("M05_TRAINER_CANDIDATE",spell_id,spell.s(136),spell.u(39),json.dumps(requirements,sort_keys=True),flush=True)
     print("M05_ACQUISITION_AUDIT_PASS",len(by_id),flush=True)
+    if out is not None:
+        data=canonical({"schema":1,"dbc_commit":DBC_COMMIT,"sql_sha256":SQL_SHA,"class_id":CLASS_ID,"level":LEVEL,
+                        "updates_applied":False,"race_rows":race_rows,"trainer_candidates":trainer_catalog})
+        out.parent.mkdir(parents=True,exist_ok=True)
+        temp=out.with_suffix(".tmp")
+        temp.write_bytes(data)
+        temp.replace(out)
+        print("M05_ACQUISITION_SHA",hashlib.sha256(data).hexdigest(),flush=True)
 
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--dbc", type=Path, default=Path("data/raw/dbc"))
     p.add_argument("--world", type=Path, default=Path("data/raw/world/selected.json"))
     p.add_argument("--sql", type=Path, default=Path("data/raw/world") / TDB_SQL)
+    p.add_argument('--out',type=Path)
     args = p.parse_args()
-    audit(args.dbc,args.world,args.sql)
+    audit(args.dbc,args.world,args.sql,args.out)
 
 if __name__ == "__main__":
     main()

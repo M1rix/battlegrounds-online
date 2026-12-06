@@ -22,6 +22,7 @@ jobs:
           python -m tools.import_data.pipeline --dbc data/raw/dbc --world data/raw/world/selected.json --out build/repeat
           python -m tools.import_data.combat_audit --out build/repeat/server/combat.json
           python -m tools.import_data.combat_coefficients --out build/repeat/server/combat_coefficients.json
+          python -m tools.import_data.acquisition_audit --out build/repeat/server/acquisition.json
           diff -r data/generated build/repeat
           python -m tools.import_data.verify --root data/generated
           echo M01_DETERMINISTIC_PASS
@@ -29,7 +30,6 @@ jobs:
         run: |
           python -m tools.import_data.sql_source
           python -m tools.import_data.audit_world_updates
-          python -m tools.import_data.acquisition_audit
       - name: Godot reads the real normalized catalog
         run: |
           bash tools/install_godot.sh
@@ -76,6 +76,8 @@ jobs:
           $gt = (Get-FileHash "data/generated/server/combat_coefficients.json" -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($gt -ne "9ea7a60c961ac434fc2b0364d471a51f81f94f277fab7b5f2cac166283e5b4b8") { throw "GT coefficients hash mismatch" }
           Write-Output "M05_WINDOWS_GT_SHA_PASS $gt"
+          $acq = (Get-FileHash "data/generated/server/acquisition.json" -Algorithm SHA256).Hash.ToLowerInvariant()
+          Write-Output "M05_WINDOWS_ACQUISITION_SHA $acq"
           foreach ($kind in $expected.Keys) {
             $actual = (Get-FileHash "data/generated/$kind/catalog.json" -Algorithm SHA256).Hash.ToLowerInvariant()
             if ($actual -ne $expected[$kind]) { throw "Catalog hash mismatch: $kind $actual" }
