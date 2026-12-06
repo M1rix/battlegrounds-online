@@ -113,6 +113,21 @@ func _initialize() -> void:
 	check(cast_row["cast_start"]==361 and cast_row["cast_end"]>451,"cast DTO preserves start across pushback")
 	OS.set_environment("M05_CANNIBALIZE_TEST","0")
 	OS.set_environment("M05_PERSISTED_TEST","0")
+	# Exercise the actual shared server composition independently of the
+	# test wrapper, without environment opt-ins or special account names.
+	var source_class=preload("res://server/match/SourceCTFSession.gd")
+	accounts["a"]["profile"]["username"]="ordinary_a"
+	accounts["b"]["profile"]["username"]="ordinary_b"
+	var source=source_class.new("source-candidate",["a","b"],accounts,registry.book)
+	check(not source.combat.enabled and source.action("a",3)=="MATCH_FINISHED","unconfigured source match cannot act")
+	check(source.configure_profiles(accounts),"persisted server composition without test prefix")
+	check(source.snapshot("a")["players"][0]["action_slots"].size()==3 and source.action("a",7)=="NOT_LEARNED","server composition never grants test spells")
+	check(not source.snapshot("a")["ctf"].has("test_training"),"no test marker in shared composition")
+	check(not source.configure_profiles(accounts),"one-shot profile composition")
+	var modified: Dictionary=accounts.duplicate(true)
+	modified["a"]["profile"]["equipment"]=[35]
+	var rejected=source_class.new("source-rejected",["a","b"],modified,registry.book)
+	check(not rejected.configure_profiles(modified) and rejected.action("a",3)=="MATCH_FINISHED","unsupported equipment fails closed")
 	print("M05_ACTIVE_REGISTRY_CHECKS ",checks," failures=",failures)
 	if failures==0:
 		print("M05_ACTIVE_REGISTRY_PASS")
