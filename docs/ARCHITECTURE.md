@@ -49,3 +49,6 @@ CombatCoefficients validates pinned positional-table pack. DamageResolver pure f
 
 ## M05 source preview integration (0.1.20)
 SourceResolution holds explicit trusted test modifiers and pinned DBC/profile context, resolves direct magic and periodic snapshot events; SourceManaSchedule uses an independent fractional state per unit and monotonic tick clock. CrowdControlState root and DR lifecycle integrated through a validated-event test seam; CTF only receives primitive own/target aura read model. UnitFrame renders DTO data; no client simulation of gameplay effects. Full live source context factory, learned state, complete spell effects and network activation still blocked. Existing raw fixture/preview paths restricted to tests.
+
+## M05 CC cast integration
+SourceRules retains separate CC definitions; SpellBook.load_cc_preview is an internal test profile, not lobby mode. SpellExecutor resolves and routes CC impacts; CombatEngine owns lifecycle and movement control; CastController applies bounded direct-damage pushback. Acquisition audit is offline and never mutates player learned state. Remaining split between raw preview and explicit resolved test context is architectural debt, not final live combat design.

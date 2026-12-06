@@ -32,3 +32,6 @@ Every gameplay rule or definition requires pinned DBC/TDB/core provenance, joins
 
 ## M05 continuation 0.1.20
 94 source runtime checks verified on de29d34; six native aura UI checks verified Windows on 80e5149. Previous full network regression on 630c9d7 passed real catalog lock and synthetic M02–M04. Final-head runs recorded in M05_CONTINUATION.md. None constitutes active source combat acceptance. No Actions Artifacts.
+
+## M05 0.1.21 evidence
+120 source runtime checks, 22 policy checks, 12 source-audited trainer candidates; previous final M00–M04 and real locked-catalog browser regression passed. See exact per-commit runs in M05_CONTINUATION.md. No active source multiplayer acceptance, no unlock.

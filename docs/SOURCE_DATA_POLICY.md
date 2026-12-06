@@ -31,3 +31,6 @@ A fourth pinned runtime pack, `data/generated/server/combat_coefficients.json`, 
 
 ## SoT 0.1.20 — explicit source preview context
 SourceResolution and SourceManaSchedule require every modifier input explicitly in isolated tests; missing context is not a substitute for zero live modifiers. Source-preview direct/periodic resolution, root lifecycle and aura DTO/HUD are not production unlock criteria by themselves. No new runtime flag or network entrypoint. Real server still SOURCE_LOCKED and rejects combat actions.
+
+## SoT 0.1.21 acquisition gate
+Do not equate DBC required level with learned ability. Source acquisition audit joins playercreateinfo_skills with SkillRaceClassInfo/SkillLineAbility and trainer rows. It is candidate evidence, not complete training/reward replay. Human/Undead passive and active racials must be included in production context. CC casting harness is isolated and not a production entrypoint. SOURCE_LOCKED unchanged.
