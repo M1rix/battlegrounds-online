@@ -65,7 +65,7 @@ func movement(p: Dictionary, axis: Vector2, tick: int) -> Vector2:
 	if source_preview:
 		var cc: SourceControl = p["source_control"]
 		cc.advance(SourceMana.tick_ms(tick))
-		if cc.rooted():
+		if cc.rooted() or cc.disoriented():
 			return Vector2.ZERO
 	if not axis.is_zero_approx():
 		if source_preview and not p["cast"].is_empty():
@@ -80,6 +80,11 @@ func action(key: String, slot: int, tick: int) -> String:
 	if not enabled:
 		return "MATCH_FINISHED"
 	return executor.action(players, key, slot, tick)
+
+func preview_cc_action(key: String,spell_id: int,tick: int) -> String:
+	if not enabled:
+		return "MATCH_FINISHED"
+	return executor.preview_cc_action(players,key,spell_id,tick)
 
 func _damage(key: String, amount: int, source: String, tick: int,spell_id: int = 0,proc_mask: int = 0) -> void:
 	if not enabled or book.ruleset=="SOURCE_LOCKED" or not units.has(key):

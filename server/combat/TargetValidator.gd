@@ -30,6 +30,20 @@ func _line_clear(a: Vector2, b: Vector2) -> bool:
 			return false
 	return true
 
+# Restricted planar test arena. Source radius comes from DBC; full map
+# height, combat reach and terrain LOS remain release gates.
+func area_enemies(players: Dictionary,key: String,radius: float) -> Array[String]:
+	var result: Array[String] = []
+	if not players.has(key) or radius<=0.0:
+		return result
+	var origin: Vector2 = players[key]["position"]
+	var keys: Array = players.keys()
+	keys.sort()
+	for other: Variant in keys:
+		if enemy(players,key,str(other)) and origin.distance_to(players[other]["position"])<=radius and _line_clear(origin,players[other]["position"]):
+			result.append(str(other))
+	return result
+
 func validate(players: Dictionary, key: String, target: String, spell: Dictionary) -> String:
 	if bool(spell.get("self",false)):
 		return "OK" if key==target and players.has(key) and int(players[key]["hp"])>0 and int(players[key]["peer"])!=0 else "INVALID_TARGET"

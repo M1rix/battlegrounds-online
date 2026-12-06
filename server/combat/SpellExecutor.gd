@@ -7,6 +7,8 @@ const Auras = preload("res://server/combat/AuraEngine.gd")
 const Damage = preload("res://server/combat/DamageResolver.gd")
 const SourceRules = preload("res://server/combat/SourceRules.gd")
 const SourceAura = preload("res://server/combat/SourceAuraState.gd")
+const SourceControl = preload("res://server/combat/CrowdControlState.gd")
+const SourceMana = preload("res://server/combat/SourceManaSchedule.gd")
 var book: Book
 var validator: Target
 var damage: Callable
@@ -46,15 +48,24 @@ func _rolls() -> Dictionary:
 func action(players: Dictionary, key: String, slot: int, tick: int) -> String:
 	if not Book.SLOT_IDS.has(slot):
 		return "UNSUPPORTED_SPELL" if slot >= 1 and slot <= 9 else "INVALID_ACTION"
+	return _action_spell(players,key,int(Book.SLOT_IDS[slot]),tick)
+
+func preview_cc_action(players: Dictionary,key: String,spell_id: int,tick: int) -> String:
+	if book.ruleset!="SOURCE_PREVIEW" or _resolution==null or spell_id not in [118,122]:
+		return "SOURCE_NOT_VERIFIED"
+	return _action_spell(players,key,spell_id,tick)
+
+func _action_spell(players: Dictionary,key: String,spell_id: int,tick: int) -> String:
 	if not players.has(key) or int(players[key]["hp"]) <= 0 or int(players[key]["peer"]) == 0:
 		return "NOT_ALIVE"
 	var p: Dictionary = players[key]
-	var spell_id: int = int(Book.SLOT_IDS[slot])
 	if not book.can_execute(spell_id):
 		if book.ruleset=="SOURCE_LOCKED" and book.definitions.has(spell_id):
 			return "SOURCE_NOT_VERIFIED"
 		return "UNSUPPORTED_SPELL"
 	var spell: Dictionary = book.definitions[spell_id]
+	if book.ruleset=="SOURCE_PREVIEW" and p["source_control"].disoriented():
+		return "CONTROLLED"
 	if not p["cast"].is_empty():
 		return "CASTING"
 	var status: String = Cooldowns.validate(p, spell_id, tick)
@@ -90,6 +101,13 @@ func execute(players: Dictionary, key: String, target: String, spell_id: int, ti
 	if book.ruleset=="SOURCE_PREVIEW" and int(spell["cost"])>0:
 		p["last_mana_use_tick"]=tick
 	Cooldowns.commit(p, spell_id, spell, tick)
+	if book.ruleset=="SOURCE_PREVIEW" and spell_id==122:
+		for enemy_key: String in validator.area_enemies(players,key,float(spell["radius"])):
+			_apply_cc(players,key,enemy_key,spell_id,tick)
+		return
+	if book.ruleset=="SOURCE_PREVIEW" and spell_id==118:
+		_apply_cc(players,key,target,spell_id,tick)
+		return
 	if book.source_preview:
 		var speed: float = float(spell["speed"])
 		if speed>0 and key!=target:
@@ -159,3 +177,28 @@ func apply_periodic_event(players: Dictionary,target: String,event: Dictionary,t
 	last_resolution.merge({"spell":int(event["spell"]),"source":source,"target":target,"tick":tick,"periodic":true})
 	if result.get("status")=="HIT":
 		damage.call(target,int(result["damage"]),source,tick,int(event["spell"]),0x00080000)
+
+# Test-only, resolved spell path. Damage occurs before adding Nova's root;
+# a missed spell neither damages nor creates a control aura.
+func _apply_cc(players: Dictionary,source: String,target: String,spell_id: int,tick: int) -> void:
+	if not has_resolved_context() or not book.can_execute(spell_id) or not Target.enemy(players,source,target):
+		return
+	var spell: Dictionary = book.definitions[spell_id]
+	var raw: int = 0
+	for effect: Variant in spell["effects"]:
+		if int(effect["kind"])==2:
+			raw=Damage.roll_effect(Vector2i(int(effect["min"]),int(effect["max"])),rng)
+	var result: Dictionary = _resolution.resolve(source,target,spell_id,spell,raw,_rolls())
+	last_resolution=result.duplicate(true)
+	last_resolution.merge({"spell":spell_id,"source":source,"target":target,"raw":raw,"tick":tick})
+	players[source]["last_event"]=str(result["status"])
+	if result["status"]!="HIT":
+		return
+	if spell_id==122:
+		damage.call(target,int(result["damage"]),source,tick,spell_id,0x00020000)
+	if int(players[target]["hp"])<=0:
+		return
+	var cc: SourceControl = players[target]["source_control"]
+	var duration: int = cc.apply(book.source_rules.cc_metadata[spell_id],int(players[target]["max_hp"]),SourceMana.tick_ms(tick))
+	if duration>0 and spell_id==118:
+		Cast.cancel(players[target])

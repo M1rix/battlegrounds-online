@@ -13,12 +13,14 @@ var profiles: Dictionary = {}
 var spells: Dictionary = {}
 var audited_catalog: Array[Dictionary] = []
 var cc_metadata: Dictionary = {}
+var cc_spells: Dictionary = {}
 
 func load_pinned() -> Error:
 	profiles.clear()
 	spells.clear()
 	audited_catalog.clear()
 	cc_metadata.clear()
+	cc_spells.clear()
 	coefficients = null
 	var file: FileAccess = FileAccess.open("res://data/generated/server/combat.json",FileAccess.READ)
 	if file == null or file.get_length() > 128*1024:
@@ -40,6 +42,7 @@ func load_pinned() -> Error:
 	var next_spells: Dictionary = {}
 	var next_catalog: Array[Dictionary] = []
 	var next_cc: Dictionary = {}
+	var next_cc_spells: Dictionary = {}
 	for row: Variant in data["spells"]:
 		var id: int = int(row["id"])
 		if id!=6136:
@@ -59,6 +62,24 @@ func load_pinned() -> Error:
 			next_cc[id]={"id":id,"group":"DISORIENT" if id==118 else "CONTROLLED_ROOT",
 				"duration_ms":int(row["duration"][0]),"limit_ms":10000,
 				"proc_flags":int(row["proc"][0]),"interrupt_flags":int(row["aura_interrupt"])}
+			# Pinned DBC CC rows, no invented radius or transform ID.
+			var cc_effects: Array[Dictionary] = []
+			var radius: float = 0.0
+			var coefficient: float = 0.0
+			for effect: Variant in row["effects"]:
+				var bounds: Vector2i = Damage.effect_bounds(effect,10,int(row["base_level"]),int(row["level"]),int(row["max_level"]))
+				cc_effects.append({"kind":int(effect["id"]),"aura":int(effect["aura"]),"min":bounds.x,"max":bounds.y,"misc":int(effect["misc"])})
+				radius=maxf(radius,float(effect["radius"])*0.9144)
+				if int(effect["id"])==2:
+					coefficient=float(effect["coefficient"])
+			next_cc_spells[id]={"name":str(row["name"]),"level":int(row["level"]),"cast":ticks(int(row["cast"])),"gcd":ticks(int(row["gcd"])),
+				"cooldown":ticks(maxi(int(row["cooldown"]),int(row["category_cooldown"]))),
+				"range":float(row["range"][2])*0.9144,"min_range":float(row["range"][0])*0.9144,
+				"cost":Stats.mana_cost(int(base["basemana"]),int(row["cost"]),int(row["pct"])),
+				"effects":cc_effects,"duration":ticks(int(row["duration"][0])),"school":int(row["school"]),"dispel":int(row["dispel"]),
+				"speed":float(row["speed"]),"self":id==122,"radius":radius,"interrupt_flags":int(row["interrupt"]),
+				"max_level":int(row["max_level"]),"direct_coefficient":coefficient,
+				"direct_can_crit":id==122,"direct_binary":id==118}
 		if not SIGNATURES.has(id):
 			continue
 		var signatures: Array = []
@@ -117,6 +138,7 @@ func load_pinned() -> Error:
 	spells=next_spells
 	audited_catalog=next_catalog
 	cc_metadata=next_cc
+	cc_spells=next_cc_spells
 	return OK
 
 static func ticks(ms: int) -> int:

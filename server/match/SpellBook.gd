@@ -50,6 +50,14 @@ func load_verified_preview(client_hash: String) -> Error:
 		ruleset = "SOURCE_PREVIEW"
 	return result
 
+# Explicit test-only profile extension; no normal lobby or slot mapping grants CC.
+func load_cc_preview(client_hash: String) -> Error:
+	var result: Error = load_verified_preview(client_hash)
+	if result!=OK:
+		return result
+	definitions.merge(source_rules.cc_spells.duplicate(true))
+	return OK
+
 func load_fixture() -> void:
 	clear()
 	# Synthetic test values: explicit fixture catalog and --dev-fixture only.
@@ -62,7 +70,7 @@ func load_fixture() -> void:
 
 func can_execute(spell_id: int) -> bool:
 	# No source spell has passed complete combat fidelity and network acceptance yet.
-	return ruleset in ["FIXTURE","SOURCE_PREVIEW"] and definitions.has(spell_id) and spell_id in SLOT_IDS.values()
+	return ruleset in ["FIXTURE","SOURCE_PREVIEW"] and definitions.has(spell_id) and (spell_id in SLOT_IDS.values() or (ruleset=="SOURCE_PREVIEW" and spell_id in [118,122]))
 
 func slot_view() -> Dictionary:
 	var result: Dictionary = {}

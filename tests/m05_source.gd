@@ -193,6 +193,30 @@ func _initialize() -> void:
 	root_core.step(123)
 	check(not root_players["b"]["source_control"].rooted() and root_core.aura_view("b",123).is_empty(),"root expires and DTO clears")
 	check(locked.apply_validated_root("a","b",1)==0,"real lock rejects root seam")
+	# Separate CC casting harness, never selected by LobbyHost.
+	var cc_book: Book = Book.new()
+	check(cc_book.load_cc_preview(Book.CLIENT_SHA)==OK,"CC spell definitions")
+	var cc_players: Dictionary = {"a":{"position":Vector2(0,0),"peer":2,"team":1,"target":"b","received":0,"queue":[]},
+		"b":{"position":Vector2(0,3),"peer":3,"team":2,"target":"a","received":0,"queue":[]},
+		"c":{"position":Vector2(0,12),"peer":4,"team":2,"target":"a","received":0,"queue":[]},
+		"d":{"position":Vector2(1,0),"peer":5,"team":1,"target":"b","received":0,"queue":[]}}
+	var cc_core: CombatCore = CombatCore.new(cc_players,cc_book,[])
+	var cc_inputs: Dictionary = {}
+	for key: Variant in cc_players:
+		cc_inputs[key]=zero.duplicate(true)
+	check(cc_core.preview_cc_action("a",122,1)=="SOURCE_NOT_VERIFIED","CC needs context")
+	check(cc_core.executor.configure_resolved_preview(cc_players,cc_inputs,func() -> Dictionary: return {"hit":400,"crit":0.9,"resist":0.5}),"CC context")
+	check(cc_core.preview_cc_action("a",122,1)=="OK","Nova cast")
+	check(cc_players["a"]["mana"]==443 and int(cc_players["a"]["cooldowns"][122])==751,"Nova source cost and cooldown")
+	check(cc_players["b"]["hp"]>=176 and cc_players["b"]["hp"]<=178 and cc_players["b"]["source_control"].rooted(),"Nova nearby enemy")
+	check(cc_players["c"]["hp"]==197 and not cc_players["c"]["source_control"].rooted() and cc_players["d"]["hp"]==187,"Nova excludes distant enemy and ally")
+	check(cc_core.preview_cc_action("a",122,46)=="COOLDOWN","Nova cooldown gate")
+	check(cc_core.preview_cc_action("a",118,46)=="OK","Poly begins cast")
+	cc_core.step(91)
+	check(cc_players["b"]["source_control"].disoriented() and cc_players["a"]["mana"]==430,"Poly applies after cast")
+	check(cc_core.movement(cc_players["b"],Vector2(1,0),92)==Vector2.ZERO and cc_core.action("b",4,92)=="CONTROLLED","Poly prevents player input")
+	check(cc_core.action("a",4,92)=="OK" and not cc_players["b"]["source_control"].disoriented(),"damage breaks Poly")
+	check(locked.preview_cc_action("a",122,1)=="SOURCE_NOT_VERIFIED","locked CC rejected")
 	print("M05_SOURCE_RUNTIME_CHECKS ",checks," failures=",failures)
 	if failures==0:
 		print("M05_SOURCE_RUNTIME_PASS")
