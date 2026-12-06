@@ -78,3 +78,17 @@ Owner reported Windows manual acceptance on 2026-12-06, following the v0.1.66 ru
 Owner-reported result: 9/9 PASS. Exact locally tested SHA and local verify-m05 output were not included in the report; do not claim commit-specific manual evidence. Cannibalize is not included and remains pending.
 
 Separately verified v0.1.66 commit 1da191bf8a64451f614fa501539fe96b40c9e383: all four workflows SUCCESS (foundation 47663638272, data 47663638290, SQL replay 47663638266, lobby/CTF 47663638261). The consumption source signature changes therefore pass CI; consumption execution and persistent inventory/economy remain open. Normal SOURCE_LOCKED and M05 IN_PROGRESS unchanged.
+
+### v0.1.68 — owner Cannibalize acceptance
+
+Owner reported the following Windows manual results on 2026-12-06:
+
+| Check | Owner result |
+|---|---|
+| Cannibalize works near an enemy corpse | PASS |
+| Restores health every two seconds | PASS |
+| Movement cancels Cannibalize | PASS |
+| Cooldown survives death | PASS |
+| No nearby corpse rejects Cannibalize | PASS |
+
+Cannibalize 5/5 PASS; combined with v0.1.67 direct-combat/visual/reconnect report, targeted owner acceptance is 14/14 PASS. Exact local tested SHA and local verify-m05 output were not provided; evidence is owner-reported, not independent or commit-specific. No repeated manual check requested for unchanged behavior. This closes the targeted owner combat/utility checklist, not all future manual acceptance of yet-unimplemented functionality. Food/drink use, persistent inventory, source-based economy and final runtime/regression gates remain open. Normal SOURCE_LOCKED unchanged; M05 IN_PROGRESS.
