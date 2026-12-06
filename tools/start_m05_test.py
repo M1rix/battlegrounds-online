@@ -1,0 +1,32 @@
+"""Explicit local M05 test server, never a production combat switch."""
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+from start_lobby import ROOT, COMPOSE, configuration, require_catalog, resolve_godot
+
+def main():
+    parser=argparse.ArgumentParser(description="Isolated 1v1 M05 test with m05test_ accounts; no persistent training.")
+    parser.add_argument("--godot",default=os.environ.get("GODOT"))
+    args=parser.parse_args()
+    try:
+        if not shutil.which("docker"):
+            raise ValueError("Start Docker Desktop with Compose.")
+        godot=resolve_godot(args.godot)
+        version=subprocess.check_output([godot,"--version"],text=True,timeout=15).strip()
+        if not version.startswith("4.3.stable"):
+            raise ValueError("Use pinned Godot 4.3-stable.")
+        require_catalog(ROOT)
+        env={**os.environ,**configuration(),"M05_ACTIVE_TEST":"1"}
+        subprocess.run(COMPOSE+["up","-d","--build","--wait"],cwd=ROOT,env=env,check=True)
+        print("M05 TEST ONLY: stop any existing lobby; use two m05test_ accounts, 1v1 CTF.",flush=True)
+        return subprocess.call([godot,"--headless","--path",str(ROOT),"--script","res://tests/m05_active_server.gd"],cwd=ROOT,env=env)
+    except KeyboardInterrupt:
+        return 0
+    except (OSError,ValueError,subprocess.SubprocessError) as exc:
+        print("M05_TEST_START_FAILED:",exc,file=sys.stderr)
+        return 1
+
+if __name__=="__main__":
+    raise SystemExit(main())

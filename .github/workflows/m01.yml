@@ -43,6 +43,9 @@ jobs:
           .tools/godot --headless --path . --script res://tests/m04_real.gd 2>&1 | tee artifacts/m04-real.log
           grep -q SOURCE_POLICY_PASS artifacts/m04-real.log
           .tools/godot --headless --path . --script res://tests/m05_source.gd 2>&1 | tee artifacts/m05-source.log
+          .tools/godot --headless --path . --script res://tests/m05_active_registry.gd 2>&1 | tee artifacts/m05-active-registry.log
+          grep -q M05_ACTIVE_REGISTRY_PASS artifacts/m05-active-registry.log
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' artifacts/m05-active-registry.log; then exit 1; fi
           grep -q M05_SOURCE_RUNTIME_PASS artifacts/m05-source.log
           .tools/godot --headless --path . --script res://tests/m05_channel.gd 2>&1 | tee artifacts/m05-channel.log
           grep -q M05_CHANNEL_PASS artifacts/m05-channel.log
