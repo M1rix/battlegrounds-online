@@ -19,6 +19,7 @@ func _initialize() -> void:
 		return
 	check(channel.definition()["duration_ms"]==3000 and channel.definition()["period_ms"]==1000,"DBC timing")
 	check(channel.definition()["mana_pct"]==31 and channel.definition()["range_yards"]==30.0,"DBC cost and range")
+	check(channel.parent_spell(196)["cost"]==60 and channel.parent_spell(196)["gcd"]==45,"parent decoded cost and GCD")
 	var child: Dictionary=channel.child()
 	check(child["id"]==7268 and child["speed"]==20.0,"actual triggered child")
 	check(Damage.effect_bounds(child["effects"][0],10,int(child["base_level"]),int(child["level"]),int(child["max_level"]))==Vector2i(24,24),"child raw effect")

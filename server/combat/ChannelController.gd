@@ -39,7 +39,7 @@ func load_pinned() -> Error:
 		return ERR_INVALID_DATA
 	if (int(parent["attributes"][4]) & 0x08000000)==0 or child["effects"].size()!=1 or int(child["effects"][0]["id"])!=2:
 		return ERR_INVALID_DATA
-	if int(effects[0]["id"])!=6 or int(effects[0]["aura"])!=4 or effects[0]["target"]!=[6,0] or int(effects[1]["id"])!=6 or effects[1]["target"]!=[1,0] or int(parent["cast"])!=0 or int(parent["school"])!=64:
+	if int(effects[0]["id"])!=6 or int(effects[0]["aura"])!=4 or int(effects[0]["target"][0])!=6 or int(effects[0]["target"][1])!=0 or int(effects[1]["id"])!=6 or int(effects[1]["target"][0])!=1 or int(effects[1]["target"][1])!=0 or int(parent["cast"])!=0 or int(parent["school"])!=64:
 		return ERR_INVALID_DATA
 	_definition={"id":5143,"trigger":7268,"duration_ms":int(parent["duration"][0]),
 		"period_ms":int(effects[1]["period"]),"flags":int(parent["channel_interrupt"]),
