@@ -6,7 +6,7 @@ import uuid
 import psycopg
 from psycopg import sql
 from psycopg.rows import dict_row
-from server.persistence import learned, training, trainer_rules
+from server.persistence import learned, training, trainer_rules, city_training
 
 SCHEMA="m05_training_"+uuid.uuid4().hex
 ACCOUNT=uuid.uuid4()
@@ -86,6 +86,19 @@ def main():
                 learned.seed(db,other,5)
                 assert training.purchase(db,other,16,116,1,wallet_is_copper=True)["code"]=="NOT_ENOUGH_MONEY"
                 assert learned.load(db,other,5)==sorted(learned.STARTER_IDS[5])
+            with connection() as db:
+                # Fund only this disposable fixture. Legacy gold remains zero.
+                db.execute("UPDATE profiles SET copper=285 WHERE account_id=%s",(other,))
+                assert city_training.purchase(db,other,328,116,1)["code"]=="WRONG_TRAINER"
+                assert city_training.purchase(db,other,2128,205,1)["code"]=="REQUIRES_SPELL"
+                assert city_training.purchase(db,other,2128,116,1)["code"]=="OK"
+                assert city_training.purchase(db,other,2128,205,1)["code"]=="STALE_REVISION"
+                assert city_training.purchase(db,other,2128,205,2)["code"]=="OK"
+                p=db.execute("SELECT copper,gold,revision FROM profiles WHERE account_id=%s",(other,)).fetchone()
+                assert p=={"copper":0,"gold":0,"revision":3},p
+                assert city_training.purchase(db,other,2128,587,3)["code"]=="NOT_ENOUGH_MONEY"
+                assert learned.load(db,other,5)==sorted([*learned.STARTER_IDS[5],116,205])
+            print("M05_CITY_TRAINING_POSTGRES_PASS",flush=True)
             print("M05_TRAINING_POSTGRES_PASS",flush=True)
         finally:
             admin.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(SCHEMA)))

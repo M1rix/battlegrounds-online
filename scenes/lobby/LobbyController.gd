@@ -35,6 +35,12 @@ var _battle_view: VBoxContainer
 var _hero_view: VBoxContainer
 var _hero_label: Label
 var _future_view: Label
+var _trainer_view: VBoxContainer
+var _trainer_title: Label
+var _trainer_list: ItemList
+var _trainer_buy: Button
+var _trainer_rows: Array=[]
+var _trainer_selected: int=0
 var _hero_model: Node3D
 var _channel: String = "general"
 var _selected: String = ""
@@ -178,8 +184,8 @@ func _build() -> void:
 	_button(chat, "Отправить", func() -> void: _send_chat(_chat_input.text))
 	var content: VBoxContainer = _panel(_main)
 	var nav: HBoxContainer = HBoxContainer.new()
-	for tab: String in ["battles", "hero", "shop", "talents"]:
-		var button: Button = _button(nav, {"battles":"PvP", "hero":"Персонаж", "shop":"Торговец", "talents":"Таланты / профессии"}[tab], _show_tab.bind(tab))
+	for tab: String in ["battles", "hero", "trainer", "shop", "talents"]:
+		var button: Button = _button(nav, {"battles":"PvP", "hero":"Персонаж", "trainer":"Тренер", "shop":"Торговец", "talents":"Таланты / профессии"}[tab], _show_tab.bind(tab))
 		button.toggle_mode = true
 		_tabs[tab] = button
 	_battle_view = _column(content)
@@ -225,6 +231,15 @@ func _build() -> void:
 	_equipment_slots(right, ["Кисти", "Пояс", "Ноги", "Оружие"])
 	_hero_stats = _label(_hero_view, "", 13, GOLD)
 	_label(_hero_view, "Снаряжение недоступно до M06 • модель временная", 12, MUTED)
+	_trainer_view=_column(content)
+	_trainer_title=_label(_trainer_view,"Тренер мага",17,GOLD)
+	_label(_trainer_view,"Обучение у городского тренера • цена в медных монетах",12,MUTED)
+	_trainer_list=ItemList.new()
+	_trainer_list.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	_trainer_list.custom_minimum_size.y=170
+	_trainer_list.item_selected.connect(_select_training)
+	_trainer_view.add_child(_trainer_list)
+	_trainer_buy=_button(_trainer_view,"Изучить",_buy_training)
 	_future_view = _label(content, "", 17, MUTED)
 	_future_view.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(nav)
@@ -354,6 +369,7 @@ func _show_tab(tab: String) -> void:
 		(_tabs[key] as Button).set_pressed_no_signal(key == tab)
 	_battle_view.visible = tab == "battles"
 	_hero_view.visible = tab == "hero"
+	_trainer_view.visible=tab=="trainer"
 	_future_view.visible = tab in ["shop", "talents"]
 	_future_view.text = "Магазин: M06" if tab == "shop" else "Профессии и таланты: M05/M06"
 
@@ -387,6 +403,7 @@ func _refresh() -> void:
 			_room_list.set_item_metadata(index, id)
 			if id == _selected:
 				_room_list.select(index)
+		_update_training(profile,snapshot)
 		_update_details()
 		_update_chat()
 		_update_actions()
@@ -394,6 +411,40 @@ func _refresh() -> void:
 		_header.text = "Поля боя • игровой мир"
 	_update_arena(str(state["snapshot"].get("match", "")) if authenticated else "")
 	_publish_test()
+
+func _select_training(index: int) -> void:
+	_trainer_selected=int(_trainer_rows[index]["id"])
+	_update_training_button()
+
+func _update_training_button() -> void:
+	_trainer_buy.disabled=true
+	var profile: Dictionary=PlayerProfile.snapshot()
+	var snapshot: Dictionary=LobbySession.view()["snapshot"]
+	for row: Dictionary in _trainer_rows:
+		if int(row["id"])==_trainer_selected:
+			_trainer_buy.disabled=not str(snapshot.get("room","")).is_empty() or row["status"]!="AVAILABLE"
+
+func _buy_training() -> void:
+	var profile: Dictionary=PlayerProfile.snapshot()
+	if _trainer_buy.disabled:
+		return
+	_trainer_buy.disabled=true
+	LobbySession.send("train",str(int(profile["trainer"]["npc"])),0,_trainer_selected,str(int(profile["revision"])))
+
+func _update_training(profile: Dictionary,_snapshot: Dictionary) -> void:
+	var trainer: Dictionary=profile.get("trainer",{})
+	_trainer_title.text="%s • Friendly • %d copper" % [trainer.get("name","Тренер недоступен"),int(profile.get("copper",0))]
+	var next: Array=trainer.get("rows",[])
+	if next!=_trainer_rows:
+		_trainer_rows=next.duplicate(true)
+		_trainer_list.clear()
+		for row: Dictionary in _trainer_rows:
+			var spell: Dictionary=DBCManager.get_definition("spells",int(row["id"]))
+			var name: String=str(spell.get("name","Spell "+str(int(row["id"]))))
+			_trainer_list.add_item("%s • ур. %d • %d copper • %s" % [name,int(row["level"]),int(row["cost"]),str(row["status"])])
+			if int(row["id"])==_trainer_selected:
+				_trainer_list.select(_trainer_list.item_count-1)
+	_update_training_button()
 
 func _update_arena(id: String) -> void:
 	if id == _arena_id:

@@ -39,8 +39,18 @@ def load(db, account_id, race):
                 or row["paid_copper"]!=rule[1] or row["spell_id"] in ids):
             raise RuntimeError("Unverified trained spell record")
         ids.append(row["spell_id"])
-    for row in trained:
-        previous=trainer_rules.RULES[row["spell_id"]][2]
+    city=db.execute("SELECT spell_id,npc_id,base_reputation,paid_copper,source_commit,source_sql_sha,acquisition_sha FROM profile_city_spells WHERE account_id=%s ORDER BY spell_id",(account_id,)).fetchall()
+    npc=trainer_rules.CITY_NPCS[race]
+    for row in city:
+        rule=trainer_rules.CITY_RULES.get(row["spell_id"])
+        if (rule is None or row["npc_id"]!=npc["npc_id"] or row["base_reputation"]!=npc["base_reputation"]
+                or row["source_commit"]!=SOURCE or row["source_sql_sha"]!=trainer_rules.SQL_SHA
+                or row["acquisition_sha"]!=trainer_rules.ACQUISITION_SHA or row["spell_id"] in ids
+                or row["paid_copper"]!=trainer_rules.price_for_reputation(rule[1],npc["base_reputation"])):
+            raise RuntimeError("Unverified city training receipt")
+        ids.append(row["spell_id"])
+    for row in [*trained,*city]:
+        previous=trainer_rules.CITY_RULES[row["spell_id"]][2]
         if previous and previous not in ids:
             raise RuntimeError("Missing trained rank dependency")
     return sorted(ids)

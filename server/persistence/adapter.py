@@ -12,9 +12,10 @@ import uuid
 import psycopg
 from psycopg.rows import dict_row
 try:
-    from . import learned
+    from . import learned, city_training
 except ImportError:
     import learned
+    import city_training
 
 NAME = re.compile(r"[a-z0-9_]{3,24}\Z")
 MAX_BODY = 2048
@@ -80,12 +81,23 @@ def auth(payload):
                 return {"code":"INVALID_CREDENTIALS"}
             account_id = row["id"]
         profile = db.execute(
-            "SELECT p.account_id::text AS id,a.username,p.race_id,p.class_id,p.level,p.rating,p.honor,p.gold,p.revision "
+            "SELECT p.account_id::text AS id,a.username,p.race_id,p.class_id,p.level,p.rating,p.honor,p.gold,p.copper,p.revision "
             "FROM profiles p JOIN accounts a ON a.id=p.account_id WHERE p.account_id=%s",(account_id,)).fetchone()
         if not profile:
             raise RuntimeError("Missing profile invariant")
         profile["known_ids"]=learned.load(db,account_id,profile["race_id"])
+        profile["trainer"]=city_training.view(profile,profile["known_ids"])
     return {"code":"OK","profile":profile}
+
+def train(payload):
+    if not isinstance(payload,dict) or set(payload)!={"account_id","npc_id","spell_id","revision"}:
+        return {"code":"INVALID_TRAINING"}
+    try:
+        account=uuid.UUID(payload["account_id"])
+    except (ValueError,TypeError,AttributeError):
+        return {"code":"INVALID_TRAINING"}
+    with connect() as db:
+        return city_training.purchase(db,account,payload["npc_id"],payload["spell_id"],payload["revision"])
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.0"
@@ -113,7 +125,7 @@ class Handler(BaseHTTPRequestHandler):
         except psycopg.Error:
             self.reply(503,{"code":"UNAVAILABLE"})
     def do_POST(self):
-        if self.path != "/auth":
+        if self.path not in ("/auth","/train"):
             self.reply(404,{"code":"NOT_FOUND"})
             return
         token=self.headers.get("X-Adapter-Token","")
@@ -126,7 +138,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(400,{"code":"INVALID_AUTH"})
                 return
             payload=json.loads(self.rfile.read(size))
-            self.reply(200,auth(payload))
+            self.reply(200,auth(payload) if self.path=="/auth" else train(payload))
         except (ValueError,UnicodeError):
             self.reply(400,{"code":"INVALID_AUTH"})
         except (psycopg.Error,RuntimeError):

@@ -4,7 +4,7 @@ from urllib.request import urlopen
 from .schema import DBC_COMMIT,DBC_REPO
 from .combat_coefficients import blob_sha
 from .wdbc import WDBC,DataError
-from server.persistence.trainer_rules import price_for_reputation
+from server.persistence.trainer_rules import price_for_reputation,CITY_NPCS
 import json
 
 BLOBS={"Faction":(57,"f117c0fc623f8715ce1bf8f2c70c7df16d61d8c3"),
@@ -54,6 +54,8 @@ def audit(query):
                 "trainer_id":int(trainer),"base_reputation":rep,"price_100_copper":price_for_reputation(100,rep)})
         if not candidates:
             raise DataError("No spawned verified city Mage trainer for race "+str(race))
+        if CITY_NPCS[race] not in candidates:
+            raise DataError("Pinned city trainer mapping missing")
         result[str(race)]=candidates
     print("M05_CITY_TRAINER_NPCS",json.dumps(result,sort_keys=True),flush=True)
     return result

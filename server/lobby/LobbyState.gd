@@ -112,7 +112,11 @@ func apply(key: String, seq: int, op: String, room_id: String, team: int, value:
 		return "COMMAND_RATE_LIMIT"
 	if room_id.length() > 32 or op.length() > 16 or message.to_utf8_buffer().size() > 256:
 		return "INVALID_INPUT"
+	if bool(entry.get("training_pending",false)):
+		return "TRAINING_PENDING"
 	match op:
+		"train":
+			return "OK" if str(entry["room"]).is_empty() else "ALREADY_IN_ROOM"
 		"list":
 			return "OK"
 		"create":

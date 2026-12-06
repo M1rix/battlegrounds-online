@@ -39,7 +39,7 @@ static func build(players: Dictionary,snapshots: Dictionary) -> Dictionary:
 			if id not in s["known_ids"] or not catalog.starting_candidate(race,id):
 				return {}
 		for value: Variant in s["known_ids"]:
-			if typeof(value)!=TYPE_INT or (int(value) not in STARTERS[race] and int(value) not in TRAINED):
+			if typeof(value)!=TYPE_INT or (int(value) not in STARTERS[race] and int(value) not in TRAINED and int(value) not in [587,5504,5505]):
 				return {}
 		for id: Variant in PASSIVES[race]:
 			var row: Dictionary = catalog.racial(race,int(id))

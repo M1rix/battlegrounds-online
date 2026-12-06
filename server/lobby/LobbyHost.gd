@@ -10,6 +10,7 @@ var _peers: Dictionary = {}
 var _adapter_token: String = ""
 var _expected_content: String = ""
 var _pending: Dictionary = {}
+var _training: Dictionary = {}
 var _crypto: Crypto = Crypto.new()
 
 func configure(content: String, fixture: bool) -> Error:
@@ -119,6 +120,9 @@ func _auth_finished(result: int, status: int, _headers: PackedStringArray, body:
 	if not profile is Dictionary or not profile.has_all(["id", "username", "race_id", "class_id", "level", "rating", "honor", "gold", "revision"]):
 		_reject(peer, "PERSISTENCE_UNAVAILABLE")
 		return
+	if _training.has(str(profile["id"])):
+		_reject(peer,"TRAINING_PENDING")
+		return
 	if int(profile["race_id"]) not in [1,5] or int(profile["class_id"])!=8 or int(profile["level"])!=10:
 		_reject(peer,"PROFILE_SCOPE_UNSUPPORTED")
 		return
@@ -167,7 +171,11 @@ func command(peer: int, seq: int, op: String, room: String, team: int, value: in
 		return
 	var code: String = _state.apply(key, seq, op, room, team, value, message, now)
 	if code == "OK":
-		if op == "start":
+		if op=="train":
+			code=_begin_training(key,peer,seq,room,value,message)
+			if code=="TRAINING_PENDING":
+				return
+		elif op == "start":
 			_matches.start(_state.rooms[_state.accounts[key]["room"]], _state.accounts)
 		elif op in ["target", "action", "interact"]:
 			var arena: Arena = _matches.for_account(key, _state.accounts)
@@ -192,6 +200,59 @@ func command(peer: int, seq: int, op: String, room: String, team: int, value: in
 		peer_state["rate_violations"] = int(peer_state.get("rate_violations", 0)) + 1
 		if int(peer_state["rate_violations"]) >= 8:
 			LobbySession.kick(peer)
+
+func _begin_training(key: String,peer: int,seq: int,npc: String,spell: int,revision: String) -> String:
+	if _matches.book.ruleset=="FIXTURE":
+		return "SOURCE_NOT_VERIFIED"
+	if _training.has(key) or not npc.is_valid_int() or not revision.is_valid_int() or int(npc)<=0 or int(revision)<=0 or spell<=0:
+		return "INVALID_TRAINING"
+	var entry: Dictionary=_state.accounts[key]
+	if int(entry["profile"]["revision"])!=int(revision):
+		return "STALE_REVISION"
+	var request: HTTPRequest=HTTPRequest.new()
+	request.timeout=8.0
+	request.body_size_limit=8192
+	add_child(request)
+	var token: String=str(entry["token"])
+	entry["training_pending"]=true
+	_training[key]=request
+	request.request_completed.connect(_training_finished.bind(key,peer,seq,token,request),CONNECT_ONE_SHOT)
+	var headers: PackedStringArray=PackedStringArray(["Content-Type: application/json","X-Adapter-Token: "+_adapter_token])
+	var body: String=JSON.stringify({"account_id":key,"npc_id":int(npc),"spell_id":spell,"revision":int(revision)})
+	if request.request("http://127.0.0.1:9082/train",headers,HTTPClient.METHOD_POST,body)!=OK:
+		_training.erase(key)
+		entry.erase("training_pending")
+		request.queue_free()
+		return "PERSISTENCE_UNAVAILABLE"
+	return "TRAINING_PENDING"
+
+func _training_finished(result: int,status: int,_headers: PackedStringArray,body: PackedByteArray,key: String,peer: int,seq: int,token: String,request: HTTPRequest) -> void:
+	_training.erase(key)
+	request.queue_free()
+	if not _state.accounts.has(key):
+		return
+	var entry: Dictionary=_state.accounts[key]
+	entry.erase("training_pending")
+	var parsed: Variant=JSON.parse_string(body.get_string_from_utf8()) if result==HTTPRequest.RESULT_SUCCESS and status==200 else null
+	if not parsed is Dictionary or not parsed.has("code") or (parsed["code"]=="OK" and not parsed.has_all(["copper","revision","known_ids","trainer"])):
+		# Outcome unknown: invalidate the cached profile and force a fresh
+		# authenticated read. Never allow an old loadout after a commit.
+		var current: int=int(entry["peer"])
+		_state.logout(key)
+		if current!=0:
+			LobbySession.kick(current)
+		_broadcast()
+		return
+	if parsed["code"]=="OK":
+		var owned: Array[int]=[]
+		for value: Variant in parsed["known_ids"]:
+			owned.append(int(value))
+		for field: String in ["copper","revision","trainer"]:
+			entry["profile"][field]=parsed[field]
+		entry["profile"]["known_ids"]=owned
+	if int(entry["peer"])==peer and str(entry["token"])==token:
+		LobbySession.send_result(peer,seq,str(parsed["code"]))
+	_broadcast()
 
 func _broadcast() -> void:
 	_matches.synchronize(_state.rooms, _state.accounts)

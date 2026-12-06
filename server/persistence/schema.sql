@@ -39,3 +39,19 @@ CREATE TABLE IF NOT EXISTS profile_trained_spells (
     learned_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (account_id, spell_id)
 );
+
+-- Explicit copper denomination. Preserve legacy prototype gold as-is; no migration
+-- or reward grants without verified source policy.
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS copper bigint NOT NULL DEFAULT 0 CHECK(copper BETWEEN 0 AND 2147483647);
+CREATE TABLE IF NOT EXISTS profile_city_spells (
+    account_id uuid NOT NULL REFERENCES profiles(account_id) ON DELETE RESTRICT,
+    spell_id integer NOT NULL CHECK(spell_id IN (116,118,122,143,205,587,1459,2136,5143,5504,5505,7300)),
+    npc_id integer NOT NULL CHECK(npc_id IN (328,2128)),
+    base_reputation integer NOT NULL CHECK(base_reputation=4000),
+    paid_copper bigint NOT NULL CHECK(paid_copper>0),
+    source_commit char(40) NOT NULL CHECK(source_commit ~ '^[0-9a-f]{40}$'),
+    source_sql_sha char(64) NOT NULL CHECK(source_sql_sha ~ '^[0-9a-f]{64}$'),
+    acquisition_sha char(64) NOT NULL CHECK(acquisition_sha ~ '^[0-9a-f]{64}$'),
+    learned_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY(account_id,spell_id)
+);

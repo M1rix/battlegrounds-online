@@ -39,3 +39,22 @@ def price_for_reputation(base_copper,standing):
     steps=sum(standing>=bound for bound in (3000,9000,21000,42000))
     discount=f32(1.0-f32(f32(0.05)*steps))
     return int(f32(f32(base_copper)*discount))
+
+# Audited city trainer mapping, verified again after the full MySQL replay.
+CITY_NPCS={
+    1:{"npc_id":328,"name":"Zaldimar Wefhellt","faction_template":12,"faction_id":72,"trainer_id":16,"base_reputation":4000,"price_100_copper":95},
+    5:{"npc_id":2128,"name":"Cain Firesong","faction_template":68,"faction_id":68,"trainer_id":16,"base_reputation":4000,"price_100_copper":95},
+}
+CITY_RULES={**RULES,587:(6,100,0),5504:(4,100,0),5505:(10,400,5504)}
+
+def validate_city_projection(rows):
+    actual={}
+    for row in rows:
+        if row["TrainerId"]!=TRAINER_ID or row["SpellId"] not in CITY_RULES:
+            continue
+        sid=row["SpellId"]
+        if sid in actual or any(row[k]!=0 for k in ("ReqAbility2","ReqAbility3","ReqSkillLine","ReqSkillRank")):
+            raise ValueError("Unsupported city trainer requirements")
+        actual[sid]=(row["ReqLevel"],row["MoneyCost"],row["ReqAbility1"])
+    if actual!=CITY_RULES:
+        raise ValueError("City trainer projection differs from pinned TDB")
