@@ -34,3 +34,6 @@ Original dark/gold two-page read-only SpellbookPanel, P opens and Escape closes 
 
 ## M05 aura frame extension
 UnitFrame includes a read-only aura strip (own/selected target). Icon/label, positive/debuff border, remaining server tick time, tooltip and overflow indicator; empty or expired DTO entries hidden. Original visual symbols remain placeholders, not original client art. Native UI test covers active/expired/empty aura DTOs; locked real browser gate asserts no fake player auras. Active source combat browser visuals cannot be accepted while SOURCE_LOCKED is active.
+
+## Owner locked-runtime UI acceptance — 2026-12-06
+Owner reported Windows two-client manual checklist 11/11 PASS: connection, login/lobby, match/Ready, movement/targeting, P/Escape spellbook, chat focus, HP/mana, no overlap, CTF, SOURCE_LOCKED, no SCRIPT ERROR. This accepts the currently locked UX, not active source casts, aura effects, channel bar or racial ability visuals. Exact checklist and headless evidence in M05_CONTINUATION.md.

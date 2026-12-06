@@ -129,3 +129,24 @@ CI follow-up: 812367b run 47620985686 and Foundation 47620985721 failed on dupli
 
 ## 0.1.32 — owner Windows automated evidence and launcher fix
 Owner reported actual native Godot 4.3.stable.official.77dcf97d8 runs on 2026-12-06: M05_SOURCE_RUNTIME_CHECKS 263 failures=0; M05_CHANNEL_CHECKS 23 failures=0; M05_FORMULA_CHECKS 55 failures=0; M05_UI_CHECKS 10 failures=0 (351 total). Code d18441e CI data and Foundation success; browser still in progress at observation. Owner start-lobby.bat failed WinError 2. Launcher previously defaulted to bare godot on PATH even though owner uses .tools pinned console executable; now auto-detects local pinned executable, respects explicit CLI/GODOT override, falls back to PATH and gives actionable missing-path diagnostic. Added launcher unit tests, new CI pending. Owner live locked lobby/visual acceptance still pending; no source combat unlock.
+
+## 0.1.33 — owner locked-runtime acceptance PASS (2026-12-06)
+Owner reported the following native Windows two-client checks, each PASS, after launcher fix 106a74c:
+
+| Check | Owner result |
+|---|---|
+| Both clients connect | PASS |
+| Authentication and lobby | PASS |
+| Match creation and Ready | PASS |
+| WASD, RMB, Tab | PASS |
+| Spellbook P and Escape | PASS |
+| Chat suppresses game hotkeys | PASS |
+| HUD HP and mana | PASS |
+| No UI overlaps | PASS |
+| CTF without regressions | PASS |
+| SOURCE_LOCKED shown, abilities disabled | PASS |
+| No SCRIPT ERROR in console | PASS |
+
+Owner manual 11/11 and prior native headless 351/351 = 362/362 reported checks (different gates, not a single test suite). CI code d18441e: [M01 data](https://github.com/M1rix/battlegrounds-online/actions/runs/47621143207), [Foundation](https://github.com/M1rix/battlegrounds-online/actions/runs/47621143206), [M02–M04](https://github.com/M1rix/battlegrounds-online/actions/runs/47621143238) all completed SUCCESS. Launcher fix 106a74c: M01 47621935893 and Foundation 47621935899 completed SUCCESS; M02–M04 47621935878 in progress at observation. No CI artifacts used. Locked UX/CTF owner gate accepted; active channel bar, ability casts, CC/DR, racials and combat feedback in live multiplayer are NOT accepted by this checklist.
+
+Next gate: audit effective historical SQL dependency replay and source spell-specific corrections; persistent server-owned learned state and complete required modifier context; verify remaining direct/periodic proc, absorb, resistance/reflect/immunity and event ordering semantics within Human/Undead level-10 Mage scope; only then add isolated opt-in real-source multiplayer acceptance, with source-verified abilities and UI. Do not unlock default combat or start M06 until the required M05 gates pass.
