@@ -38,3 +38,6 @@ Uses pinned Godot 4.3-stable, runs editor import and ten native suites, fails on
 
 ## Targeted owner acceptance after green CI
 Stop existing lobby, then `start-m05-test.bat`. Use the previous m05test_a/m05test_b accounts, native clients and 1v1 CTF. Check both see Frostbolt, Fireball and Arcane Missiles travel; confirm target HP changes only on server resolution; confirm Polymorph transform and cast-bar pushback, no SCRIPT ERROR. Repeat using `start-m05-test.bat --cannibalize`: Undead slot9 requires nearby dead enemy, heals at 2-second intervals, movement cancels, cooldown remains after death. No new test accounts or passwords required. Record PASS/FAIL and commit SHA. Do not interpret these restricted test matches as public production combat.
+
+## v0.1.62
+v0.1.61 all four workflows SUCCESS, including expanded direct projectile, movement cancellation, instant cooldown, Nova root and paid rank real-WASM tests. New full SQL replay evidence verifies actual spawned trainer-16 city NPCs before/after updates and pinned Faction/FactionTemplate DBC; base Human Stormwind / Undead Undercity reputation 4000, Friendly. Source float32 discounted pricing formula and boundary tests added. No live currency conversion or rewards introduced. New CI pending.

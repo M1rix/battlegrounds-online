@@ -24,3 +24,18 @@ def validate_projection(rows):
         actual[key] = (row["ReqLevel"],row["MoneyCost"],row["ReqAbility1"])
     if actual != RULES:
         raise ValueError("Trainer projection differs from pinned TDB")
+
+def price_for_reputation(base_copper,standing):
+    """Trainer::TeachSpell and Player::GetReputationPriceDiscount.
+    Match source float32 multiply/truncation rather than decimal rounding.
+    Standing is absolute faction reputation from trusted server state.
+    """
+    import struct
+    if type(base_copper) is not int or base_copper<0 or type(standing) is not int or not -42000<=standing<=42999:
+        raise ValueError("Invalid source price context")
+    def f32(v):
+        return struct.unpack("<f",struct.pack("<f",v))[0]
+    # Friendly 3000, Honored 9000, Revered 21000, Exalted 42000.
+    steps=sum(standing>=bound for bound in (3000,9000,21000,42000))
+    discount=f32(1.0-f32(f32(0.05)*steps))
+    return int(f32(f32(base_copper)*discount))

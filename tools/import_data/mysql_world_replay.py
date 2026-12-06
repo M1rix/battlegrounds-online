@@ -101,6 +101,8 @@ def main():
     utility=json.loads(Path("data/generated/server/utility_audit.json").read_text(encoding="utf-8"))
     scope=SCOPE|set(utility["spell_ids"])
     item_ids={35}|{row["item_id"] for row in utility["conjure"]}
+    from .trainer_npc_audit import audit as audit_trainers
+    trainer_before=audit_trainers(query)
     before=projection(query,scope,item_ids)
     entries=[line.split() for line in Path(__file__).with_name("world_updates.sha1").read_text().splitlines() if line]
     if len(entries)!=62 or len({e[0] for e in entries})!=62:
@@ -117,6 +119,9 @@ def main():
             mysql(args.container,stream=stream)
         print("M05_MYSQL_APPLIED",name,flush=True)
     after=projection(query,scope,item_ids)
+    if trainer_before!=audit_trainers(query):
+        raise DataError('Effective city trainer mappings changed')
+    print('M05_EFFECTIVE_CITY_TRAINERS_PASS',flush=True)
     for table,info in after["tables"].items():
         print("M05_MYSQL_PROJECTION",table,info["count"],info["sha256"],"unchanged" if before["tables"][table]==info else "CHANGED",flush=True)
     if before!=after:
