@@ -1,9 +1,10 @@
 extends RefCounted
-## Verified naked standing Mage level-10 health tick. No equipment or
-## talent modifiers, food, sitting, healing combat auras, or PvE.
+## Verified naked Mage level-10 health tick, with explicit food/seating.
+## No equipment, talents, healing combat auras, or PvE.
 const SHA: String = "6a35c99dc71aec0cee00a6358555edbb96e0dc48b035d5bdcae16275f2af51c6"
 const Clock = preload("res://server/combat/SourceManaSchedule.gd")
 const Refs = preload("res://server/combat/PvpCombatReferences.gd")
+const Consumption = preload("res://server/combat/SourceConsumption.gd")
 var _ratios: Dictionary = {}
 var _last_tick: int = 0
 var _start_tick: int = 0
@@ -31,12 +32,13 @@ func load_pinned(tick: int) -> Error:
 
 # Player.cpp:5435ff OCTRegenHPPerSpirit, 2177ff RegenerateHealth;
 # worldserver.conf.dist Rate.Health=1 and level 10 below level 15.
-func normal_amount(spirit: int) -> int:
+func normal_amount(spirit: int,food: int=0,seated: bool=false) -> int:
 	if _ratios.is_empty() or spirit<0:
 		return 0
 	var base: int=mini(spirit,50)
 	var regen: float=float(base)*float(_ratios["gtOCTRegenHP"])+float(spirit-base)*float(_ratios["gtRegenHPPerSpt"])
-	return floori(regen*(2.066-10.0*0.066))
+	var amount: float=regen*(2.066-10.0*0.066)+float(food)*0.4
+	return floori(amount*(1.5 if seated else 1.0))
 
 # Match clock is 30 Hz. The authoritative match steps every tick.
 # Skipped test ticks do not retroactively heal against current state.
@@ -58,5 +60,5 @@ func advance(players: Dictionary,refs: Refs,tick: int) -> void:
 		if cc.disoriented():
 			amount=floori(float(p["max_hp"])/3.0)
 		elif not refs.in_combat(str(key),now):
-			amount=normal_amount(int(p["source_stats"]["spirit"]))
+			amount=normal_amount(int(p["source_stats"]["spirit"]),Consumption.amount(p,"food",tick),bool(p.get("source_seated",false)))
 		p["hp"]=mini(int(p["max_hp"]),int(p["hp"])+amount)

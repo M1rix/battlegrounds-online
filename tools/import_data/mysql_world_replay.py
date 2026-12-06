@@ -12,6 +12,7 @@ from .audit_world_updates import inspect, SCOPE
 from .fetch_world import ensure_sql
 from .wdbc import DataError
 from .closed_combat_scope import SIGNATURES, validate_sql
+from .utility_audit import CONSUMPTION_ITEMS, consumption_item_signature
 import json
 import re
 
@@ -85,6 +86,27 @@ def projection(query,scope,item_ids):
         result[table]={"count":len(lines),"sha256":hashlib.sha256(b"\n".join(lines)).hexdigest()}
     return {"spell_ids":sorted(ids),"group_ids":sorted(groups),"tables":result}
 
+def effective_consumption(query):
+    # Read the actual MySQL item rows, including empty spell slots, before
+    # and after replay. The same fail-closed signature validates base SQL.
+    fields=["class","subclass","Flags","FlagsExtra","duration","maxcount",
+            "stackable","RequiredLevel"]
+    fields += [f"{name}_{slot}" for slot in range(1,6) for name in
+               ("spellid","spelltrigger","spellcharges","spellcooldown",
+                "spellcategory","spellcategorycooldown")]
+    raw=query("SELECT entry,"+",".join("`"+field+"`" for field in fields)+
+              " FROM item_template WHERE entry IN ("+
+              ",".join(map(str,sorted(CONSUMPTION_ITEMS)))+") ORDER BY entry")
+    result={}
+    for line in raw.splitlines():
+        values=[int(v) for v in line.split(b"\t")]
+        if len(values)!=len(fields)+1 or values[0] in result:
+            raise DataError("Invalid effective consumable row")
+        result[values[0]]=consumption_item_signature(values[0],dict(zip(fields,values[1:])))
+    if set(result)!=set(CONSUMPTION_ITEMS):
+        raise DataError("Missing effective consumable row")
+    return result
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--container",required=True)
@@ -104,6 +126,7 @@ def main():
     from .trainer_npc_audit import audit as audit_trainers
     trainer_before=audit_trainers(query)
     before=projection(query,scope,item_ids)
+    consumables_before=effective_consumption(query)
     entries=[line.split() for line in Path(__file__).with_name("world_updates.sha1").read_text().splitlines() if line]
     if len(entries)!=62 or len({e[0] for e in entries})!=62:
         raise DataError("Incomplete update manifest")
@@ -119,6 +142,9 @@ def main():
             mysql(args.container,stream=stream)
         print("M05_MYSQL_APPLIED",name,flush=True)
     after=projection(query,scope,item_ids)
+    if consumables_before!=effective_consumption(query):
+        raise DataError('Effective consumption item signatures changed')
+    print('M05_EFFECTIVE_CONSUMPTION_PASS',flush=True)
     if trainer_before!=audit_trainers(query):
         raise DataError('Effective city trainer mappings changed')
     print('M05_EFFECTIVE_CITY_TRAINERS_PASS',flush=True)

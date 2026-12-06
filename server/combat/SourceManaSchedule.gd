@@ -2,6 +2,7 @@ extends RefCounted
 ## Restricted source-preview scheduler. All rate modifiers must be supplied
 ## explicitly; normal SOURCE_LOCKED matches never instantiate this.
 const Regen = preload("res://server/combat/ManaRegeneration.gd")
+const Consumption = preload("res://server/combat/SourceConsumption.gd")
 var _entries: Dictionary = {}
 var _last_ms: int = 0
 var _configured: bool = false
@@ -65,6 +66,10 @@ func advance(players: Dictionary,tick: int) -> void:
 			var spirit: float = float(p["source_stats"]["base_spirit_mana_per_second"])*float(row["spirit_multiplier"])
 			normal=float(row["mp5_rate"])+spirit
 			interrupted=float(row["mp5_rate"])+spirit*float(row["interrupt_pct"])/100.0
+		# Player::UpdateManaRegen: flat MP5 applies to both cast states.
+		var drink: float=float(Consumption.amount(p,"drink",tick))/5.0
+		normal+=drink
+		interrupted+=drink
 		p["mana"]=regen.advance(int(p["mana"]),int(p["max_mana"]),elapsed,now,last_ms,10,float(row["world_rate"]),
 			normal,interrupted)
 
