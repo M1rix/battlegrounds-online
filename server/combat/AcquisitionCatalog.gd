@@ -71,3 +71,16 @@ func trainer_requirement_status(id: int,trainer_id: int,level: int,known: Dictio
 			return "REQUIRES_SKILL"
 		return "BASE_REQUIREMENTS_MET"
 	return "WRONG_TRAINER"
+
+# Base TDB quote only. MoneyCost is copper, before NPC reputation discount.
+func trainer_quote(id: int,trainer_id: int,level: int,known: Dictionary,base_skills: Dictionary) -> Dictionary:
+	var status: String=trainer_requirement_status(id,trainer_id,level,known,base_skills)
+	if status!="BASE_REQUIREMENTS_MET":
+		return {"status":status}
+	for row: Dictionary in _trainer[id]["requirements"]:
+		if int(row["TrainerId"])==trainer_id:
+			var price: int=int(row["MoneyCost"])
+			if price<0:
+				return {"status":"SOURCE_NOT_VERIFIED"}
+			return {"status":status,"spell_id":id,"trainer_id":trainer_id,"base_cost_copper":price}
+	return {"status":"WRONG_TRAINER"}

@@ -19,6 +19,7 @@ from .world_rows import CREATE, COLUMN, INSERT, rows
 RC_BLOB = "6f933ee69861f91e224bf68dd28f451b09246945"
 RACIAL_SKILLS = {1: 754, 5: 220}  # pinned SharedDefines.h SkillType
 LEVEL = 10
+COMBAT_TRAINER_IDS = {116,118,122,143,205,1459,2136,5143,7300}
 
 def matches(mask, identifier):
     return mask == 0 or bool(mask & (1 << (identifier - 1)))
@@ -128,6 +129,20 @@ def audit(root, world_path, sql, out=None):
     if not {116,2136,118,122}.issubset(by_id) or {475,2139,30449} & by_id:
         raise DataError("Unexpected level-10 trainer candidate set")
     print("M05_TRAINER_CANDIDATE_IDS",sorted(by_id),flush=True)
+    # Player::IsSpellFitByClassAndRace; direct learning, not spell wrapper.
+    for spell_id in sorted(COMBAT_TRAINER_IDS):
+        spell = spells.require(spell_id)
+        if any(spell.u(71+i)==36 for i in range(3)):
+            raise DataError("Unexpected trainer wrapper "+str(spell_id))
+        entries = [a for a in abilities.rows.values() if a.u(2)==spell_id]
+        for race in RACE_IDS:
+            if entries and not any(matches(a.u(3),race) and matches(a.u(4),CLASS_ID)
+                    and any(r.u(1)==a.u(1) and matches(r.u(2),race) and matches(r.u(3),CLASS_ID)
+                            for r in rc.rows.values()) for a in entries):
+                raise DataError("Trainer class/race mismatch "+str(spell_id))
+        if not any(row["SpellId"]==spell_id and row["TrainerId"]==16 for row in eligible):
+            raise DataError("Missing audited trainer entry "+str(spell_id))
+    print("M05_COMBAT_TRAINER_COMPATIBILITY_PASS",sorted(COMBAT_TRAINER_IDS),flush=True)
     trainer_catalog = []
     for spell_id in sorted(by_id):
         spell = spells.require(spell_id)

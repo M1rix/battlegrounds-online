@@ -4,7 +4,9 @@ const Context = preload("res://server/combat/NakedMageContext.gd")
 const Catalog = preload("res://server/combat/AcquisitionCatalog.gd")
 const Channel = preload("res://server/combat/ChannelController.gd")
 const Racial = preload("res://server/combat/RacialControl.gd")
+const TrainerPlan = preload("res://server/combat/TrainerPlan.gd")
 var _slots: Dictionary = {}
+var _test_training_cost: Dictionary = {}
 var activation_error: String = ""
 var _catalog: Catalog = Catalog.new()
 var _channel: Channel = Channel.new()
@@ -40,7 +42,17 @@ func configure_test(accounts: Dictionary) -> bool:
 		if known!=expected:
 			activation_error="TEST_STARTER_OWNERSHIP_INVALID"
 			return false
-		known.append_array(Context.TRAINED)
+		# Test-only exact base source budget. Never a persistent wallet.
+		var quote: Dictionary=TrainerPlan.build(_catalog,16,10,known,{},TrainerPlan.TEST_ORDER,2147483647)
+		if quote.get("status")!="PLAN_READY":
+			activation_error="TEST_TRAINER_PLAN_INVALID"
+			return false
+		var plan: Dictionary=TrainerPlan.build(_catalog,16,10,known,{},TrainerPlan.TEST_ORDER,int(quote["total_copper"]))
+		if plan.get("status")!="PLAN_READY":
+			activation_error="TEST_TRAINER_PLAN_INVALID"
+			return false
+		known=plan["known_ids"]
+		_test_training_cost[key]=int(plan["total_copper"])
 		snapshots[key]={"race":race,"class_id":int(p["class_id"]),"level":int(p["level"]),"known_ids":known,"base_skills":{},"equipment":[],"talents":[],"external_auras":[]}
 		_slots[key]=[205,143,7300,2136,122,118,5143,1459,59752 if race==1 else 7744]
 	if not combat.configure_naked_preview(snapshots,tick):
@@ -69,6 +81,7 @@ func action(key: String,slot: int) -> String:
 func snapshot(key: String) -> Dictionary:
 	var result: Dictionary = super.snapshot(key)
 	result["ctf"]["test_training"]=true
+	result["ctf"]["test_training_base_cost_copper"]=int(_test_training_cost.get(key,0))
 	for row: Dictionary in result["players"]:
 		if row["id"]!=result["self"]:
 			continue

@@ -68,6 +68,7 @@ var _chat_tabs: Dictionary = {}
 var _chat_events: PackedStringArray = []
 var _last_combat_event: String = ""
 var _motion_scale: float = 1.0
+var _forced_yaw: float=0.0
 var _was_alive: bool = true
 var _spellbook: SpellBookPanel
 var _spellbook_button: Button
@@ -487,6 +488,7 @@ func _receive(snapshot: Dictionary) -> void:
 		if id == _self_id:
 			_team = int(row["team"])
 			_authoritative = pos
+			_forced_yaw=angle
 			var alive: bool = int(row.get("hp", 1)) > 0
 			if alive != _was_alive:
 				_clear_input()
@@ -543,7 +545,7 @@ func _process(delta: float) -> void:
 	var local: Hero = _heroes[_self_id]
 	var destination: Vector3 = Vector3(_prediction.position.x, 0, _prediction.position.y)
 	local.position = destination if local.position.distance_to(destination) > 2.0 else local.position.lerp(destination, minf(1.0, delta * 22.0))
-	local.rotation.y = _prediction.yaw if bool(_combat_rows.get(_self_id,{}).get("forced_motion",false)) else _yaw
+	local.rotation.y = _forced_yaw if bool(_combat_rows.get(_self_id,{}).get("forced_motion",false)) else _yaw
 	_render_remote()
 	var focus: Vector3 = local.position + Vector3(0, 1.3, 0)
 	var offset: Vector3 = Vector3(sin(_yaw) * cos(_pitch), sin(_pitch), cos(_yaw) * cos(_pitch)) * _distance

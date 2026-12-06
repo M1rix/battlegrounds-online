@@ -34,6 +34,7 @@ func _initialize() -> void:
 		quit(1)
 		return
 	check(snapshot["ctf"]["test_training"],"explicit test marker")
+	check(snapshot["ctf"]["test_training_base_cost_copper"]==1710,"test training exact source cost")
 	check(snapshot["players"][0]["action_slots"].size()==9,"nine owned slots")
 	for slot: Dictionary in snapshot["players"][0]["action_slots"].values():
 		check(bool(slot["enabled"]),"owned slot enabled")
