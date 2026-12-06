@@ -486,7 +486,38 @@ func _initialize() -> void:
 	check(racial_core.preview_cc_action("a",118,47)=="OK","Poly Undead")
 	racial_core.step(92)
 	check(racial_players["b"]["source_control"].disoriented(),"Undead controlled")
-	check(racial_core.preview_racial_action("b",7744,92)=="OK" and racial_players["b"]["source_control"].disoriented(),"WotF does not remove Poly")
+	check(racial_core.preview_racial_action("b",7744,92)=="CONTROLLED" and racial_players["b"]["source_control"].disoriented() and not racial_players["b"].has("source_racial"),"WotF rejects Poly without cooldown")
+	racial_players["b"]["source_control"].remove(118,preload("res://server/combat/SourceManaSchedule.gd").tick_ms(93))
+	check(racial_core.preview_racial_action("b",7744,93)=="OK","WotF available after Poly")
+	# Existing root and snare removed, DR retained, subsequent damage not
+	# immunized. Fresh Nova root is suppressed during immunity.
+	var root_players: Dictionary = {"a":{"position":Vector2(0,0),"peer":2,"team":1,"target":"b","received":0,"queue":[]},
+		"b":{"position":Vector2(0,3),"peer":3,"team":2,"target":"a","received":0,"queue":[]}}
+	var root_core: CombatCore = CombatCore.new(root_players,rank_book,[])
+	var root_owned: Dictionary = racial_owned.duplicate(true)
+	root_owned["b"]["known_ids"].append(122)
+	root_owned["b"]["known_ids"].append(116)
+	check(root_core.executor.configure_character_preview(root_players,inputs,root_owned,func() -> Dictionary: return {"hit":400,"crit":0.9,"resist":0.5}),"root racial context")
+	check(root_core.preview_cc_action("b",122,1)=="OK" and root_players["a"]["source_control"].rooted(),"root applied")
+	check(root_core.action("b",1,46)=="OK","snare cast")
+	root_core.step(91)
+	root_core.step(97)
+	check(float(root_players["a"]["source_auras"].modifiers(97)["movement_pct"])<0.0,"snare applied")
+	check(root_core.preview_racial_action("a",59752,98)=="OK" and not root_players["a"]["source_control"].rooted() and root_players["a"]["source_auras"].modifiers(98)["movement_pct"]==0,"Human removes root and snare")
+	check(root_core.apply_validated_root("b","a",99)==0,"active immunity rejects root")
+	check(root_core.apply_validated_root("b","a",101)>0 and root_players["a"]["source_control"].rooted(),"root after immunity expiry")
+	# Child crit snapshot and resistance in restricted resolver.
+	var crit_players: Dictionary = {"a":{"position":Vector2(0,0),"peer":2,"team":1,"target":"b","received":0,"queue":[]},
+		"b":{"position":Vector2(0,3),"peer":3,"team":2,"target":"a","received":0,"queue":[]}}
+	var crit_core: CombatCore = CombatCore.new(crit_players,rank_book,[])
+	check(crit_core.executor.configure_character_preview(crit_players,inputs,channel_owned,func() -> Dictionary: return {"hit":400,"crit":0.0,"resist":0.5}),"child crit context")
+	check(crit_core.preview_missiles_action("a",1)=="OK","crit channel")
+	crit_core.step(31)
+	crit_core.step(39)
+	check(crit_players["b"]["hp"]==161 and crit_core.executor.last_resolution["critical"],"child inherited critical damage")
+	crit_players["b"]["position"]=Vector2(0,31)
+	crit_core.step(61)
+	check(not crit_core.executor.channel_active(crit_players["a"]),"target beyond tolerated range cancels")
 	check(locked.preview_racial_action("a",59752,1)=="SOURCE_NOT_VERIFIED","locked racial rejected")
 	print("M05_SOURCE_RUNTIME_CHECKS ",checks," failures=",failures)
 	if failures==0:

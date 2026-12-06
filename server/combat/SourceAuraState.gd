@@ -106,3 +106,10 @@ func view(tick: int,names: Dictionary) -> Array[Dictionary]:
 			continue
 		result.append({"id":id,"name":str(names[id]),"positive":bool(aura["positive"]),"end_tick":int(aura["end"])})
 	return result
+
+# Restricted source mechanic lookup; whole aura removal follows
+# Unit::RemoveAurasWithMechanic (Unit.cpp:4090ff).
+func remove_immune_mechanics(racial: RefCounted,tick: int) -> void:
+	for key: Variant in instances.keys():
+		if int(instances[key]["end"])>tick and racial.immune_to_spell(int(instances[key]["spell"]),tick):
+			instances.erase(key)

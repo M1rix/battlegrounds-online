@@ -38,6 +38,10 @@ def generate(root, sql_path, out):
     # trigger hash and collect independent exact evidence for slow/root.
     for spell_id in (116, 205, 6136, 118, 122, 59752, 7744):
         record = table.require(spell_id)
+        expected = {116:(0,[11,0,0]),205:(0,[11,0,0]),6136:(11,[0,8,0]),
+                    118:(17,[0,0,0]),122:(0,[0,7,0]),59752:(0,[0,0,0]),7744:(0,[0,0,0])}
+        if (record.u(3),[record.u(i) for i in range(83,86)]) != expected[spell_id]:
+            raise DataError("Unexpected racial mechanic source")
         print("M05_RACIAL_MECHANIC_SOURCE",json.dumps({"id":spell_id,"mechanic":record.u(3),
               "effect_mechanics":[record.u(i) for i in range(83,86)]},sort_keys=True),flush=True)
     parent = by_id[5143]

@@ -76,6 +76,12 @@ func parent_spell(base_mana: int) -> Dictionary:
 		"gcd":Rules.ticks(int(_definition["gcd_ms"])),"cooldown":Rules.ticks(int(_definition["cooldown_ms"])),
 		"range":float(_definition["range_yards"])*0.9144,"min_range":float(_definition["min_range_yards"])*0.9144}
 
+# Spell::UpdateChanneledTargetList and Spell.h: 10% tolerance capped
+# at 3 yards. Existing planar geometry excludes creature combat reach.
+func retention_range_m() -> float:
+	var yards: float = float(_definition.get("range_yards",0.0))
+	return (yards+minf(3.0,yards*0.1))*0.9144
+
 func target() -> String:
 	return str(_state.get("target",""))
 

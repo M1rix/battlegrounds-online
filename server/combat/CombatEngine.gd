@@ -11,6 +11,7 @@ const Damage = preload("res://server/combat/DamageResolver.gd")
 const SourceAura = preload("res://server/combat/SourceAuraState.gd")
 const SourceMana = preload("res://server/combat/SourceManaSchedule.gd")
 const SourceControl = preload("res://server/combat/CrowdControlState.gd")
+const Racial = preload("res://server/combat/RacialControl.gd")
 var _mana_schedule: SourceMana
 const RESPAWN_TICKS: int = 300
 var players: Dictionary
@@ -224,6 +225,9 @@ func validated_melee_event(attacker: String,victim: String,event_mask: int,hit_m
 	var proc_id: int = victim_aura.proc_spell(event_mask,hit_mask,tick)
 	if proc_id==0 or not book.definitions.has(proc_id):
 		return false
+	var racial: Racial = players[attacker].get("source_racial") as Racial
+	if racial!=null and racial.immune_to_spell(proc_id,tick):
+		return false
 	var attacker_aura: SourceAura = players[attacker]["source_auras"]
 	return attacker_aura.apply(victim,proc_id,book.definitions[proc_id],tick,executor.rng)
 
@@ -231,6 +235,9 @@ func validated_melee_event(attacker: String,victim: String,event_mask: int,hit_m
 # Frost Nova AoE selection and full hit validation remain separate acceptance gates.
 func apply_validated_root(source: String,target: String,tick: int) -> int:
 	if not enabled or book.ruleset!="SOURCE_PREVIEW" or not executor.has_resolved_context() or not Target.enemy(players,source,target):
+		return 0
+	var racial: Racial = players[target].get("source_racial") as Racial
+	if racial!=null and racial.immune_to_spell(122,tick):
 		return 0
 	var cc: SourceControl = players[target]["source_control"]
 	return cc.apply(book.source_rules.cc_metadata[122],int(players[target]["max_hp"]),SourceMana.tick_ms(tick))

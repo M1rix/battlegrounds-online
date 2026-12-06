@@ -165,6 +165,10 @@ func preview_racial_action(players: Dictionary,key: String,id: int,tick: int) ->
 	if not _learned.knows(key,id):
 		return "NOT_LEARNED"
 	var p: Dictionary = players[key]
+	# Spell::CheckCasterAuras: WotF cannot cancel Polymorph, so it
+	# must reject before starting spell/category cooldown.
+	if id==7744 and p["source_control"].disoriented():
+		return "CONTROLLED"
 	var racial: Racial = p.get("source_racial") as Racial
 	if racial==null:
 		racial=Racial.new()
@@ -174,11 +178,14 @@ func preview_racial_action(players: Dictionary,key: String,id: int,tick: int) ->
 	if result!="OK":
 		return result
 	p["source_racial"]=racial
-	# Polymorph spell-level mechanic 17 is pinned. Root/slow effect
-	# mechanics need independent DBC column 83..85 audit before dispatch.
+	# Unit::RemoveAurasWithMechanic removes the matching aura, not
+	# unrelated positive buffs or DoTs. DR removal keeps its reset timer.
 	var cc: SourceControl = p["source_control"]
-	if racial.immune_to(17,tick):
-		cc.remove(118,SourceMana.tick_ms(tick))
+	for control_id: int in [118,122]:
+		if racial.immune_to_spell(control_id,tick):
+			cc.remove(control_id,SourceMana.tick_ms(tick))
+	var auras: SourceAura = p["source_auras"]
+	auras.remove_immune_mechanics(racial,tick)
 	p["last_event"]="RACIAL_%d" % id
 	return "OK"
 
@@ -232,6 +239,10 @@ func _advance_channel(players: Dictionary,key: String,tick: int) -> Array[Dictio
 	if channel==null or not channel.active():
 		return events
 	if not Target.enemy(players,key,channel.target()) or p["source_control"].disoriented():
+		channel.cancel()
+		return events
+	var position: Vector2 = p["position"]
+	if position.distance_to(players[channel.target()]["position"])>channel.retention_range_m():
 		channel.cancel()
 		return events
 	for event: Dictionary in channel.advance(tick):
@@ -417,7 +428,19 @@ func _apply_source(players: Dictionary,source: String,target: String,spell_id: i
 		if _resolution!=null and spell_id in [133,143]:
 			aura.apply(source,spell_id,spell,tick,rng,func(raw: int) -> Dictionary: return _resolution.periodic_snapshot(source,target,spell_id,spell,raw))
 		else:
-			aura.apply(source,spell_id,spell,tick,rng)
+			var racial: Racial = players[target].get("source_racial") as Racial
+			if spell_id in [116,205] and racial!=null and racial.immune_to(11,tick):
+				# DBC effect0 is snare; direct damage is already resolved.
+				# Retain any other source effect (e.g. aura118) separately.
+				var remaining: Dictionary=spell.duplicate(true)
+				var effects: Array[Dictionary]=[]
+				for effect: Dictionary in spell["effects"]:
+					if int(effect["aura"])!=33:
+						effects.append(effect)
+				remaining["effects"]=effects
+				aura.apply(source,spell_id,remaining,tick,rng)
+			else:
+				aura.apply(source,spell_id,spell,tick,rng)
 		players[target]["armor"]=int(players[target]["base_armor"])+int(aura.modifiers(tick)["armor"])
 		refresh_stats(players,target,tick)
 
@@ -457,7 +480,7 @@ func _apply_cc(players: Dictionary,source: String,target: String,spell_id: int,t
 		return
 	var cc: SourceControl = players[target]["source_control"]
 	var racial: Racial = players[target].get("source_racial") as Racial
-	if spell_id==118 and racial!=null and racial.immune_to(17,tick):
+	if racial!=null and racial.immune_to_spell(spell_id,tick):
 		return
 	var duration: int = cc.apply(book.source_rules.cc_metadata[spell_id],int(players[target]["max_hp"]),SourceMana.tick_ms(tick))
 	if duration>0 and spell_id==118:

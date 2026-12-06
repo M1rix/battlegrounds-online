@@ -85,3 +85,20 @@ func immune_to(mechanic: int,tick: int) -> bool:
 func clear_immunity() -> void:
 	_immune_until=-1
 	_immune_mechanics.clear()
+
+# Pinned DBC EffectMechanic fields 83..85 and spell Mechanic field 3.
+# Whole-aura removal follows Unit::RemoveAurasWithMechanic; effect-only
+# immunity on fresh Frostbolt is handled independently of its damage.
+static func mechanics_for_spell(id: int) -> Array[int]:
+	match id:
+		116,205: return [11]
+		6136: return [11,8]
+		118: return [17]
+		122: return [7]
+	return []
+
+func immune_to_spell(id: int,tick: int) -> bool:
+	for mechanic: int in mechanics_for_spell(id):
+		if immune_to(mechanic,tick):
+			return true
+	return false
