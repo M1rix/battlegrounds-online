@@ -25,3 +25,17 @@ CREATE TABLE IF NOT EXISTS profile_spells (
     learned_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (account_id, spell_id)
 );
+
+-- Direct training receipts remain separate from skill-learn starters.
+-- Internal transaction seam only; no purchase endpoint in M05.
+CREATE TABLE IF NOT EXISTS profile_trained_spells (
+    account_id uuid NOT NULL REFERENCES profiles(account_id) ON DELETE RESTRICT,
+    spell_id integer NOT NULL CHECK (spell_id IN (116,118,122,143,205,1459,2136,5143,7300)),
+    trainer_id integer NOT NULL CHECK (trainer_id = 16),
+    source_commit char(40) NOT NULL CHECK (source_commit ~ '^[0-9a-f]{40}$'),
+    source_sql_sha char(64) NOT NULL CHECK (source_sql_sha ~ '^[0-9a-f]{64}$'),
+    acquisition_sha char(64) NOT NULL CHECK (acquisition_sha ~ '^[0-9a-f]{64}$'),
+    paid_copper bigint NOT NULL CHECK (paid_copper > 0),
+    learned_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (account_id, spell_id)
+);

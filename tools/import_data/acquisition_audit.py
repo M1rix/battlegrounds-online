@@ -142,6 +142,14 @@ def audit(root, world_path, sql, out=None):
                 raise DataError("Trainer class/race mismatch "+str(spell_id))
         if not any(row["SpellId"]==spell_id and row["TrainerId"]==16 for row in eligible):
             raise DataError("Missing audited trainer entry "+str(spell_id))
+    from server.persistence.trainer_rules import validate_projection, DBC_COMMIT as PERSIST_DBC, SQL_SHA as PERSIST_SQL
+    if PERSIST_DBC != DBC_COMMIT or PERSIST_SQL != SQL_SHA:
+        raise DataError("Trainer persistence source mismatch")
+    try:
+        validate_projection(eligible)
+    except ValueError as exc:
+        raise DataError(str(exc)) from exc
+    print("M05_TRAINER_PERSISTENCE_PROJECTION_PASS",flush=True)
     print("M05_COMBAT_TRAINER_COMPATIBILITY_PASS",sorted(COMBAT_TRAINER_IDS),flush=True)
     trainer_catalog = []
     for spell_id in sorted(by_id):
