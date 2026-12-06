@@ -34,6 +34,12 @@ def generate(root, sql_path, out):
         print("M05_CHANNEL_HIT_SOURCE",json.dumps({"id":spell_id,"defense_type":defense,
               "prevention_type":prevention,"mechanic":record.u(3),"attributes3":record.u(7),
               "attributes7":record.u(11),"school":record.u(225)},sort_keys=True),flush=True)
+    # DBCStructure.h EffectMechanic fields 83..85; preserve the original
+    # trigger hash and collect independent exact evidence for slow/root.
+    for spell_id in (116, 205, 6136, 118, 122, 59752, 7744):
+        record = table.require(spell_id)
+        print("M05_RACIAL_MECHANIC_SOURCE",json.dumps({"id":spell_id,"mechanic":record.u(3),
+              "effect_mechanics":[record.u(i) for i in range(83,86)]},sort_keys=True),flush=True)
     parent = by_id[5143]
     child = by_id[7268]
     if [(e["id"],e["aura"],e["trigger"]) for e in parent["effects"]] != [(6,4,0),(6,23,7268)]:

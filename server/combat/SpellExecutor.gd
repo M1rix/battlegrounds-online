@@ -10,6 +10,7 @@ const SourceAura = preload("res://server/combat/SourceAuraState.gd")
 const SourceControl = preload("res://server/combat/CrowdControlState.gd")
 const SourceMana = preload("res://server/combat/SourceManaSchedule.gd")
 const Channel = preload("res://server/combat/ChannelController.gd")
+const Racial = preload("res://server/combat/RacialControl.gd")
 var book: Book
 var validator: Target
 var damage: Callable
@@ -154,6 +155,32 @@ func preview_missiles_action(players: Dictionary,key: String,tick: int) -> Strin
 	if result=="OK":
 		players[key]["resolved_channel"]=true
 	return result
+
+# Explicit learned racial preview. No normal action slot or item grant.
+func preview_racial_action(players: Dictionary,key: String,id: int,tick: int) -> String:
+	if book.ruleset!="SOURCE_PREVIEW" or _learned==null or _resolution==null or id not in [59752,7744]:
+		return "SOURCE_NOT_VERIFIED"
+	if not players.has(key) or int(players[key]["hp"])<=0 or int(players[key]["peer"])==0:
+		return "NOT_ALIVE"
+	if not _learned.knows(key,id):
+		return "NOT_LEARNED"
+	var p: Dictionary = players[key]
+	var racial: Racial = p.get("source_racial") as Racial
+	if racial==null:
+		racial=Racial.new()
+		if racial.load_pinned()!=OK:
+			return "SOURCE_NOT_VERIFIED"
+	var result: String = racial.activate(id,1 if int(p["team"])==1 else 5,tick)
+	if result!="OK":
+		return result
+	p["source_racial"]=racial
+	# Polymorph spell-level mechanic 17 is pinned. Root/slow effect
+	# mechanics need independent DBC column 83..85 audit before dispatch.
+	var cc: SourceControl = p["source_control"]
+	if racial.immune_to(17,tick):
+		cc.remove(118,SourceMana.tick_ms(tick))
+	p["last_event"]="RACIAL_%d" % id
+	return "OK"
 
 func channel_view(p: Dictionary,tick: int) -> Dictionary:
 	var channel: Channel = p.get("source_channel") as Channel
@@ -429,6 +456,9 @@ func _apply_cc(players: Dictionary,source: String,target: String,spell_id: int,t
 	if int(players[target]["hp"])<=0:
 		return
 	var cc: SourceControl = players[target]["source_control"]
+	var racial: Racial = players[target].get("source_racial") as Racial
+	if spell_id==118 and racial!=null and racial.immune_to(17,tick):
+		return
 	var duration: int = cc.apply(book.source_rules.cc_metadata[spell_id],int(players[target]["max_hp"]),SourceMana.tick_ms(tick))
 	if duration>0 and spell_id==118:
 		Cast.cancel(players[target])

@@ -110,6 +110,11 @@ func preview_missiles_action(key: String,tick: int) -> String:
 		return "MATCH_FINISHED"
 	return executor.preview_missiles_action(players,key,tick)
 
+func preview_racial_action(key: String,id: int,tick: int) -> String:
+	if not enabled:
+		return "MATCH_FINISHED"
+	return executor.preview_racial_action(players,key,id,tick)
+
 func preview_buff_action(key: String,target: String,tick: int) -> String:
 	if not enabled:
 		return "MATCH_FINISHED"

@@ -459,6 +459,35 @@ func _initialize() -> void:
 	miss_core.step(39)
 	check(miss_players["b"]["hp"]==197 and miss_core.executor.last_resolution["status"]=="MISS","independent child magic miss")
 	check(locked.preview_missiles_action("a",1)=="SOURCE_NOT_VERIFIED","locked automatic channel rejected")
+	# Racial immunity and category cooldown: only audited supported CC
+	# mechanic 17 is dispatched; no PvP trinket grant.
+	var racial_state = preload("res://server/combat/RacialControl.gd").new()
+	check(racial_state.load_pinned()==OK,"racial trigger hash")
+	check(racial_state.activate(59752,5,1)=="WRONG_RACE","racial wrong race")
+	check(racial_state.activate(59752,1,1)=="OK","Human source racial")
+	check(racial_state.cooldown_end(59752)==3601 and racial_state.category_end(1166)==1351,"Human 120s own / 45s shared category")
+	check(racial_state.immune_to(17,1) and not racial_state.immune_to(17,4),"Human 100ms immunity")
+	check(racial_state.activate(59752,1,1351)=="COOLDOWN","shared expiry does not reset own cooldown")
+	var undead_state = preload("res://server/combat/RacialControl.gd").new()
+	check(undead_state.load_pinned()==OK and undead_state.activate(7744,5,1)=="OK","Undead source racial")
+	check(undead_state.cooldown_end(7744)==3601 and undead_state.category_end(1182)==1351 and undead_state.category_end(1166)==1351,"Undead own and category cooldown")
+	check(undead_state.immune_to(1,1) and undead_state.immune_to(5,1) and undead_state.immune_to(10,1) and not undead_state.immune_to(17,1),"WotF charm fear sleep not polymorph")
+	var racial_players: Dictionary = {"a":{"position":Vector2(0,0),"peer":2,"team":1,"target":"b","received":0,"queue":[]},
+		"b":{"position":Vector2(0,3),"peer":3,"team":2,"target":"a","received":0,"queue":[]}}
+	var racial_core: CombatCore = CombatCore.new(racial_players,rank_book,[])
+	var racial_owned: Dictionary = {"a":{"race":1,"class_id":8,"level":10,"known_ids":[133,168,59752,118],"base_skills":{}},
+		"b":{"race":5,"class_id":8,"level":10,"known_ids":[133,168,7744,118],"base_skills":{}}}
+	check(racial_core.executor.configure_character_preview(racial_players,inputs,racial_owned,func() -> Dictionary: return {"hit":400,"crit":0.9,"resist":0.5}),"racial explicit ownership")
+	check(racial_core.preview_racial_action("a",7744,1)=="NOT_LEARNED","no other racial grant")
+	check(racial_core.preview_cc_action("b",118,1)=="OK","Poly Human")
+	racial_core.step(46)
+	check(racial_players["a"]["source_control"].disoriented(),"Human controlled")
+	check(racial_core.preview_racial_action("a",59752,46)=="OK" and not racial_players["a"]["source_control"].disoriented(),"Human removes Poly")
+	check(racial_core.preview_cc_action("a",118,47)=="OK","Poly Undead")
+	racial_core.step(92)
+	check(racial_players["b"]["source_control"].disoriented(),"Undead controlled")
+	check(racial_core.preview_racial_action("b",7744,92)=="OK" and racial_players["b"]["source_control"].disoriented(),"WotF does not remove Poly")
+	check(locked.preview_racial_action("a",59752,1)=="SOURCE_NOT_VERIFIED","locked racial rejected")
 	print("M05_SOURCE_RUNTIME_CHECKS ",checks," failures=",failures)
 	if failures==0:
 		print("M05_SOURCE_RUNTIME_PASS")

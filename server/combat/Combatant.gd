@@ -28,6 +28,8 @@ func clear_effects() -> void:
 		state["source_control"].clear_on_death()
 	if state.has("source_channel"):
 		state["source_channel"].cancel()
+	if state.has("source_racial"):
+		state["source_racial"].clear_immunity()
 
 func respawn() -> void:
 	state["hp"] = state["max_hp"]
