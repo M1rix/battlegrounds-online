@@ -322,6 +322,38 @@ func _initialize() -> void:
 	check(int(rank_players["b"]["hp"])>=rank_hp-39 and int(rank_players["b"]["hp"])<=rank_hp-35,"rank 2 frost damage")
 	check(is_equal_approx(rank_core.movement(rank_players["b"],Vector2(1,0),399).length(),0.6),"rank 2 frost slow")
 	check(locked.executor.preview_rank_action(owned_players,"a",143,1)=="SOURCE_NOT_VERIFIED","live rank blocked")
+	# Arcane Intellect source stat lifecycle: friendly targeted, learned, no
+	# free refill on increase, clamp on expiry, current crit and regen projection.
+	var buff_players: Dictionary = {"a":{"position":Vector2(0,0),"peer":2,"team":1,"target":"b","received":0,"queue":[]},
+		"b":{"position":Vector2(0,3),"peer":3,"team":2,"target":"a","received":0,"queue":[]},
+		"c":{"position":Vector2(0,2),"peer":4,"team":1,"target":"b","received":0,"queue":[]}}
+	var buff_core: CombatCore = CombatCore.new(buff_players,rank_book,[])
+	var buff_owned: Dictionary = {"a":{"race":1,"class_id":8,"level":10,"known_ids":[133,168,1459],"base_skills":{}},
+		"b":{"race":5,"class_id":8,"level":10,"known_ids":[133,168],"base_skills":{}},
+		"c":{"race":1,"class_id":8,"level":10,"known_ids":[133,168,1459],"base_skills":{}}}
+	var buff_inputs: Dictionary = {"a":zero.duplicate(true),"b":zero.duplicate(true),"c":zero.duplicate(true)}
+	check(buff_core.executor.configure_character_preview(buff_players,buff_inputs,buff_owned,func() -> Dictionary: return {"hit":400,"crit":0.9,"resist":0.5}),"buff ownership and racial context")
+	var unbuffed: Dictionary = buff_players["a"]["source_stats"].duplicate(true)
+	check(buff_core.preview_buff_action("a","b",1)=="INVALID_TARGET" and buff_players["a"]["mana"]==456,"buff hostile rejected")
+	check(buff_core.preview_buff_action("b","b",1)=="NOT_LEARNED","buff unlearned")
+	check(buff_core.preview_buff_action("a","a",1)=="OK","self Arcane Intellect")
+	check(buff_players["a"]["mana"]==396 and buff_players["a"]["max_mana"]==486,"cost from create mana, no refill")
+	check(int(buff_players["a"]["source_stats"]["intellect"])==38,"source +2 intellect")
+	check(float(buff_players["a"]["source_stats"]["base_spell_crit_pct"])>float(unbuffed["base_spell_crit_pct"]),"crit recomputed")
+	check(float(buff_players["a"]["source_stats"]["base_spirit_mana_per_second"])>float(unbuffed["base_spirit_mana_per_second"]),"regen recomputed")
+	check(buff_core.preview_buff_action("c","a",2)=="OK" and buff_players["a"]["max_mana"]==486,"friendly buff no stack")
+	check(buff_players["a"]["source_auras"].instances.size()==1,"exclusive mage intellect aura")
+	check(buff_core.aura_view("a",2)[0]["positive"],"positive friendly aura")
+	buff_players["a"]["mana"]=486
+	buff_core.step(54002)
+	check(buff_players["a"]["max_mana"]==456 and buff_players["a"]["mana"]==456,"expiry caps current mana")
+	check(buff_players["a"]["source_stats"]==unbuffed,"base stats restored")
+	check(buff_core.preview_buff_action("a","c",54003)=="OK" and buff_players["c"]["max_mana"]==486,"ally receives buff")
+	buff_core._damage("c",999,"b",54004)
+	check(buff_players["c"]["max_mana"]==456 and buff_players["c"]["source_auras"].instances.is_empty(),"death removes stat buff")
+	buff_core.step(54304)
+	check(buff_players["c"]["mana"]==456 and buff_players["c"]["max_mana"]==456,"respawn base mana")
+	check(locked.preview_buff_action("a","a",1)=="SOURCE_NOT_VERIFIED","lock rejects stat buff")
 	print("M05_SOURCE_RUNTIME_CHECKS ",checks," failures=",failures)
 	if failures==0:
 		print("M05_SOURCE_RUNTIME_PASS")

@@ -33,7 +33,8 @@ func configure(players: Dictionary,profiles: Dictionary,inputs: Dictionary,tick:
 		var spirit: float = float(profiles[race]["base_spirit_mana_per_second"])*float(row["spirit_multiplier"])
 		var mp5_rate: float = float(row["mp5"])/5.0
 		next[key]={"regen":Regen.new(),"normal":mp5_rate+spirit,
-			"interrupted":mp5_rate+spirit*float(row["interrupt_pct"])/100.0,"world_rate":float(row["world_rate"])}
+			"interrupted":mp5_rate+spirit*float(row["interrupt_pct"])/100.0,"world_rate":float(row["world_rate"]),"spirit_multiplier":float(row["spirit_multiplier"]),
+			"mp5_rate":mp5_rate,"interrupt_pct":float(row["interrupt_pct"])}
 	_entries=next
 	_last_ms=tick_ms(tick)
 	_configured=true
@@ -58,8 +59,14 @@ func advance(players: Dictionary,tick: int) -> void:
 		var regen: Regen = row["regen"]
 		var last_tick: int = int(p.get("last_mana_use_tick",-1))
 		var last_ms: int = tick_ms(last_tick) if last_tick>=0 else -1
+		var normal: float = float(row["normal"])
+		var interrupted: float = float(row["interrupted"])
+		if p.has("source_stats"):
+			var spirit: float = float(p["source_stats"]["base_spirit_mana_per_second"])*float(row["spirit_multiplier"])
+			normal=float(row["mp5_rate"])+spirit
+			interrupted=float(row["mp5_rate"])+spirit*float(row["interrupt_pct"])/100.0
 		p["mana"]=regen.advance(int(p["mana"]),int(p["max_mana"]),elapsed,now,last_ms,10,float(row["world_rate"]),
-			float(row["normal"]),float(row["interrupted"]))
+			normal,interrupted)
 
 func clear_fraction(key: String) -> void:
 	if _entries.has(key):

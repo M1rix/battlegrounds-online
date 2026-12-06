@@ -10,7 +10,9 @@ func apply(source: String, spell_id: int, spell: Dictionary, tick: int, rng: Ran
 		if int(effect["kind"])==2:
 			continue
 		var kind: int = int(effect["aura"])
-		if int(effect["kind"])!=6 or kind not in [3,22,33,42,118,138]:
+		if int(effect["kind"])!=6 or kind not in [3,22,29,33,42,118,138]:
+			return false
+		if kind==29 and (spell_id!=1459 or int(effect["misc"])!=3):
 			return false
 		var raw: int = rng.randi_range(int(effect["min"]),int(effect["max"]))
 		var instance: Dictionary = {"kind":kind,"amount":raw,"misc":int(effect["misc"]),"trigger":int(effect["trigger"]),
@@ -28,14 +30,14 @@ func apply(source: String, spell_id: int, spell: Dictionary, tick: int, rng: Ran
 	var chain: int = int(spell.get("rank_chain",spell_id))
 	for key: Variant in instances.keys():
 		var existing: Dictionary = instances[key]
-		if str(existing["source"])==source and int(existing.get("rank_chain",existing["spell"]))==chain:
+		if (str(existing["source"])==source or spell_id==1459) and int(existing.get("rank_chain",existing["spell"]))==chain:
 			instances.erase(key)
 	instances["%d:%s" % [spell_id,source]]={"spell":spell_id,"rank_chain":chain,"source":source,"end":tick+int(spell["duration"]),
-		"dispel":int(spell["dispel"]),"positive":bool(spell["self"]),"effects":effects}
+		"dispel":int(spell["dispel"]),"positive":bool(spell["self"]) or bool(spell.get("friendly",false)),"effects":effects}
 	return true
 
 func modifiers(tick: int) -> Dictionary:
-	var result: Dictionary = {"armor":0,"movement_pct":0,"melee_haste_pct":0,"healing_pct":0}
+	var result: Dictionary = {"armor":0,"movement_pct":0,"melee_haste_pct":0,"healing_pct":0,"intellect":0}
 	for aura: Variant in instances.values():
 		if int(aura["end"])<=tick:
 			continue
@@ -45,6 +47,7 @@ func modifiers(tick: int) -> Dictionary:
 				22:
 					if int(effect["misc"]) & 1:
 						result["armor"]+=amount
+				29: result["intellect"]+=amount
 				33: result["movement_pct"]=mini(int(result["movement_pct"]),amount)
 				118: result["healing_pct"]+=amount
 				138: result["melee_haste_pct"]=mini(int(result["melee_haste_pct"]),amount)

@@ -95,6 +95,11 @@ func action(key: String, slot: int, tick: int) -> String:
 		return "MATCH_FINISHED"
 	return executor.action(players, key, slot, tick)
 
+func preview_buff_action(key: String,target: String,tick: int) -> String:
+	if not enabled:
+		return "MATCH_FINISHED"
+	return executor.preview_buff_action(players,key,target,tick)
+
 func preview_cc_action(key: String,spell_id: int,tick: int) -> String:
 	if not enabled:
 		return "MATCH_FINISHED"
@@ -118,6 +123,7 @@ func _damage(key: String, amount: int, source: String, tick: int,spell_id: int =
 	p["deaths"] = int(p["deaths"]) + 1
 	p["respawn"] = tick + RESPAWN_TICKS
 	unit.clear_effects()
+	executor.refresh_stats(players,key,tick)
 	if _mana_schedule!=null:
 		_mana_schedule.clear_fraction(key)
 	p["target"] = ""
@@ -157,6 +163,7 @@ func step(tick: int) -> void:
 			for event: Dictionary in aura.advance(tick):
 				executor.apply_periodic_event(players,str(key),event,tick)
 			p["armor"] = int(p["base_armor"])+int(aura.modifiers(tick)["armor"])
+			executor.refresh_stats(players,str(key),tick)
 		elif book.ruleset=="FIXTURE":
 			if tick % 30 == 0:
 				p["mana"] = mini(int(p["max_mana"]),int(p["mana"])+5)
@@ -181,6 +188,7 @@ func finish() -> void:
 	executor.impacts.clear()
 	for unit: Variant in units.values():
 		unit.clear_effects()
+		executor.refresh_stats(players,unit.id,0)
 		unit.state["target"] = ""
 
 func validated_melee_event(attacker: String,victim: String,event_mask: int,hit_mask: int,tick: int) -> bool:

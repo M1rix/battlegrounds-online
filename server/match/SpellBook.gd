@@ -83,7 +83,7 @@ func load_fixture() -> void:
 
 func can_execute(spell_id: int) -> bool:
 	# No source spell has passed complete combat fidelity and network acceptance yet.
-	return ruleset in ["FIXTURE","SOURCE_PREVIEW"] and definitions.has(spell_id) and (spell_id in SLOT_IDS.values() or (ruleset=="SOURCE_PREVIEW" and spell_id in [118,122,143,205,7300]))
+	return ruleset in ["FIXTURE","SOURCE_PREVIEW"] and definitions.has(spell_id) and (spell_id in SLOT_IDS.values() or (ruleset=="SOURCE_PREVIEW" and spell_id in [118,122,143,205,7300,1459]))
 
 func slot_view() -> Dictionary:
 	var result: Dictionary = {}

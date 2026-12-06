@@ -4,7 +4,7 @@ const SHA: String = "fa94865e8dafb5ad3a843efa27ddf24f4bf5915d18a26a38098f1070c1b
 const Damage = preload("res://server/combat/DamageResolver.gd")
 const Stats = preload("res://server/combat/StatCalculator.gd")
 const Rules = preload("res://server/combat/SourceRules.gd")
-const SIGNATURES: Dictionary = {143:[[2,0],[6,3]],205:[[6,33],[2,0],[6,118]],7300:[[6,22],[6,42]]}
+const SIGNATURES: Dictionary = {143:[[2,0],[6,3]],205:[[6,33],[2,0],[6,118]],7300:[[6,22],[6,42]],1459:[[6,29]]}
 var definitions: Dictionary = {}
 var metadata: Dictionary = {}
 
@@ -33,9 +33,9 @@ func load_pinned(base_mana: int) -> Error:
 		next_meta[id]=row.duplicate(true)
 		if not SIGNATURES.has(id):
 			continue
-		if not ranks.has(id) or int(ranks[id]["rank"])!=2 or int(row["level"])>10:
+		if (id!=1459 and (not ranks.has(id) or int(ranks[id]["rank"])!=2)) or int(row["level"])>10:
 			return ERR_INVALID_DATA
-		var chain: int = int(ranks[id]["first_spell_id"])
+		var chain: int = id if id==1459 else int(ranks[id]["first_spell_id"])
 		var signatures: Array = []
 		var effects: Array[Dictionary] = []
 		var direct: float = 0.0
@@ -53,13 +53,13 @@ func load_pinned(base_mana: int) -> Error:
 				periodic=float(effect["coefficient"])
 		if signatures!=SIGNATURES[id]:
 			return ERR_INVALID_DATA
-		next[id]={"name":str(row["name"]),"level":int(row["level"]),"rank_chain":chain,"rank":2,
+		next[id]={"name":str(row["name"]),"level":int(row["level"]),"rank_chain":chain,"rank":1 if id==1459 else 2,
 			"cast":Rules.ticks(int(row["cast"])),"gcd":Rules.ticks(int(row["gcd"])),
 			"cooldown":Rules.ticks(maxi(int(row["cooldown"]),int(row["category_cooldown"]))),
 			"range":float(row["range"][2])*0.9144,"min_range":float(row["range"][0])*0.9144,
 			"cost":Stats.mana_cost(base_mana,int(row["cost"]),int(row["pct"])),"effects":effects,
 			"duration":Rules.ticks(int(row["duration"][0])),"school":int(row["school"]),"dispel":int(row["dispel"]),
-			"speed":float(row["speed"]),"self":id==7300,"interrupt_flags":int(row["interrupt"]),
+			"speed":float(row["speed"]),"self":id==7300,"friendly":id==1459,"interrupt_flags":int(row["interrupt"]),
 			"damage_pushback":(int(row["attributes"][7]) & 0x40)==0 and (int(row["attributes"][3]) & 0x02000000)==0,
 			"max_level":int(row["max_level"]),"direct_coefficient":direct,"periodic_coefficient":periodic,
 			"direct_can_crit":id in [143,205],"direct_binary":false}

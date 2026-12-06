@@ -88,3 +88,7 @@ func resolve_periodic(target: String,snapshot: Dictionary,rolls: Dictionary) -> 
 
 func pushback_reduction(target: String) -> int:
 	return int(_inputs[target]["pushback_reduce_pct"]) if _inputs.has(target) else -1
+
+func update_profile(key: String,projected: Dictionary) -> void:
+	if _profiles.has(key):
+		_profiles[key]=projected.duplicate(true)

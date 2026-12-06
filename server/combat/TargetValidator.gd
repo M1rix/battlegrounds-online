@@ -47,7 +47,10 @@ func area_enemies(players: Dictionary,key: String,radius: float) -> Array[String
 func validate(players: Dictionary, key: String, target: String, spell: Dictionary) -> String:
 	if bool(spell.get("self",false)):
 		return "OK" if key==target and players.has(key) and int(players[key]["hp"])>0 and int(players[key]["peer"])!=0 else "INVALID_TARGET"
-	if not enemy(players, key, target):
+	if bool(spell.get("friendly",false)):
+		if not players.has(key) or not players.has(target) or int(players[key]["team"])!=int(players[target]["team"]) or int(players[key]["hp"])<=0 or int(players[target]["hp"])<=0 or int(players[key]["peer"])==0 or int(players[target]["peer"])==0:
+			return "INVALID_TARGET"
+	elif not enemy(players, key, target):
 		return "INVALID_TARGET"
 	var pos: Vector2 = players[key]["position"]
 	var other: Vector2 = players[target]["position"]

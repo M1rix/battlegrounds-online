@@ -21,6 +21,8 @@ var last_resolution: Dictionary = {}
 const Acquisition = preload("res://server/combat/AcquisitionCatalog.gd")
 const Learned = preload("res://server/combat/LearnedSpellState.gd")
 var _learned: Learned
+const Stats = preload("res://server/combat/StatCalculator.gd")
+var _stat_bases: Dictionary = {}
 
 func _init(spellbook: Book, target_validator: Target, damage_callback: Callable) -> void:
 	book = spellbook
@@ -60,6 +62,10 @@ func configure_character_preview(players: Dictionary,inputs: Dictionary,snapshot
 	_learned=state
 	_resolution=context
 	_test_rolls=rolls
+	_stat_bases.clear()
+	for key: Variant in players:
+		_stat_bases[key]=profiles[1 if int(players[key]["team"])==1 else 5].duplicate(true)
+		refresh_stats(players,str(key),0)
 	return true
 
 func has_resolved_context() -> bool:
@@ -86,7 +92,12 @@ func preview_rank_action(players: Dictionary,key: String,spell_id: int,tick: int
 		return "SOURCE_NOT_VERIFIED"
 	return _action_spell(players,key,spell_id,tick)
 
-func _action_spell(players: Dictionary,key: String,spell_id: int,tick: int) -> String:
+func preview_buff_action(players: Dictionary,key: String,target: String,tick: int) -> String:
+	if book.ruleset!="SOURCE_PREVIEW" or _learned==null or _resolution==null or not book.definitions.has(1459):
+		return "SOURCE_NOT_VERIFIED"
+	return _action_spell(players,key,1459,tick,target)
+
+func _action_spell(players: Dictionary,key: String,spell_id: int,tick: int,explicit_target: String = "") -> String:
 	if not players.has(key) or int(players[key]["hp"]) <= 0 or int(players[key]["peer"]) == 0:
 		return "NOT_ALIVE"
 	var p: Dictionary = players[key]
@@ -97,7 +108,7 @@ func _action_spell(players: Dictionary,key: String,spell_id: int,tick: int) -> S
 	if _learned!=null and not _learned.knows(key,spell_id):
 		return "NOT_LEARNED"
 	var spell: Dictionary = book.definitions[spell_id]
-	if spell_id in [143,205,7300] and (_resolution==null or _learned==null):
+	if spell_id in [143,205,7300,1459] and (_resolution==null or _learned==null):
 		return "UNVERIFIED_CONTEXT"
 	if spell_id in [118,122] and _resolution==null:
 		return "UNVERIFIED_CONTEXT"
@@ -111,7 +122,9 @@ func _action_spell(players: Dictionary,key: String,spell_id: int,tick: int) -> S
 	if int(p["mana"]) < int(spell["cost"]):
 		return "NO_MANA"
 	var target: String = key if bool(spell.get("self",false)) else str(p["target"])
-	if _resolution!=null and key!=target and not _resolution.ready_for(key,target,spell_id,spell):
+	if bool(spell.get("friendly",false)):
+		target=explicit_target
+	if _resolution!=null and key!=target and not bool(spell.get("friendly",false)) and not _resolution.ready_for(key,target,spell_id,spell):
 		return "UNVERIFIED_CONTEXT"
 	var valid: String = validator.validate(players, key, target, spell)
 	if valid != "OK":
@@ -128,7 +141,7 @@ func execute(players: Dictionary, key: String, target: String, spell_id: int, ti
 		return
 	if _learned!=null and not _learned.knows(key,spell_id):
 		return
-	if spell_id in [143,205,7300] and (_resolution==null or _learned==null):
+	if spell_id in [143,205,7300,1459] and (_resolution==null or _learned==null):
 		return
 	if not players.has(key) or (spell_id in [118,122] and _resolution==null):
 		return
@@ -136,7 +149,7 @@ func execute(players: Dictionary, key: String, target: String, spell_id: int, ti
 	var spell: Dictionary = book.definitions[spell_id]
 	if book.ruleset=="SOURCE_PREVIEW" and p["source_control"].disoriented():
 		return
-	if _resolution!=null and key!=target and not _resolution.ready_for(key,target,spell_id,spell):
+	if _resolution!=null and key!=target and not bool(spell.get("friendly",false)) and not _resolution.ready_for(key,target,spell_id,spell):
 		p["last_event"]="CAST_FAILED"
 		return
 	if validator.validate(players, key, target, spell) != "OK" or int(p["mana"]) < int(spell["cost"]):
@@ -208,6 +221,7 @@ func _apply_source(players: Dictionary,source: String,target: String,spell_id: i
 		else:
 			aura.apply(source,spell_id,spell,tick,rng)
 		players[target]["armor"]=int(players[target]["base_armor"])+int(aura.modifiers(tick)["armor"])
+		refresh_stats(players,target,tick)
 
 func apply_periodic_event(players: Dictionary,target: String,event: Dictionary,tick: int) -> void:
 	if book.ruleset!="SOURCE_PREVIEW" or not players.has(target) or int(players[target]["hp"])<=0:
@@ -260,3 +274,12 @@ func apply_cast_damage(p: Dictionary,key: String,source_spell: int,tick: int) ->
 	if reduce<0:
 		return
 	Cast.on_direct_damage(p,tick,int(book.definitions[cast_id]["interrupt_flags"]),reduce)
+
+func refresh_stats(players: Dictionary,key: String,tick: int) -> void:
+	if book.ruleset!="SOURCE_PREVIEW" or not _stat_bases.has(key) or not players.has(key):
+		return
+	var p: Dictionary = players[key]
+	var aura: SourceAura = p["source_auras"]
+	var projected: Dictionary = Stats.project_intellect(_stat_bases[key],int(aura.modifiers(tick)["intellect"]),book.source_rules.coefficients)
+	Stats.apply_projection(p,projected)
+	_resolution.update_profile(key,projected)
