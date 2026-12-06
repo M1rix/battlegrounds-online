@@ -18,6 +18,9 @@ const SourceResolution = preload("res://server/combat/SourceResolution.gd")
 var _resolution: SourceResolution
 var _test_rolls: Callable
 var last_resolution: Dictionary = {}
+const Acquisition = preload("res://server/combat/AcquisitionCatalog.gd")
+const Learned = preload("res://server/combat/LearnedSpellState.gd")
+var _learned: Learned
 
 func _init(spellbook: Book, target_validator: Target, damage_callback: Callable) -> void:
 	book = spellbook
@@ -32,6 +35,29 @@ func configure_resolved_preview(players: Dictionary,inputs: Dictionary,rolls: Ca
 	var context: SourceResolution = SourceResolution.new()
 	if not context.configure(players,book.source_rules.profiles,inputs):
 		return false
+	_resolution=context
+	_test_rolls=rolls
+	return true
+
+# Explicit ownership and racial-context harness; no lobby/RPC entry point.
+# Existing raw golden fixtures remain separate. Neither catalog nor level
+# alone may make a spell usable in this profile.
+func configure_character_preview(players: Dictionary,inputs: Dictionary,snapshots: Dictionary,rolls: Callable = Callable()) -> bool:
+	if book.ruleset!="SOURCE_PREVIEW":
+		return false
+	var catalog: Acquisition = Acquisition.new()
+	if catalog.load_pinned()!=OK:
+		return false
+	var state: Learned = Learned.new()
+	if not state.configure(catalog,players,snapshots):
+		return false
+	var profiles: Dictionary = book.source_rules.racial_preview_profiles()
+	if profiles.is_empty():
+		return false
+	var context: SourceResolution = SourceResolution.new()
+	if not context.configure(players,profiles,inputs):
+		return false
+	_learned=state
 	_resolution=context
 	_test_rolls=rolls
 	return true
@@ -63,6 +89,8 @@ func _action_spell(players: Dictionary,key: String,spell_id: int,tick: int) -> S
 		if book.ruleset=="SOURCE_LOCKED" and book.definitions.has(spell_id):
 			return "SOURCE_NOT_VERIFIED"
 		return "UNSUPPORTED_SPELL"
+	if _learned!=null and not _learned.knows(key,spell_id):
+		return "NOT_LEARNED"
 	var spell: Dictionary = book.definitions[spell_id]
 	if spell_id in [118,122] and _resolution==null:
 		return "UNVERIFIED_CONTEXT"
@@ -90,6 +118,8 @@ func _action_spell(players: Dictionary,key: String,spell_id: int,tick: int) -> S
 
 func execute(players: Dictionary, key: String, target: String, spell_id: int, tick: int) -> void:
 	if not book.can_execute(spell_id):
+		return
+	if _learned!=null and not _learned.knows(key,spell_id):
 		return
 	if not players.has(key) or (spell_id in [118,122] and _resolution==null):
 		return

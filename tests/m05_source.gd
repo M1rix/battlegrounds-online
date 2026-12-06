@@ -272,6 +272,26 @@ func _initialize() -> void:
 	check(racial_resolver.resolve("a","b",2136,cc_book.definitions[2136],30,{"hit":500,"crit":0.9,"resist":0.5})["status"]=="HIT","fire not penalized")
 	check(poly_core.configure_racial_preview_regeneration({"a":{"world_rate":1.0,"spirit_multiplier":1.0,"mp5":0.0,"interrupt_pct":0.0},"b":{"world_rate":1.0,"spirit_multiplier":1.0,"mp5":0.0,"interrupt_pct":0.0}},180),"racial scheduler")
 	check(not locked.configure_racial_preview_regeneration({},0),"real lock rejects racial harness")
+	var owned_players: Dictionary = {"a":{"position":Vector2(0,0),"peer":2,"team":1,"target":"b","received":0,"queue":[]},
+		"b":{"position":Vector2(0,3),"peer":3,"team":2,"target":"a","received":0,"queue":[]}}
+	var owned_core: CombatCore = CombatCore.new(owned_players,cc_book,[])
+	var ownership: Dictionary = {"a":{"race":1,"class_id":8,"level":10,"known_ids":[133,168,116,205],"base_skills":{}},
+		"b":{"race":5,"class_id":8,"level":10,"known_ids":[133,168],"base_skills":{}}}
+	var inputs: Dictionary = {"a":zero.duplicate(true),"b":zero.duplicate(true)}
+	var invalid_ownership: Dictionary = ownership.duplicate(true)
+	invalid_ownership["a"]["known_ids"]=[205]
+	check(not owned_core.executor.configure_character_preview(owned_players,inputs,invalid_ownership),"rank prerequisite ownership")
+	invalid_ownership["a"]["known_ids"]=[133,7744]
+	check(not owned_core.executor.configure_character_preview(owned_players,inputs,invalid_ownership),"cross race ownership")
+	check(owned_core.executor.configure_character_preview(owned_players,inputs,ownership,func() -> Dictionary: return {"hit":400,"crit":0.9,"resist":0.5}),"explicit character preview")
+	ownership["a"]["known_ids"].append(2136)
+	check(owned_core.action("a",4,1)=="NOT_LEARNED","catalog and level do not grant")
+	check(owned_core.preview_cc_action("a",122,1)=="NOT_LEARNED","unlearned CC blocked")
+	owned_core.executor.execute(owned_players,"a","b",2136,1)
+	check(owned_players["b"]["hp"]==197 and owned_players["a"]["mana"]==456 and owned_players["a"]["gcd"]==0,"unlearned direct execution rejected")
+	check(owned_core.action("a",1,1)=="OK","learned rank cast")
+	check(owned_core.action("b",1,1)=="NOT_LEARNED","ownership per character")
+	check(not locked.executor.configure_character_preview(owned_players,inputs,ownership),"locked context rejected")
 	print("M05_SOURCE_RUNTIME_CHECKS ",checks," failures=",failures)
 	if failures==0:
 		print("M05_SOURCE_RUNTIME_PASS")
