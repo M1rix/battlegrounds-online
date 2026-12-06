@@ -34,3 +34,6 @@ SourceResolution and SourceManaSchedule require every modifier input explicitly 
 
 ## SoT 0.1.21 acquisition gate
 Do not equate DBC required level with learned ability. Source acquisition audit joins playercreateinfo_skills with SkillRaceClassInfo/SkillLineAbility and trainer rows. It is candidate evidence, not complete training/reward replay. Human/Undead passive and active racials must be included in production context. CC casting harness is isolated and not a production entrypoint. SOURCE_LOCKED unchanged.
+
+## SoT 0.1.22 — acquisition and rank data
+Source-only acquisition.json and spell_extension.json are generated in ignored server storage; hashes pinned, deterministic Windows/Linux. Candidate rows and necessary trainer prerequisites do not constitute learned state or purchase authorization. Explicit ownership snapshot used only in test preview; rank-two actions require ownership and resolved context. Racial modifiers only where verified; other racial and class spells remain blocked. No live grants or unlock.

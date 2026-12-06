@@ -35,3 +35,6 @@ Every gameplay rule or definition requires pinned DBC/TDB/core provenance, joins
 
 ## M05 0.1.21 evidence
 120 source runtime checks, 22 policy checks, 12 source-audited trainer candidates; previous final M00–M04 and real locked-catalog browser regression passed. See exact per-commit runs in M05_CONTINUATION.md. No active source multiplayer acceptance, no unlock.
+
+## M05 0.1.22
+164 real-source preview checks passed; acquisition and spell extension packs verified across Windows/Linux. Previous full locked network regression passed, final code CI snapshot in M05_CONTINUATION.md. Active source combat not accepted. No Actions Artifacts.

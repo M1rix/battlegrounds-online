@@ -52,3 +52,6 @@ SourceResolution holds explicit trusted test modifiers and pinned DBC/profile co
 
 ## M05 CC cast integration
 SourceRules retains separate CC definitions; SpellBook.load_cc_preview is an internal test profile, not lobby mode. SpellExecutor resolves and routes CC impacts; CombatEngine owns lifecycle and movement control; CastController applies bounded direct-damage pushback. Acquisition audit is offline and never mutates player learned state. Remaining split between raw preview and explicit resolved test context is architectural debt, not final live combat design.
+
+## M05 character preview
+AcquisitionCatalog is verified immutable read model; LearnedSpellState validates a supplied isolated ownership snapshot; RacialModifiers derives a scoped stat/hit projection; SpellExtension loads pinned rank-two handlers. SpellExecutor rechecks ownership before execution and source rank aura replacement uses chain metadata. No persisted acquisition or full dynamic stat projection yet. All new profiles are internal tests, no new RPC.
