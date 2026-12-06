@@ -14,6 +14,20 @@ var spells: Dictionary = {}
 var audited_catalog: Array[Dictionary] = []
 var cc_metadata: Dictionary = {}
 var cc_spells: Dictionary = {}
+const Acquisition = preload("res://server/combat/AcquisitionCatalog.gd")
+const Racials = preload("res://server/combat/RacialModifiers.gd")
+
+func racial_preview_profiles() -> Dictionary:
+	var catalog: Acquisition = Acquisition.new()
+	if catalog.load_pinned()!=OK or coefficients==null:
+		return {}
+	var result: Dictionary = {}
+	for race: Variant in profiles:
+		var row: Dictionary = Racials.derive(catalog,coefficients,int(race),profiles[race])
+		if row.is_empty():
+			return {}
+		result[race]=row
+	return result
 
 func load_pinned() -> Error:
 	profiles.clear()

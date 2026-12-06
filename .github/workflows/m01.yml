@@ -77,6 +77,7 @@ jobs:
           if ($gt -ne "9ea7a60c961ac434fc2b0364d471a51f81f94f277fab7b5f2cac166283e5b4b8") { throw "GT coefficients hash mismatch" }
           Write-Output "M05_WINDOWS_GT_SHA_PASS $gt"
           $acq = (Get-FileHash "data/generated/server/acquisition.json" -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($acq -ne "cd96d2b94784cc07aff322cbc89c163d906d3f752fe0843f235641693b583270") { throw "Acquisition catalog hash mismatch" }
           Write-Output "M05_WINDOWS_ACQUISITION_SHA $acq"
           foreach ($kind in $expected.Keys) {
             $actual = (Get-FileHash "data/generated/$kind/catalog.json" -Algorithm SHA256).Hash.ToLowerInvariant()

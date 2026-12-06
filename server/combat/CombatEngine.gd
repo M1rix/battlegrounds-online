@@ -50,6 +50,20 @@ func configure_preview_regeneration(inputs: Dictionary,tick: int) -> bool:
 	_mana_schedule=schedule
 	return true
 
+# Separate isolated opt-in: no assumption that the two implemented passives
+# constitute the entire racial context. Never selected by the lobby.
+func configure_racial_preview_regeneration(inputs: Dictionary,tick: int) -> bool:
+	if book.ruleset!="SOURCE_PREVIEW":
+		return false
+	var profiles: Dictionary = book.source_rules.racial_preview_profiles()
+	if profiles.is_empty():
+		return false
+	var schedule: SourceMana = SourceMana.new()
+	if not schedule.configure(players,profiles,inputs,tick):
+		return false
+	_mana_schedule=schedule
+	return true
+
 func synchronize() -> void:
 	for key: Variant in units.keys():
 		if not players.has(key):

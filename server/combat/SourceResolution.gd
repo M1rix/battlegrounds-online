@@ -3,6 +3,7 @@ extends RefCounted
 ## All external modifier inputs must be explicitly supplied by a trusted test;
 ## absence is not interpreted as zero. No live character context is certified here.
 const Damage = preload("res://server/combat/DamageResolver.gd")
+const Racials = preload("res://server/combat/RacialModifiers.gd")
 const REQUIRED: Array[String] = ["spell_power","integer_hit_mod","hit_pct","crit_mod_pct",
 	"mechanic_resist_bp","deflect_bp","effective_resistance","ignored_resistance_pct","periodic_crit_pct","pushback_reduce_pct"]
 var _inputs: Dictionary = {}
@@ -53,7 +54,7 @@ func resolve(source: String,target: String,spell_id: int,spell: Dictionary,raw: 
 	var victim: Dictionary = _inputs[target]
 	var context: Dictionary = {"raw":raw,"spell_power":int(attacker["spell_power"]),
 		"coefficient":float(spell["direct_coefficient"]),"level":10,"spell_max_level":int(spell["max_level"]),
-		"target_level":10,"hit_bp":Damage.magic_hit_bp(10,10,true,int(attacker["integer_hit_mod"]),float(attacker["hit_pct"])),
+		"target_level":10,"hit_bp":Damage.magic_hit_bp(10,10,true,int(attacker["integer_hit_mod"]),float(attacker["hit_pct"])+float(Racials.school_hit_modifier(_profiles[target],int(spell["school"])))),
 		"mechanic_resist_bp":int(victim["mechanic_resist_bp"]),"deflect_bp":int(victim["deflect_bp"]),
 		"binary":bool(spell["direct_binary"]),"effective_resistance":float(victim["effective_resistance"]),
 		"can_crit":bool(spell["direct_can_crit"]),"crit_pct":float(_profiles[source]["base_spell_crit_pct"])+float(attacker["crit_mod_pct"]),
