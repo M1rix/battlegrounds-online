@@ -4,7 +4,7 @@ extends RefCounted
 const SHA: String = "6a35c99dc71aec0cee00a6358555edbb96e0dc48b035d5bdcae16275f2af51c6"
 const Clock = preload("res://server/combat/SourceManaSchedule.gd")
 const Refs = preload("res://server/combat/PvpCombatReferences.gd")
-const Consumption = preload("res://server/combat/SourceConsumption.gd")
+const Consumption = preload("res://server/combat/ConsumptionState.gd")
 var _ratios: Dictionary = {}
 var _last_tick: int = 0
 var _start_tick: int = 0

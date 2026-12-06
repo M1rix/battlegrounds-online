@@ -2,7 +2,7 @@ extends RefCounted
 ## Restricted source-preview scheduler. All rate modifiers must be supplied
 ## explicitly; normal SOURCE_LOCKED matches never instantiate this.
 const Regen = preload("res://server/combat/ManaRegeneration.gd")
-const Consumption = preload("res://server/combat/SourceConsumption.gd")
+const Consumption = preload("res://server/combat/ConsumptionState.gd")
 var _entries: Dictionary = {}
 var _last_ms: int = 0
 var _configured: bool = false
