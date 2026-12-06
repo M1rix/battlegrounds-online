@@ -20,6 +20,7 @@ const SourceResolution = preload("res://server/combat/SourceResolution.gd")
 var _resolution: SourceResolution
 var _test_rolls: Callable
 var last_resolution: Dictionary = {}
+var _verified_child_spell: Dictionary = {}
 const Acquisition = preload("res://server/combat/AcquisitionCatalog.gd")
 const Learned = preload("res://server/combat/LearnedSpellState.gd")
 var _learned: Learned
@@ -261,7 +262,8 @@ func _launch_missile(players: Dictionary,source: String,channel: Channel,event: 
 	var raw: int = Damage.roll_effect(Damage.effect_bounds(child["effects"][0],10,int(child["base_level"]),int(child["level"]),int(child["max_level"])),rng)
 	# Spell::AddUnitTarget rolls hit at launch, not impact; launch also
 	# determines crit. The snapshot is never a client-supplied value.
-	var result: Dictionary = _resolution.resolve(source,target,7268,spell,raw,_rolls(),float(event["crit_pct"]))
+	_verified_child_spell=spell.duplicate(true)
+	var result: Dictionary = _resolution.prepare_direct(source,target,7268,spell,raw,_rolls(),float(event["crit_pct"]))
 	if result.get("status") not in ["HIT","MISS","RESIST","DEFLECT"]:
 		return
 	var from_pos: Vector2 = players[source]["position"]
@@ -277,7 +279,9 @@ func _apply_missile(players: Dictionary,impact: Dictionary,tick: int) -> void:
 	var target: String = str(impact["target"])
 	if not Target.enemy(players,source,target) or int(players[source]["deaths"])!=int(impact["source_deaths"]) or int(players[target]["deaths"])!=int(impact["target_deaths"]):
 		return
-	var result: Dictionary = impact["resolved"]
+	var result: Dictionary = _resolution.finish_direct(source,target,impact["resolved"],_rolls())
+	if result.get("status") not in ["HIT","MISS","RESIST","DEFLECT"]:
+		return
 	last_resolution=result.duplicate(true)
 	last_resolution.merge({"spell":7268,"source":source,"target":target,"raw":int(impact["raw"]),"tick":tick})
 	players[source]["last_event"]="HIT_7268" if result.get("status")=="HIT" else str(result["status"])
@@ -291,10 +295,7 @@ func channel_damage(players: Dictionary,key: String,source_spell: int,tick: int)
 	var channel: Channel = players[key].get("source_channel") as Channel
 	if channel==null or not channel.active():
 		return events
-	var allowed: bool = bool(book.definitions.get(source_spell,{}).get("damage_pushback",false))
-	if source_spell==7268:
-		allowed=bool(channel.child_spell().get("damage_pushback",false))
-	if not allowed:
+	if not _allows_damage_pushback(source_spell):
 		return events
 	events=_advance_channel(players,key,tick)
 	var reduction: int = _resolution.pushback_reduction(key)
@@ -377,7 +378,18 @@ func execute(players: Dictionary, key: String, target: String, spell_id: int, ti
 			var from_pos: Vector2 = p["position"]
 			var to_pos: Vector2 = players[target]["position"]
 			var delay: int = SourceRules.ticks(floori(maxf(5.0,from_pos.distance_to(to_pos)/0.9144)/speed*1000.0))
-			impacts.append({"source":key,"target":target,"id":spell_id,"due":tick+delay})
+			var impact: Dictionary = {"source":key,"target":target,"id":spell_id,"due":tick+delay}
+			if _resolution!=null:
+				var raw: int = _direct_raw(spell)
+				var prepared: Dictionary = _resolution.prepare_direct(key,target,spell_id,spell,raw,_rolls())
+				if prepared.get("status") not in ["HIT","MISS","RESIST","DEFLECT"]:
+					p["last_event"]="CAST_FAILED"
+					return
+				impact["prepared"]=prepared
+				impact["raw"]=raw
+				impact["source_deaths"]=int(p["deaths"])
+				impact["target_deaths"]=int(players[target]["deaths"])
+			impacts.append(impact)
 			p["last_event"]="SPELL_LAUNCHED"
 		else:
 			_apply_source(players,key,target,spell_id,tick)
@@ -403,18 +415,33 @@ func advance_impacts(players: Dictionary,tick: int) -> void:
 		if int(impact["id"])==7268:
 			_apply_missile(players,impact,tick)
 		elif Target.enemy(players,source,target):
-			_apply_source(players,source,target,int(impact["id"]),tick)
+			if impact.has("prepared"):
+				if int(players[source]["deaths"])!=int(impact["source_deaths"]) or int(players[target]["deaths"])!=int(impact["target_deaths"]):
+					continue
+				_apply_source(players,source,target,int(impact["id"]),tick,impact)
+			else:
+				_apply_source(players,source,target,int(impact["id"]),tick)
 
-func _apply_source(players: Dictionary,source: String,target: String,spell_id: int,tick: int) -> void:
+func _direct_raw(spell: Dictionary) -> int:
+	for effect: Dictionary in spell["effects"]:
+		if int(effect["kind"])==2:
+			return Damage.roll_effect(Vector2i(int(effect["min"]),int(effect["max"])),rng)
+	return 0
+
+func _apply_source(players: Dictionary,source: String,target: String,spell_id: int,tick: int,impact: Dictionary = {}) -> void:
 	if book.ruleset!="SOURCE_PREVIEW" or not book.can_execute(spell_id):
 		return
 	var spell: Dictionary = book.definitions[spell_id]
 	players[source]["last_event"]="HIT_%d" % spell_id
 	for effect: Variant in spell["effects"]:
 		if int(effect["kind"])==2:
-			var raw: int = Damage.roll_effect(Vector2i(int(effect["min"]),int(effect["max"])),rng)
+			var raw: int = int(impact["raw"]) if impact.has("prepared") else Damage.roll_effect(Vector2i(int(effect["min"]),int(effect["max"])),rng)
 			if _resolution!=null:
-				var result: Dictionary = _resolution.resolve(source,target,spell_id,spell,raw,_rolls())
+				var result: Dictionary
+				if impact.has("prepared"):
+					result=_resolution.finish_direct(source,target,impact["prepared"],_rolls())
+				else:
+					result=_resolution.resolve(source,target,spell_id,spell,raw,_rolls())
 				last_resolution=result.duplicate(true)
 				last_resolution.merge({"spell":spell_id,"source":source,"target":target,"raw":raw,"tick":tick})
 				if result.get("status")!="HIT":
@@ -487,10 +514,15 @@ func _apply_cc(players: Dictionary,source: String,target: String,spell_id: int,t
 		Cast.cancel(players[target])
 		cancel_channel(players[target])
 
+func _allows_damage_pushback(spell_id: int) -> bool:
+	if spell_id==7268:
+		return bool(_verified_child_spell.get("damage_pushback",false))
+	return bool(book.definitions.get(spell_id,{}).get("damage_pushback",false))
+
 func apply_cast_damage(p: Dictionary,key: String,source_spell: int,tick: int) -> void:
-	if not has_resolved_context() or p["cast"].is_empty() or not book.definitions.has(source_spell):
+	if not has_resolved_context() or p["cast"].is_empty():
 		return
-	if not bool(book.definitions[source_spell].get("damage_pushback",false)):
+	if not _allows_damage_pushback(source_spell):
 		return
 	var cast_id: int = int(p["cast"]["id"])
 	if not book.definitions.has(cast_id):

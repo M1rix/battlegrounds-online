@@ -98,15 +98,15 @@ static func resisted_damage(damage: int,average: float,roll: float,ignored_pct: 
 # Restricted direct magical damage pipeline. Caller must provide source-validated
 # context, already classified spell custom attributes, and explicit RNG samples.
 # This does not implement talents, scripted modifiers, absorbs, resilience or reflection.
-static func resolve_direct_magic(context: Dictionary,rolls: Dictionary) -> Dictionary:
+# Hit and crit are decided before projectile travel; resistance at impact.
+static func prepare_direct_magic(context: Dictionary,rolls: Dictionary) -> Dictionary:
 	var required: Array[String] = ["raw","spell_power","coefficient","level","spell_max_level","target_level",
 		"hit_bp","mechanic_resist_bp","deflect_bp","binary","effective_resistance","can_crit","crit_pct","ignored_resistance_pct"]
-	if not context.has_all(required) or not rolls.has_all(["hit","crit","resist"]):
+	if not context.has_all(required) or not rolls.has_all(["hit","crit"]):
 		return {"status":"UNVERIFIED_CONTEXT"}
 	var hit_roll: int = int(rolls["hit"])
 	var crit_roll: float = float(rolls["crit"])
-	var resist_roll: float = float(rolls["resist"])
-	if hit_roll<0 or hit_roll>=10000 or crit_roll<0.0 or crit_roll>=1.0 or resist_roll<0.0 or resist_roll>=1.0:
+	if hit_roll<0 or hit_roll>=10000 or not is_finite(crit_roll) or crit_roll<0.0 or crit_roll>=1.0:
 		return {"status":"INVALID_ROLL"}
 	if int(context["level"])<=0 or int(context["target_level"])<=0 or float(context["coefficient"])<0.0 or int(context["raw"])<0:
 		return {"status":"UNVERIFIED_CONTEXT"}
@@ -120,5 +120,24 @@ static func resolve_direct_magic(context: Dictionary,rolls: Dictionary) -> Dicti
 	var crit: bool = bool(context["can_crit"]) and crit_roll<clampf(float(context["crit_pct"])/100.0,0.0,1.0)
 	if crit:
 		amount=unmodified_magic_crit(amount)
-	var resisted: int = resisted_damage(amount,average,resist_roll,int(context["ignored_resistance_pct"]))
-	return {"status":"HIT","damage":amount-resisted,"critical":crit,"resisted":resisted}
+	return {"status":"HIT","amount":amount,"critical":crit,"binary":bool(context["binary"])}
+
+static func finish_direct_magic(prepared: Dictionary,effective_resistance: float,level: int,target_level: int,ignored_pct: int,resist_roll: float) -> Dictionary:
+	if not is_finite(resist_roll) or resist_roll<0.0 or resist_roll>=1.0:
+		return {"status":"INVALID_ROLL"}
+	if prepared.get("status")!="HIT":
+		return prepared.duplicate(true)
+	if not prepared.has_all(["amount","critical","binary"]) or level<=0 or target_level<=0:
+		return {"status":"UNVERIFIED_CONTEXT"}
+	var amount: int = int(prepared["amount"])
+	var average: float = average_resist(effective_resistance,level,target_level,bool(prepared["binary"]))
+	var resisted: int = resisted_damage(amount,average,resist_roll,ignored_pct)
+	return {"status":"HIT","damage":amount-resisted,"critical":bool(prepared["critical"]),"resisted":resisted}
+
+static func resolve_direct_magic(context: Dictionary,rolls: Dictionary) -> Dictionary:
+	if not rolls.has_all(["hit","crit","resist"]):
+		return {"status":"UNVERIFIED_CONTEXT"}
+	var prepared: Dictionary = prepare_direct_magic(context,rolls)
+	if prepared.get("status") not in ["HIT","MISS","RESIST","DEFLECT"]:
+		return prepared
+	return finish_direct_magic(prepared,float(context["effective_resistance"]),int(context["level"]),int(context["target_level"]),int(context["ignored_resistance_pct"]),float(rolls["resist"]))

@@ -515,7 +515,8 @@ func _initialize() -> void:
 	check(crit_core.preview_missiles_action("a",1)=="OK","crit channel")
 	crit_core.step(31)
 	crit_core.step(39)
-	check(crit_players["b"]["hp"]==161 and crit_core.executor.last_resolution["critical"],"child inherited critical damage")
+	check(crit_players["b"]["hp"]==161 and crit_core.executor.last_resolution["critical"],"child current caster critical damage")
+	check(float(crit_core.executor._resolution.channel_crit_snapshot("a"))==0.0,"NONE parent zero crit override")
 	crit_players["b"]["position"]=Vector2(0,31)
 	crit_core.step(61)
 	check(not crit_core.executor.channel_active(crit_players["a"]),"target beyond tolerated range cancels")
@@ -531,11 +532,27 @@ func _initialize() -> void:
 	check(resist_core.preview_missiles_action("a",1)=="OK","resisted child channel")
 	resist_core.step(31)
 	launch_roll["hit"]=0
+	launch_roll["crit"]=0.0
 	resist_core.movement(resist_players["a"],Vector2(1,0),32)
 	resist_core.step(39)
 	check(resist_players["b"]["hp"]==177 and resist_core.executor.last_resolution["resisted"]==19,"launch snapshot 39 raw+power minus 19 resisted")
 	resist_core.step(61)
 	check(resist_players["b"]["hp"]==177 and resist_core.channel_events.is_empty(),"cancel retains launched missile only")
+	# Ordinary projectile keeps hit and crit at launch.
+	var launch_players: Dictionary = {"a":{"position":Vector2(0,0),"peer":2,"team":1,"target":"b","received":0,"queue":[]},
+		"b":{"position":Vector2(0,3),"peer":3,"team":2,"target":"a","received":0,"queue":[]}}
+	var launch_core: CombatCore = CombatCore.new(launch_players,rank_book,[])
+	var direct_owned: Dictionary = channel_owned.duplicate(true)
+	direct_owned["a"]["known_ids"].append(116)
+	var direct_roll: Dictionary = {"hit":400,"crit":0.9,"resist":0.5}
+	check(launch_core.executor.configure_character_preview(launch_players,inputs,direct_owned,func() -> Dictionary: return direct_roll.duplicate()),"ordinary projectile context")
+	check(launch_core.action("a",1,1)=="OK","Frostbolt cast")
+	launch_core.step(46)
+	check(launch_core.executor.impacts.size()==1 and launch_players["b"]["hp"]==197,"Frostbolt launch not impact")
+	direct_roll["hit"]=0
+	direct_roll["crit"]=0.0
+	launch_core.step(52)
+	check(launch_core.executor.last_resolution.get("status")=="HIT" and not launch_core.executor.last_resolution.get("critical",true) and launch_players["b"]["hp"]<197,"ordinary projectile launch hit and crit preserved")
 	check(locked.preview_racial_action("a",59752,1)=="SOURCE_NOT_VERIFIED","locked racial rejected")
 	print("M05_SOURCE_RUNTIME_CHECKS ",checks," failures=",failures)
 	if failures==0:

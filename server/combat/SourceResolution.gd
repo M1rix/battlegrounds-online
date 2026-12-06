@@ -47,7 +47,7 @@ func supported(spell_id: int,spell: Dictionary) -> bool:
 func ready_for(source: String,target: String,spell_id: int,spell: Dictionary) -> bool:
 	return _inputs.has(source) and _inputs.has(target) and supported(spell_id,spell)
 
-func resolve(source: String,target: String,spell_id: int,spell: Dictionary,raw: int,rolls: Dictionary,inherited_crit: float = -1.0) -> Dictionary:
+func prepare_direct(source: String,target: String,spell_id: int,spell: Dictionary,raw: int,rolls: Dictionary,inherited_crit: float = -1.0) -> Dictionary:
 	if not ready_for(source,target,spell_id,spell):
 		return {"status":"UNVERIFIED_CONTEXT"}
 	var attacker: Dictionary = _inputs[source]
@@ -61,7 +61,15 @@ func resolve(source: String,target: String,spell_id: int,spell: Dictionary,raw: 
 		"ignored_resistance_pct":int(attacker["ignored_resistance_pct"])}
 	if spell_id==7268 and inherited_crit>0.0:
 		context["crit_pct"]=inherited_crit
-	return Damage.resolve_direct_magic(context,rolls)
+	return Damage.prepare_direct_magic(context,rolls)
+
+func finish_direct(source: String,target: String,prepared: Dictionary,rolls: Dictionary) -> Dictionary:
+	if not _inputs.has(source) or not _inputs.has(target) or not rolls.has("resist"):
+		return {"status":"UNVERIFIED_CONTEXT"}
+	return Damage.finish_direct_magic(prepared,float(_inputs[target]["effective_resistance"]),10,10,int(_inputs[source]["ignored_resistance_pct"]),float(rolls["resist"]))
+
+func resolve(source: String,target: String,spell_id: int,spell: Dictionary,raw: int,rolls: Dictionary,inherited_crit: float = -1.0) -> Dictionary:
+	return finish_direct(source,target,prepare_direct(source,target,spell_id,spell,raw,rolls,inherited_crit),rolls)
 
 # AuraEffect::CalculateAmount snapshots caster done bonus; periodic damage
 # does not reroll ordinary single-target magic hit. Explicit periodic crit
@@ -95,11 +103,10 @@ func update_profile(key: String,projected: Dictionary) -> void:
 	if _profiles.has(key):
 		_profiles[key]=projected.duplicate(true)
 
-# Aura::CalcPeriodicCritChance / HandlePeriodicTriggerSpellAuraTick: source
-# crit is captured at application and passed in integer hundredths of a percent.
-# Restricted explicit test context; no claim of full spell-specific modifiers.
+# 5143 DefenseType NONE: Aura::CalcPeriodicCritChance invokes
+# Unit::SpellCritChanceDone, returning 0 even with isPeriodic=true.
+# Child Spell.cpp:7671 uses current caster crit if override is zero.
 func channel_crit_snapshot(key: String) -> float:
 	if not _inputs.has(key) or not _profiles.has(key):
 		return -1.0
-	var chance: float = float(_profiles[key]["base_spell_crit_pct"])+float(_inputs[key]["crit_mod_pct"])
-	return float(int(maxf(0.0,chance)*100.0))/100.0
+	return 0.0
