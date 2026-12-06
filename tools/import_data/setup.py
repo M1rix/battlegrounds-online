@@ -27,6 +27,7 @@ def main():
         run("tools.import_data.combat_audit", "--out", "data/generated/server/combat.json")
         run("tools.import_data.combat_coefficients", "--out", "data/generated/server/combat_coefficients.json")
         run("tools.import_data.acquisition_audit", "--out", "data/generated/server/acquisition.json")
+        run("tools.import_data.extension_audit", "--out", "data/generated/server/spell_extension.json")
     except (DataError, OSError, subprocess.SubprocessError) as exc:
         print(f"DATA_SETUP_FAILED: {exc}", file=sys.stderr)
         return 1

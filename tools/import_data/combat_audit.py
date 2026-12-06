@@ -12,7 +12,7 @@ from .world_rows import CREATE, COLUMN, INSERT, rows
 CANDIDATES = (116,133,168,2136,122,118,2139,475,30449,6136)
 TABLES = {"player_classlevelstats","player_levelstats","spell_bonus_data","spell_proc","spell_script_names","spell_custom_attr","trainer_spell"}
 
-def inspect_sql(path):
+def inspect_sql(path,candidates=CANDIDATES):
     cols, result, current = {}, {k:[] for k in TABLES}, None
     sha = hashlib.sha256()
     with path.open("rb") as stream:
@@ -44,7 +44,7 @@ def inspect_sql(path):
                         keep=row["class"]==8 and row["level"]==10 and row.get("race",1) in (1,5)
                     else:
                         key={"spell_bonus_data":"entry","spell_proc":"SpellId","spell_script_names":"spell_id","spell_custom_attr":"entry","trainer_spell":"SpellId"}[table]
-                        keep=abs(row[key]) in CANDIDATES
+                        keep=abs(row[key]) in candidates
                     if keep:
                         result[table].append(row)
     if sha.hexdigest()!=SQL_SHA or set(cols)!=TABLES:
@@ -53,14 +53,14 @@ def inspect_sql(path):
         raise DataError("Missing level 10 base stats")
     return result
 
-def inspect_dbc(root):
+def inspect_dbc(root,candidates=CANDIDATES):
     spells=WDBC.load(root/"Spell.dbc",234)
     duration=WDBC.load(root/"SpellDuration.dbc",4)
     cast=WDBC.load(root/"SpellCastTimes.dbc",4)
     ran=WDBC.load(root/"SpellRange.dbc",40)
     radius=WDBC.load(root/"SpellRadius.dbc",4)
     out=[]
-    for key in CANDIDATES:
+    for key in candidates:
         r=spells.require(key)
         d=duration.optional(r.u(40))
         ct=cast.optional(r.u(28))
