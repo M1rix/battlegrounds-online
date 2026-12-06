@@ -786,11 +786,12 @@ func _update_ctf() -> void:
 	var entries: Array = LobbySession.view()["snapshot"].get("source_spellbook",[])
 	var slots: Dictionary = own.get("action_slots",{})
 	var test_training: bool = bool(_ctf.get("test_training",false))
-	if test_training:
-		_spellbook.set_test_slots(slots)
+	var test_persisted: bool = bool(_ctf.get("test_persisted",false))
+	if test_training or test_persisted:
+		_spellbook.set_test_slots(slots,test_persisted)
 	else:
 		_spellbook.set_entries(entries)
-	_spellbook_button.visible = (not slots.is_empty() if test_training else not entries.is_empty()) and _ctf["phase"]=="ACTIVE"
+	_spellbook_button.visible = (not slots.is_empty() if (test_training or test_persisted) else not entries.is_empty()) and _ctf["phase"]=="ACTIVE"
 	for index: int in range(_actions.size()):
 		var slot: Dictionary = slots.get(str(index+1),{})
 		_actions[index].disabled = not bool(slot.get("enabled",false)) or _ctf["phase"]!="ACTIVE" or int(own.get("hp",0))<=0
@@ -801,8 +802,8 @@ func _update_ctf() -> void:
 			if not bool(slot["enabled"]):
 				tooltip += "\nБоевые правила ещё не прошли аудит"
 			_actions[index].tooltip_text = tooltip
-		if test_training:
-			_actions[index].text = ["FB","Fire","FA","Blast","Nova","Poly","AM","AI","R"][index] if index>=4 else ""
+		if test_training or test_persisted:
+			_actions[index].text = (["FB","Fire","FA","Blast","Nova","Poly","AM","AI","R"][index] if index>=4 else "") if not slot.is_empty() else "—"
 	var diagnostic: String = "%s slots=%d/%d reason=%s" % [str(_ctf.get("ruleset","")), _enabled_action_slots(), _actions.size(), str(_ctf.get("preview_block_reason","NONE"))]
 	if diagnostic!=_last_combat_mode_diagnostic:
 		_last_combat_mode_diagnostic=diagnostic

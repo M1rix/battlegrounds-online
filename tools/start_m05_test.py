@@ -10,6 +10,7 @@ from start_lobby import ROOT, COMPOSE, configuration, require_catalog, resolve_g
 def main():
     parser=argparse.ArgumentParser(description="Isolated 1v1 M05 test with m05test_ accounts; no persistent training.")
     parser.add_argument("--godot",default=os.environ.get("GODOT"))
+    parser.add_argument("--persisted-only",action="store_true",help="Use only persisted learned spells in the isolated test match.")
     args=parser.parse_args()
     try:
         if not shutil.which("docker"):
@@ -22,7 +23,7 @@ def main():
         health=ROOT/"data/generated/server/health_coefficients.json"
         if not health.is_file() or hashlib.sha256(health.read_bytes()).hexdigest()!="6a35c99dc71aec0cee00a6358555edbb96e0dc48b035d5bdcae16275f2af51c6":
             raise ValueError("M05 health coefficients missing or invalid. Run setup-data.bat.")
-        env={**os.environ,**configuration(),"M05_ACTIVE_TEST":"1"}
+        env={**os.environ,**configuration(),"M05_ACTIVE_TEST":"1","M05_PERSISTED_TEST":"1" if args.persisted_only else "0"}
         subprocess.run(COMPOSE+["up","-d","--build","--wait"],cwd=ROOT,env=env,check=True)
         print("M05 TEST ONLY: stop any existing lobby; use two m05test_ accounts, 1v1 CTF.",flush=True)
         return subprocess.call([godot,"--headless","--path",str(ROOT),"--script","res://tests/m05_active_server.gd"],cwd=ROOT,env=env)

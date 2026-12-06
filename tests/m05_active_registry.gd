@@ -21,6 +21,7 @@ func _initialize() -> void:
 		"b":{"peer":3,"profile":{"username":"m05test_b","race_id":5,"class_id":8,"level":10,"known_ids":Context.STARTERS[5].duplicate()}}}
 	var room: Dictionary = {"id":"test","mode":"CTF","members":["a","b"]}
 	OS.set_environment("M05_ACTIVE_TEST","0")
+	OS.set_environment("M05_PERSISTED_TEST","0")
 	registry.start(room,accounts)
 	check(registry.matches["test"].snapshot("a")["ctf"]["ruleset"]=="SOURCE_LOCKED","explicit opt-in required")
 	check(registry.matches["test"].snapshot("a")["ctf"]["preview_block_reason"]=="TEST_OPT_IN_REQUIRED","opt-in rejection diagnostic")
@@ -66,6 +67,24 @@ func _initialize() -> void:
 	registry.start({"id":"invalid","mode":"CTF","members":["a","b"]},accounts)
 	check(registry.matches["invalid"].snapshot("a")["ctf"]["ruleset"]=="SOURCE_LOCKED","unexpected persistent training locked")
 	check(registry.matches["invalid"].snapshot("a")["ctf"]["preview_block_reason"]=="TEST_STARTER_OWNERSHIP_INVALID","ownership rejection diagnostic")
+	OS.set_environment("M05_PERSISTED_TEST","1")
+	accounts["a"]["profile"]["known_ids"]=Context.STARTERS[1].duplicate()
+	registry.start({"id":"persisted","mode":"CTF","members":["a","b"]},accounts)
+	var persisted = registry.matches["persisted"]
+	var persisted_view: Dictionary=persisted.snapshot("a")
+	var slots: Dictionary=persisted_view["players"][0]["action_slots"]
+	check(persisted_view["ctf"]["ruleset"]=="SOURCE_PREVIEW" and persisted_view["ctf"]["test_persisted"] and not persisted_view["ctf"]["test_training"],"explicit persisted-only mode")
+	check(slots.size()==3 and slots["2"]["id"]==133 and slots["3"]["id"]==168 and slots["9"]["id"]==59752,"only starter slots, no transient grants")
+	check(persisted.action("a",1)=="NOT_LEARNED" and persisted.action("a",7)=="NOT_LEARNED","unowned actions rejected")
+	check(persisted.action("a",3)=="OK","owned rank one armor works")
+	accounts["a"]["profile"]["known_ids"].append_array([116,205])
+	registry.start({"id":"trained","mode":"CTF","members":["a","b"]},accounts)
+	var trained_view: Dictionary=registry.matches["trained"].snapshot("a")
+	check(trained_view["players"][0]["action_slots"]["1"]["id"]==205,"highest persisted Frostbolt rank")
+	accounts["a"]["profile"]["known_ids"].erase(116)
+	registry.start({"id":"bad_rank","mode":"CTF","members":["a","b"]},accounts)
+	check(registry.matches["bad_rank"].snapshot("a")["ctf"]["ruleset"]=="SOURCE_LOCKED","missing prerequisite fails closed")
+	OS.set_environment("M05_PERSISTED_TEST","0")
 	print("M05_ACTIVE_REGISTRY_CHECKS ",checks," failures=",failures)
 	if failures==0:
 		print("M05_ACTIVE_REGISTRY_PASS")

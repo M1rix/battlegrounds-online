@@ -27,6 +27,7 @@ def poly(page,observer,source,target):
 
 def main():
     assert os.environ.get("M05_ACTIVE_TEST")=="1"
+    os.environ["M05_PERSISTED_TEST"]="0"
     adapter=m02.start("m05-active-adapter",[sys.executable,"-u","server/persistence/adapter.py"])
     m02.wait_log(adapter,"m05-active-adapter","M02_ADAPTER_READY")
     server=m02.start("m05-active-server",[m02.GODOT,"--headless","--path",".","--script","res://tests/m05_active_server.gd"])
@@ -80,6 +81,29 @@ def main():
         print("M05_ACTIVE_BUFF_WEB_PASS",flush=True)
         m02.command(a,"leave")
         m02.wait(a,"s.snapshot.match===''",None)
+        ca.close();cb.close()
+        # Same authenticated accounts, only real persisted starter spells.
+        m02.stop(server)
+        os.environ["M05_PERSISTED_TEST"]="1"
+        server=m02.start("m05-active-persisted-server",[m02.GODOT,"--headless","--path",".","--script","res://tests/m05_active_server.gd"])
+        m02.wait_log(server,"m05-active-persisted-server","M05_ACTIVE_TEST_SERVER_READY")
+        ca,a,_=m02.page_for(browser)
+        cb,b,_=m02.page_for(browser)
+        m02.auth(a,"login","m05test_a",1)
+        m02.auth(b,"login","m05test_b",5)
+        m02.command(a,"create",team=1,value=1,message="CTF")
+        m02.wait(b,"s.snapshot.rooms.length===1")
+        room=m02.state(b)["snapshot"]["rooms"][0]["id"]
+        m02.command(b,"join",room=room,team=2)
+        m02.command(a,"ready",value=1)
+        m02.command(b,"ready",value=1)
+        m02.command(a,"start")
+        for page in (a,b):
+            m03.wait(page,"s.ctf && s.ctf.test_persisted && !s.ctf.test_training && s.wow_ui.enabled_slots===3")
+        m02.command(a,"action",value=7,expected="NOT_LEARNED")
+        m04.cast(a,3)
+        aura(a,"m05test_a",168)
+        print("M05_PERSISTED_ONLY_WEB_PASS",flush=True)
         ca.close();cb.close();browser.close()
     assert not m02.errors,m02.errors
     print("M05_ACTIVE_WEB_E2E_PASS",flush=True)

@@ -54,7 +54,7 @@ func _ready() -> void:
 
 # Preview projection uses only the server-authoritative own action slots.
 # It deliberately omits unprovided DBC metadata rather than inventing it.
-func set_test_slots(slots: Dictionary) -> void:
+func set_test_slots(slots: Dictionary,persisted_only: bool = false) -> void:
 	var entries: Array = []
 	for slot: int in range(1,10):
 		var row: Dictionary = slots.get(str(slot),{})
@@ -65,6 +65,8 @@ func set_test_slots(slots: Dictionary) -> void:
 			"cooldown_ticks":int(row["cooldown_ticks"]),
 			"available":bool(row["enabled"]),"reason":"TEST_TRAINING"})
 	set_entries(entries,true)
+	if persisted_only:
+		_subtitle.text="Изученные способности • тестовый матч"
 
 func set_entries(entries: Array,test_training: bool = false) -> void:
 	_subtitle.text="Тестовые способности • только в этом матче" if test_training else "Маг • проверенный каталог (не список изученных)"

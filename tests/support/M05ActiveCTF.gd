@@ -1,5 +1,5 @@
 extends "res://server/match/CTFSession.gd"
-## Test-only match composition: explicit transient training, never persisted.
+## Test-only composition: transient training or persisted-only ownership.
 const Context = preload("res://server/combat/NakedMageContext.gd")
 const Catalog = preload("res://server/combat/AcquisitionCatalog.gd")
 const Channel = preload("res://server/combat/ChannelController.gd")
@@ -7,6 +7,7 @@ const Racial = preload("res://server/combat/RacialControl.gd")
 const TrainerPlan = preload("res://server/combat/TrainerPlan.gd")
 var _slots: Dictionary = {}
 var _test_training_cost: Dictionary = {}
+var persisted_only: bool = false
 var activation_error: String = ""
 var _catalog: Catalog = Catalog.new()
 var _channel: Channel = Channel.new()
@@ -25,6 +26,7 @@ func configure_test(accounts: Dictionary) -> bool:
 	if _catalog.load_pinned()!=OK or _channel.load_pinned()!=OK or _racial.load_pinned()!=OK:
 		activation_error="TEST_SOURCE_DATA_INVALID"
 		return false
+	persisted_only=OS.get_environment("M05_PERSISTED_TEST")=="1"
 	var snapshots: Dictionary = {}
 	for key: Variant in players:
 		var p: Dictionary = accounts[key]["profile"]
@@ -39,22 +41,26 @@ func configure_test(accounts: Dictionary) -> bool:
 		known.sort()
 		var expected: Array = Context.STARTERS[race].duplicate()
 		expected.sort()
-		if known!=expected:
-			activation_error="TEST_STARTER_OWNERSHIP_INVALID"
-			return false
-		# Test-only exact base source budget. Never a persistent wallet.
-		var quote: Dictionary=TrainerPlan.build(_catalog,16,10,known,{},TrainerPlan.TEST_ORDER,2147483647)
-		if quote.get("status")!="PLAN_READY":
-			activation_error="TEST_TRAINER_PLAN_INVALID"
-			return false
-		var plan: Dictionary=TrainerPlan.build(_catalog,16,10,known,{},TrainerPlan.TEST_ORDER,int(quote["total_copper"]))
-		if plan.get("status")!="PLAN_READY":
-			activation_error="TEST_TRAINER_PLAN_INVALID"
-			return false
-		known=plan["known_ids"]
-		_test_training_cost[key]=int(plan["total_copper"])
+		if not persisted_only:
+			if known!=expected:
+				activation_error="TEST_STARTER_OWNERSHIP_INVALID"
+				return false
+			# Test-only exact base source budget. Never a persistent wallet.
+			var quote: Dictionary=TrainerPlan.build(_catalog,16,10,known,{},TrainerPlan.TEST_ORDER,2147483647)
+			if quote.get("status")!="PLAN_READY":
+				activation_error="TEST_TRAINER_PLAN_INVALID"
+				return false
+			var plan: Dictionary=TrainerPlan.build(_catalog,16,10,known,{},TrainerPlan.TEST_ORDER,int(quote["total_copper"]))
+			if plan.get("status")!="PLAN_READY":
+				activation_error="TEST_TRAINER_PLAN_INVALID"
+				return false
+			known=plan["known_ids"]
+			_test_training_cost[key]=int(plan["total_copper"])
 		snapshots[key]={"race":race,"class_id":int(p["class_id"]),"level":int(p["level"]),"known_ids":known,"base_skills":{},"equipment":[],"talents":[],"external_auras":[]}
-		_slots[key]=[205,143,7300,2136,122,118,5143,1459,59752 if race==1 else 7744]
+		# Choose highest owned rank, not highest catalog candidate.
+		_slots[key]=[205 if 205 in known else (116 if 116 in known else 0),143 if 143 in known else 133,7300 if 7300 in known else 168,
+			2136 if 2136 in known else 0,122 if 122 in known else 0,118 if 118 in known else 0,
+			5143 if 5143 in known else 0,1459 if 1459 in known else 0,59752 if race==1 else 7744]
 	if not combat.configure_naked_preview(snapshots,tick):
 		activation_error="TEST_COMBAT_CONTEXT_INVALID"
 		return false
@@ -70,6 +76,8 @@ func action(key: String,slot: int) -> String:
 		return "INVALID_ACTION"
 	var spell_id: int = _slots[key][slot-1]
 	match spell_id:
+		0: return "NOT_LEARNED"
+		116,133,168: return combat.action(key,slot,tick)
 		205,143,7300: return combat.executor.preview_rank_action(players,key,spell_id,tick)
 		2136: return combat.action(key,4,tick)
 		118,122: return combat.preview_cc_action(key,spell_id,tick)
@@ -80,7 +88,8 @@ func action(key: String,slot: int) -> String:
 
 func snapshot(key: String) -> Dictionary:
 	var result: Dictionary = super.snapshot(key)
-	result["ctf"]["test_training"]=true
+	result["ctf"]["test_training"]=not persisted_only
+	result["ctf"]["test_persisted"]=persisted_only
 	result["ctf"]["test_training_base_cost_copper"]=int(_test_training_cost.get(key,0))
 	for row: Dictionary in result["players"]:
 		if row["id"]!=result["self"]:
@@ -91,6 +100,8 @@ func snapshot(key: String) -> Dictionary:
 		var cooldowns: Dictionary = {}
 		for i: int in range(9):
 			var spell_id: int = _slots[key][i]
+			if spell_id==0:
+				continue
 			var d: Dictionary = book.definitions.get(spell_id,{})
 			var name: String = str(d.get("name",""))
 			var cost: int = int(d.get("cost",0))
