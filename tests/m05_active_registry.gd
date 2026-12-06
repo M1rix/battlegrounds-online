@@ -22,6 +22,7 @@ func _initialize() -> void:
 	var room: Dictionary = {"id":"test","mode":"CTF","members":["a","b"]}
 	OS.set_environment("M05_ACTIVE_TEST","0")
 	OS.set_environment("M05_PERSISTED_TEST","0")
+	OS.set_environment("M05_CANNIBALIZE_TEST","0")
 	registry.start(room,accounts)
 	check(registry.matches["test"].snapshot("a")["ctf"]["ruleset"]=="SOURCE_LOCKED","explicit opt-in required")
 	check(registry.matches["test"].snapshot("a")["ctf"]["preview_block_reason"]=="TEST_OPT_IN_REQUIRED","opt-in rejection diagnostic")
@@ -101,6 +102,15 @@ func _initialize() -> void:
 	check(int(utility.players["b"]["hp"])>=113,"source channel heals actual combatant")
 	utility.combat.movement(utility.players["b"],Vector2(1,0),61)
 	check(not utility.combat.executor.channel_active(utility.players["b"]) and utility.players["b"]["cooldowns"][20577]==3600,"movement cancels but cooldown retained")
+	utility.combat._damage("b",999,"a",61,133,0x00020000)
+	utility.combat.step(361)
+	check(utility.players["b"]["hp"]==utility.players["b"]["max_hp"] and utility.players["b"]["cooldowns"][20577]==3600,"source cooldown survives resurrection")
+	check(utility.action("b",9)=="COOLDOWN","no death reset exploit")
+	var cast_model=preload("res://server/combat/CastController.gd")
+	cast_model.start(utility.players["b"],133,"a",90,361)
+	cast_model.on_direct_damage(utility.players["b"],391,2,0)
+	var cast_row: Dictionary=utility.snapshot("b")["players"].filter(func(row): return row["id"]=="m05test_b")[0]
+	check(cast_row["cast_start"]==361 and cast_row["cast_end"]>451,"cast DTO preserves start across pushback")
 	OS.set_environment("M05_CANNIBALIZE_TEST","0")
 	OS.set_environment("M05_PERSISTED_TEST","0")
 	print("M05_ACTIVE_REGISTRY_CHECKS ",checks," failures=",failures)

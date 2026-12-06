@@ -170,8 +170,7 @@ func snapshot(key: String) -> Dictionary:
 			row["cooldown_end"] = cooldowns
 			row["action_slots"] = book.slot_view()
 			row["channel"] = combat.executor.channel_view(p,tick)
-			var cast_id: int = int(p["cast"].get("id", 0))
-			row["cast_start"] = int(p["cast"].get("end", 0)) - int(book.definitions.get(cast_id, {}).get("cast", 0))
+			row["cast_start"] = int(p["cast"].get("start",0))
 	result["ctf"] = {"ruleset":book.ruleset,"phase":phase,"winner":winner,"reason":reason,"score_a":score[1],"score_h":score[2],
 		"remaining":maxi(0, CTF.MATCH_TICKS-tick),"close_tick":finish_tick+CTF.RESULT_TICKS,
 		"flags":[flags[1].view(players), flags[2].view(players)]}

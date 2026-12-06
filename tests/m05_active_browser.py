@@ -28,6 +28,7 @@ def poly(page,observer,source,target):
 def main():
     assert os.environ.get("M05_ACTIVE_TEST")=="1"
     os.environ["M05_PERSISTED_TEST"]="0"
+    os.environ["M05_CANNIBALIZE_TEST"]="0"
     adapter=m02.start("m05-active-adapter",[sys.executable,"-u","server/persistence/adapter.py"])
     m02.wait_log(adapter,"m05-active-adapter","M02_ADAPTER_READY")
     server=m02.start("m05-active-server",[m02.GODOT,"--headless","--path",".","--script","res://tests/m05_active_server.gd"])
@@ -80,8 +81,6 @@ def main():
         aura(a,"m05test_a",1459)
         m03.wait(a,"s.combat.m05test_a.max_mana>456")
         print("M05_ACTIVE_BUFF_WEB_PASS",flush=True)
-        m02.command(a,"leave")
-        m02.wait(a,"s.snapshot.match===''",None)
         before=m03.arena(a)
         racial_end=before["combat"]["m05test_a"]["cooldown_end"]["9"]
         m02.invoke(a,"disconnect")
@@ -94,6 +93,8 @@ def main():
         assert after["combat"]["m05test_a"]["cooldown_end"]["9"]==racial_end
         aura(a,"m05test_a",1459)
         print("M05_ACTIVE_RECONNECT_WEB_PASS",flush=True)
+        m02.command(a,"leave")
+        m02.wait(a,"s.snapshot.match===''",None)
         ca.close();cb.close()
         # Same authenticated accounts, only real persisted starter spells.
         m02.stop(server)

@@ -39,7 +39,10 @@ func respawn() -> void:
 	state["respawn"] = 0
 	state["last_mana_use_tick"] = -1
 	state["gcd"] = 0
-	state["cooldowns"] = {}
+	# Player::ResurrectPlayer and BG spirit-healer restore health/power,
+	# not spell history. Keep source cooldowns across match deaths.
+	if not state.has("source_auras"):
+		state["cooldowns"] = {}
 	state["ack"] = state["received"]
 	state["queue"] = []
 	state["last_event"] = "RESPAWNED"
