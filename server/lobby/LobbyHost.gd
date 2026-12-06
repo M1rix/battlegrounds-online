@@ -152,7 +152,7 @@ func _auth_finished(result: int, status: int, _headers: PackedStringArray, body:
 		normalized.append(int(raw))
 	profile["known_ids"]=normalized
 	var key: String=str(profile["id"])
-	if _inventory_enabled and _inventory_sessions.has(key) and (not _state.accounts.has(key) or not bool(_inventory_sessions[key].get("ready",false)) or bool(_state.accounts[key].get("inventory_pending",false))):
+	if _inventory_enabled and _inventory_sessions.has(key) and (not _state.accounts.has(key) or Time.get_ticks_msec()>=int(_state.accounts[key]["deadline"]) or not bool(_inventory_sessions[key].get("ready",false)) or bool(_state.accounts[key].get("inventory_pending",false))):
 		_reject(peer,"INVENTORY_BUSY")
 		return
 	var token: String = _token()

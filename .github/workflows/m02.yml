@@ -176,6 +176,7 @@ jobs:
           grep -q M05_CITY_TRAINING_WEB_PASS artifacts/m05-active-result.log
           grep -q M05_CONJURE_WEB_PASS artifacts/m05-active-result.log
           grep -q M05_CONSUMPTION_WEB_PASS artifacts/m05-active-result.log
+          grep -q M05_INVENTORY_PERSISTED_WEB_PASS artifacts/m05-active-result.log
           grep -q M05_ACTIVE_RECONNECT_WEB_PASS artifacts/m05-active-result.log
           grep -q M05_PROJECTILE_WEB_PASS artifacts/m05-active-result.log
           grep -q M05_DIRECT_PROJECTILES_WEB_PASS artifacts/m05-active-result.log

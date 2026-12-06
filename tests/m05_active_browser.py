@@ -266,6 +266,13 @@ def main():
         aura(a,"m05test_a",168)
         print("M05_PERSISTED_ONLY_WEB_PASS",flush=True)
         if expected_b==4:
+            # Verify the actual persisted rows independently of the game snapshot.
+            import psycopg
+            with psycopg.connect(os.environ["DATABASE_URL"]) as db:
+                actual=db.execute("SELECT i.item_id,sum(i.quantity) FROM profile_inventory_slots i JOIN accounts a ON a.id=i.account_id WHERE a.username=%s GROUP BY i.item_id ORDER BY i.item_id",("m05test_b",)).fetchall()
+                assert actual==[(5349,9),(5350,13)],actual
+                revision=db.execute("SELECT s.revision FROM profile_inventory_state s JOIN accounts a ON a.id=s.account_id WHERE a.username=%s",("m05test_b",)).fetchone()
+                assert revision==(4,),revision
             # Close and reopen a match. Only committed persisted counts may survive.
             m02.command(a,"leave")
             m02.wait(a,"s.snapshot.match===''",None)

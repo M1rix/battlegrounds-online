@@ -1,7 +1,8 @@
 extends RefCounted
 ## Restricted match-local backpack. SpellEffects.cpp DoCreateItem fills
 ## existing stacks, then free slots, allowing partial quantity on full bag.
-## No equipment, bags, trade, arbitrary IDs or cross-match persistence.
+## No equipment, bags, trade or arbitrary IDs. Durable cross-match state
+## is committed separately by the private inventory adapter.
 const Utility=preload("res://server/combat/CannibalizeController.gd")
 const SourceRules=preload("res://server/combat/SourceRules.gd")
 const Stats=preload("res://server/combat/StatCalculator.gd")
