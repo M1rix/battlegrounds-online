@@ -22,6 +22,18 @@ def generate(root, sql_path, out):
     by_id = {row["id"]: row for row in rows}
     for row in rows:
         row["category"] = table.require(row["id"]).u(1)
+    # DBCStructure.h:1480: DefenseType (213), PreventionType (214).
+    # SpellInfo.cpp:839 maps DefenseType to DmgClass. Audit separately so
+    # the previously pinned trigger payload/hash does not silently change.
+    for spell_id in (5143, 7268):
+        record = table.require(spell_id)
+        defense = record.u(213)
+        prevention = record.u(214)
+        if defense not in (0, 1, 2, 3):
+            raise DataError("Unexpected channel defense type")
+        print("M05_CHANNEL_HIT_SOURCE",json.dumps({"id":spell_id,"defense_type":defense,
+              "prevention_type":prevention,"mechanic":record.u(3),"attributes3":record.u(7),
+              "attributes7":record.u(11),"school":record.u(225)},sort_keys=True),flush=True)
     parent = by_id[5143]
     child = by_id[7268]
     if [(e["id"],e["aura"],e["trigger"]) for e in parent["effects"]] != [(6,4,0),(6,23,7268)]:
