@@ -41,3 +41,6 @@ Every gameplay rule or definition requires pinned DBC/TDB/core provenance, joins
 
 ## M05 0.1.23 evidence
 189 real-source runtime checks, deterministic trigger pack Windows/Linux SHA, Windows data/native success. Prior completed locked network regression and latest CI snapshot in M05_CONTINUATION.md. No active source multiplayer acceptance. No Actions Artifacts.
+
+## M05 source channel clock
+M05_CHANNEL_PASS (22/22) and M05_SOURCE_RUNTIME_PASS (189/189) on code f1002ef / run 47617155903. Windows data hash gate passed. Full channel execution and final browser run not inferred from these tests. No Artifacts.
