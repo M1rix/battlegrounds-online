@@ -1,0 +1,57 @@
+"""Pinned source audit for channel payloads and racial shared cooldowns.
+
+The channel parent, triggered child, and PvP cooldown helpers are distinct
+spell IDs. This pack is server-only evidence, never a learned spell grant.
+"""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+from .schema import TDB_SQL, DBC_COMMIT, CORE_COMMIT
+from .fetch_world import SQL_SHA
+from .combat_audit import inspect_dbc, inspect_sql
+from .pipeline import canonical
+from .wdbc import WDBC, DataError
+
+IDS = (5143, 7268, 59752, 7744, 42292, 72752, 72757)
+
+def generate(root, sql_path, out):
+    rows = inspect_dbc(root, IDS)
+    sql = inspect_sql(sql_path, IDS)
+    table = WDBC.load(root / "Spell.dbc", 234)
+    by_id = {row["id"]: row for row in rows}
+    for row in rows:
+        row["category"] = table.require(row["id"]).u(1)
+    parent = by_id[5143]
+    child = by_id[7268]
+    if [(e["id"],e["aura"],e["trigger"]) for e in parent["effects"]] != [(6,4,0),(6,23,7268)]:
+        raise DataError("Arcane Missiles parent signature mismatch")
+    if parent["duration"][0] != 3000 or parent["effects"][1]["period"] != 1000:
+        raise DataError("Arcane Missiles timing mismatch")
+    if [(e["id"],e["aura"]) for e in child["effects"]] != [(2,0)]:
+        raise DataError("Arcane Missiles child signature mismatch")
+    scripts = {(row["spell_id"],row["ScriptName"]) for row in sql["spell_script_names"]}
+    required = {(-5143,"spell_mage_arcane_missiles"),(59752,"spell_pvp_trinket_shared_cd"),(7744,"spell_wotf_shared_cd")}
+    if not required.issubset(scripts):
+        raise DataError("Missing source script dependency")
+    for row in rows:
+        print("M05_TRIGGER_DBC",json.dumps(row,sort_keys=True),flush=True)
+    for table_name, selected in sql.items():
+        print("M05_TRIGGER_SQL",table_name,json.dumps(selected,sort_keys=True),flush=True)
+    data = canonical({"schema":1,"dbc_commit":DBC_COMMIT,"core_commit":CORE_COMMIT,"sql_sha256":SQL_SHA,
+                      "updates_applied":False,"spells":rows,"sql":sql})
+    out.parent.mkdir(parents=True,exist_ok=True)
+    temp = out.with_suffix(".tmp")
+    temp.write_bytes(data)
+    temp.replace(out)
+    print("M05_TRIGGER_SHA",hashlib.sha256(data).hexdigest(),flush=True)
+    print("M05_TRIGGER_AUDIT_PASS",len(rows),flush=True)
+
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument("--out",type=Path,required=True)
+    args=p.parse_args()
+    generate(Path("data/raw/dbc"),Path("data/raw/world")/TDB_SQL,args.out)
+
+if __name__=="__main__":
+    main()
