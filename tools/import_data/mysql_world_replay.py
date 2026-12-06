@@ -120,6 +120,18 @@ def main():
         print("M05_MYSQL_PROJECTION",table,info["count"],info["sha256"],"unchanged" if before["tables"][table]==info else "CHANGED",flush=True)
     if before!=after:
         raise DataError("Effective world changed: audit and repin dependent runtime packs")
+    # Print only scoped source rule identifiers, not a database dump.
+    # Group rows need semantic applicability review, not just equal hashes.
+    ids=",".join(map(str,sorted(scope)))
+    def evidence(label,sql):
+        rows=query(sql).decode("utf-8").splitlines()
+        print(label,json.dumps(rows),flush=True)
+    evidence("M05_EFFECTIVE_DIRECT_LINKS","SELECT spell_trigger,spell_effect,type FROM spell_linked_spell WHERE ABS(spell_trigger) IN ("+ids+") OR ABS(spell_effect) IN ("+ids+") ORDER BY 1,2,3")
+    evidence("M05_EFFECTIVE_DIRECT_GROUPS","SELECT id,spell_id FROM spell_group WHERE spell_id IN ("+ids+") ORDER BY 1,2")
+    group_ids=",".join(map(str,after["group_ids"])) or "0"
+    evidence("M05_EFFECTIVE_GROUP_RULES","SELECT group_id,stack_rule FROM spell_group_stack_rules WHERE group_id IN ("+group_ids+") ORDER BY 1")
+    evidence("M05_EFFECTIVE_GROUP_MEMBERS","SELECT id,spell_id FROM spell_group WHERE id IN ("+group_ids+") ORDER BY 1,2")
+    evidence("M05_EFFECTIVE_SCRIPT_KEYS","SELECT spell_id,ScriptName FROM spell_script_names WHERE ABS(spell_id) IN ("+ids+") ORDER BY 1,2")
     print("M05_MYSQL_EFFECTIVE_SCOPE_PASS",len(updates),len(after["spell_ids"]),len(after["tables"]),flush=True)
 
 if __name__=="__main__":

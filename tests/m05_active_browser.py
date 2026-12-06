@@ -1,5 +1,6 @@
 """Isolated real-source match, two exported WASM clients over ordinary RPC."""
 import os
+import math
 import sys
 import time
 from pathlib import Path
@@ -24,6 +25,72 @@ def poly(page,observer,source,target):
         except TimeoutError:
             pass
     raise AssertionError("Polymorph did not land in three valid casts")
+
+def direct_combat(a,b,an,bn):
+    """Ordinary RPC only, no stat/position injection. Start in fresh match."""
+    m04.target(a,bn)
+    m04.target(b,an)
+    # Source Frostbolt/Fireball flight and aura evidence. Re-try genuine
+    # misses, never force RNG; allow enough time for cast + flight.
+    for slot,spell in ((1,205),(2,143)):
+        for _ in range(3):
+            ready(a,an)
+            before=m03.arena(a)["tick"]
+            hp=m03.arena(b)["combat"][bn]["hp"]
+            m04.cast(a,slot)
+            m03.wait(a,"(s.cast_seen?.[String(arg[0])] ?? -1)>arg[1]",[spell,before])
+            m03.wait(b,"(s.projectile_seen?.[String(arg[0])] ?? -1)>arg[1]",[spell,before])
+            try:
+                m03.wait(b,"s.combat[arg[0]].hp<arg[1] && s.combat[arg[0]].auras.some(x=>x.id===arg[2])",[bn,hp,spell],timeout=6500)
+                break
+            except TimeoutError:
+                pass
+        else:
+            raise AssertionError(f"Spell {spell} failed to land")
+    print("M05_DIRECT_PROJECTILES_WEB_PASS",flush=True)
+    ready(a,an)
+    # A direct cast that has already consumed GCD but is interrupted
+    # by actual movement before completion must not launch a projectile.
+    m04.target(a,bn)
+    before=m03.arena(a)
+    m04.cast(a,2)
+    m03.wait(a,"s.combat[arg].cast===143",an)
+    m03.invoke(a,"axis",0,-1)
+    m03.wait(a,"s.combat[arg].cast===0 && s.combat[arg].event==='CAST_INTERRUPTED'",an)
+    m03.invoke(a,"stop")
+    assert m03.arena(a).get("projectile_seen",{}).get("143",-1)<=before["tick"]
+    print("M05_MOVEMENT_CANCEL_WEB_PASS",flush=True)
+    # Fire Blast requires no cast; test cooldown even on a legitimate miss.
+    ready(a,an)
+    m04.target(a,bn)
+    before=m03.arena(a)
+    m04.cast(a,4)
+    m03.wait(a,"s.combat[arg].cooldown_end['4']>s.tick && s.combat[arg].cast===0",an)
+    assert m03.arena(a)["combat"][an]["mana"]<before["combat"][an]["mana"]
+    ready(a,an)
+    m04.cast(a,4,"COOLDOWN")
+    print("M05_INSTANT_COOLDOWN_WEB_PASS",flush=True)
+    # Close distance along the free x=-4 corridor; use acknowledged frames.
+    # Slow on b does not affect a. Root can be resisted, so retry on
+    # its actual source cooldown, not a shortened test timer.
+    m03.invoke(a,"yaw",0)
+    pos=m03.arena(b)["authoritative"][1]
+    m04.move_z(a,pos+3.0)
+    m04.target(a,bn)
+    for _ in range(2):
+        ready(a,an)
+        m03.wait(a,"s.tick>=s.combat[arg].cooldown_end['5']",an,timeout=35000)
+        m04.cast(a,5)
+        try:
+            aura(b,bn,122)
+            break
+        except TimeoutError:
+            pass
+    else:
+        raise AssertionError("Frost Nova did not land")
+    rooted=m03.arena(b)
+    assert rooted["combat"][bn]["motion_scale"]==0
+    print("M05_NOVA_WEB_PASS",flush=True)
 
 def main():
     assert os.environ.get("M05_ACTIVE_TEST")=="1"
@@ -96,6 +163,22 @@ def main():
         assert after["combat"]["m05test_a"]["cooldown_end"]["9"]==racial_end
         aura(a,"m05test_a",1459)
         print("M05_ACTIVE_RECONNECT_WEB_PASS",flush=True)
+        m02.command(a,"leave")
+        m02.wait(a,"s.snapshot.match===''",None)
+        m02.command(b,"leave")
+        m02.wait(b,"s.snapshot.match===''",None)
+        # Fresh source match for independent direct casts, without training
+        # or resource mutation. Reuse the same real authenticated clients.
+        m02.command(a,"create",team=1,value=1,message="CTF")
+        m02.wait(b,"s.snapshot.rooms.length===1")
+        room=m02.state(b)["snapshot"]["rooms"][0]["id"]
+        m02.command(b,"join",room=room,team=2)
+        m02.command(a,"ready",value=1)
+        m02.command(b,"ready",value=1)
+        m02.command(a,"start")
+        for page in (a,b):
+            m03.wait(page,"s.ctf && s.ctf.test_training && s.wow_ui.enabled_slots===9")
+        direct_combat(a,b,"m05test_a","m05test_b")
         m02.command(a,"leave")
         m02.wait(a,"s.snapshot.match===''",None)
         ca.close();cb.close()

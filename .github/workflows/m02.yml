@@ -116,6 +116,10 @@ jobs:
           grep -q M05_PAID_RANK_WEB_PASS artifacts/m05-active-result.log
           grep -q M05_ACTIVE_RECONNECT_WEB_PASS artifacts/m05-active-result.log
           grep -q M05_PROJECTILE_WEB_PASS artifacts/m05-active-result.log
+          grep -q M05_DIRECT_PROJECTILES_WEB_PASS artifacts/m05-active-result.log
+          grep -q M05_MOVEMENT_CANCEL_WEB_PASS artifacts/m05-active-result.log
+          grep -q M05_INSTANT_COOLDOWN_WEB_PASS artifacts/m05-active-result.log
+          grep -q M05_NOVA_WEB_PASS artifacts/m05-active-result.log
           python -c 'from pathlib import Path; assert b"M05ActiveRegistry" not in Path("build/web/index.pck").read_bytes()'
       - name: Print runner-local logs
         if: always()
